@@ -5,6 +5,7 @@ pub mod detail;
 pub mod loading;
 pub mod model;
 pub mod samples;
+pub mod templates;
 pub mod types;
 pub mod validation;
 
