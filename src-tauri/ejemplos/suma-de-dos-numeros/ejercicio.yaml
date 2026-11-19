@@ -1,0 +1,70 @@
+version: 1
+titulo: Suma de dos números
+tema: Arreglos
+dificultad: facil
+enunciado: |
+  Dado un arreglo de enteros `nums` y un entero `objetivo`, devuelve los
+  índices de los **dos** elementos cuya suma es `objetivo`.
+
+  Cada entrada tiene **exactamente una** solución y no puedes usar el mismo
+  elemento dos veces. Devuelve los dos índices en orden creciente.
+
+  **Ejemplo 1**
+
+  ```
+  Entrada: nums = [2, 7, 11, 15], objetivo = 9
+  Salida: [0, 1]
+  ```
+
+  Porque `nums[0] + nums[1] = 2 + 7 = 9`.
+
+  **Ejemplo 2**
+
+  ```
+  Entrada: nums = [3, 2, 4], objetivo = 6
+  Salida: [1, 2]
+  ```
+
+  **Restricciones**
+
+  - `2 <= nums.length <= 10^4`
+  - `-10^9 <= nums[i] <= 10^9`
+  - `-10^9 <= objetivo <= 10^9`
+  - Existe exactamente una solución.
+funcion:
+  nombre: dosSuma
+  parametros:
+    - { nombre: nums, tipo: "int[]" }
+    - { nombre: objetivo, tipo: int }
+  retorno: "int[]"
+plantillas:
+  java: |
+    public class Solucion {
+        public static int[] dosSuma(int[] nums, int objetivo) {
+            return new int[0];
+        }
+    }
+  typescript: |
+    export function dosSuma(nums: number[], objetivo: number): number[] {
+      return [];
+    }
+casos:
+  - entrada: [[2, 7, 11, 15], 9]
+    esperado: [0, 1]
+    visible: true
+  - entrada: [[3, 2, 4], 6]
+    esperado: [1, 2]
+    visible: true
+  - entrada: [[3, 3], 6]
+    esperado: [0, 1]
+    visible: true
+  - entrada: [[-1, -2, -3, -4, -5], -8]
+    esperado: [2, 4]
+  - entrada: [[0, 4, 3, 0], 0]
+    esperado: [0, 3]
+  - entrada: [[1, 5, 9, 13], 22]
+    esperado: [2, 3]
+  - entrada: [[5, 75, 25], 100]
+    esperado: [1, 2]
+  - entrada: [[-3, 4, 3, 90], 0]
+    esperado: [0, 2]

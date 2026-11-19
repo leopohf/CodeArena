@@ -1,0 +1,66 @@
+version: 1
+titulo: Búsqueda binaria
+tema: Búsqueda
+dificultad: facil
+enunciado: |
+  Dado un arreglo de enteros `nums` ordenado de forma **ascendente** y **sin
+  duplicados**, y un entero `objetivo`, devuelve el índice de `objetivo` en
+  `nums`, o `-1` si no está.
+
+  Intenta que tu solución sea `O(log n)`.
+
+  **Ejemplo 1**
+
+  ```
+  Entrada: nums = [-1, 0, 3, 5, 9, 12], objetivo = 9
+  Salida: 4
+  ```
+
+  **Ejemplo 2**
+
+  ```
+  Entrada: nums = [-1, 0, 3, 5, 9, 12], objetivo = 2
+  Salida: -1
+  ```
+
+  **Restricciones**
+
+  - `0 <= nums.length <= 10^4`
+  - `-10^4 <= nums[i], objetivo <= 10^4`
+  - `nums` está ordenado de forma ascendente y no tiene duplicados.
+funcion:
+  nombre: buscar
+  parametros:
+    - { nombre: nums, tipo: "int[]" }
+    - { nombre: objetivo, tipo: int }
+  retorno: int
+plantillas:
+  java: |
+    public class Solucion {
+        public static int buscar(int[] nums, int objetivo) {
+            return -1;
+        }
+    }
+  typescript: |
+    export function buscar(nums: number[], objetivo: number): number {
+      return -1;
+    }
+casos:
+  - entrada: [[-1, 0, 3, 5, 9, 12], 9]
+    esperado: 4
+    visible: true
+  - entrada: [[-1, 0, 3, 5, 9, 12], 2]
+    esperado: -1
+    visible: true
+  - entrada: [[5], 5]
+    esperado: 0
+  - entrada: [[5], -5]
+    esperado: -1
+  - entrada: [[], 3]
+    esperado: -1
+  - entrada: [[1, 3, 5, 7, 9, 11], 1]
+    esperado: 0
+  - entrada: [[1, 3, 5, 7, 9, 11], 11]
+    esperado: 5
+  - entrada: [[2, 4, 6, 8], 7]
+    esperado: -1

@@ -1,0 +1,61 @@
+version: 1
+titulo: Invertir una cadena
+tema: Cadenas
+dificultad: facil
+enunciado: |
+  Dada una cadena `s`, devuelve la cadena con sus caracteres en orden
+  inverso.
+
+  **Ejemplo 1**
+
+  ```
+  Entrada: s = "hola"
+  Salida: "aloh"
+  ```
+
+  **Ejemplo 2**
+
+  ```
+  Entrada: s = "abc"
+  Salida: "cba"
+  ```
+
+  **Restricciones**
+
+  - `0 <= s.length <= 10^5`
+  - `s` contiene solo caracteres ASCII imprimibles (incluido el espacio).
+funcion:
+  nombre: invertir
+  parametros:
+    - { nombre: s, tipo: string }
+  retorno: string
+plantillas:
+  java: |
+    public class Solucion {
+        public static String invertir(String s) {
+            return "";
+        }
+    }
+  typescript: |
+    export function invertir(s: string): string {
+      return "";
+    }
+casos:
+  - entrada: ["hola"]
+    esperado: "aloh"
+    visible: true
+  - entrada: ["abc"]
+    esperado: "cba"
+    visible: true
+  - entrada: [""]
+    esperado: ""
+  - entrada: ["a"]
+    esperado: "a"
+  - entrada: ["anita lava la tina"]
+    esperado: "anit al aval atina"
+  - entrada: ["12345"]
+    esperado: "54321"
+  - entrada: ["  ab"]
+    esperado: "ba  "
+  - entrada: ["CodeArena"]
+    esperado: "anerAedoC"
