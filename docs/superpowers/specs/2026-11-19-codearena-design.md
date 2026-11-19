@@ -153,7 +153,8 @@ en el listado marcado como "con errores", con el motivo, sin romper el resto.
 
 **Ejercicios de ejemplo:** la app incluye ~6 ejercicios (fácil y media) como
 recursos. En el primer arranque se copian a la carpeta por defecto
-`~/CodeArena/ejercicios` (o `Documentos/CodeArena/ejercicios` en Windows); la
+`<Documentos>/CodeArena` (en macOS `~/Documents/CodeArena`; decisión del
+usuario): cada ejercicio, con su solución, es una subcarpeta directa. La
 carpeta es configurable en Ajustes.
 
 ## 6. Ejecución (arnés generado)
