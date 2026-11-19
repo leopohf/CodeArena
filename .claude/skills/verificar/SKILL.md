@@ -34,6 +34,17 @@ larga a un archivo (scratchpad o `.superpowers/`) y lee solo la cola.
      que pinte esos datos en pantalla (p. ej. un listener de
      `securitypolicyviolation`, `document.fonts`), captura, y revierte con
      `git checkout src/App.svelte`. Nunca hagas commit de la sonda.
+   - Para interactuar (los clics de AppleScript no llegan al webview), compila
+     una vez `swiftc -O .claude/skills/verificar/clic.swift -o <scratchpad>/clic`
+     y usa `<scratchpad>/clic X Y`. X e Y son puntos de pantalla: toma el punto
+     en la captura, divide entre la escala (ancho de la captura en px / ancho
+     de la ventana en puntos, ≈2 en Retina) y suma la posición de la ventana.
+     Antes, trae la app al frente:
+     `osascript -e 'tell application "System Events" to tell (first process whose name is "codearena") to set frontmost to true'`.
+     Para escribir: `osascript -e 'tell application "System Events" to keystroke "texto"'`.
+     Los `<select>` nativos no se pueden manejar así: cúbrelos con tests.
+   - Datos temporales de prueba (p. ej. un ejercicio roto en
+     `~/CodeArena/ejercicios/`) se borran al terminar, archivo a archivo.
    - Editar un archivo con la app abierta prueba también la recarga en
      caliente (el log muestra `hmr update`).
    - Al terminar: `pkill -f target/debug/codearena; pkill -f "node.*vite"`.
