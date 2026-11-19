@@ -61,9 +61,28 @@ fn drain(mut pipe: impl Read + Send + 'static, sink: Arc<Mutex<Captured>>, done:
     });
 }
 
+/// Watches a harness's results file: each new line means a case finished, so
+/// a case that hangs is stopped after its own allowance instead of waiting
+/// for the whole run's budget.
+pub struct Watch<'a> {
+    pub file: &'a Path,
+    /// Extra time before the first case (JVM / Node start-up).
+    pub startup: Duration,
+    pub per_case: Duration,
+}
+
 /// Runs `command` until it exits or `timeout` passes; then the whole process
 /// group is killed (the student's code may have started children).
-pub fn run_process(mut command: Command, timeout: Duration) -> AppResult<ProcessResult> {
+pub fn run_process(command: Command, timeout: Duration) -> AppResult<ProcessResult> {
+    run_watched(command, timeout, None)
+}
+
+/// [`run_process`] that also stops a process whose `watch` file stops growing.
+pub fn run_watched(
+    mut command: Command,
+    timeout: Duration,
+    watch: Option<Watch<'_>>,
+) -> AppResult<ProcessResult> {
     command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -87,12 +106,24 @@ pub fn run_process(mut command: Command, timeout: Duration) -> AppResult<Process
     }
 
     let deadline = Instant::now() + timeout;
+    let mut stall_deadline = watch
+        .as_ref()
+        .map(|w| Instant::now() + w.startup + w.per_case);
+    let mut watched_len = 0;
     let mut timed_out = false;
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break Some(status);
         }
-        if Instant::now() >= deadline {
+        if let Some(w) = &watch {
+            let len = fs::metadata(w.file).map(|m| m.len()).unwrap_or(0);
+            if len > watched_len {
+                watched_len = len;
+                stall_deadline = Some(Instant::now() + w.per_case);
+            }
+        }
+        let now = Instant::now();
+        if now >= deadline || stall_deadline.is_some_and(|d| now >= d) {
             timed_out = true;
             kill_tree(&mut child);
             break child.wait().ok();
@@ -135,9 +166,15 @@ fn kill_tree(child: &mut std::process::Child) {
     let _ = child.kill();
 }
 
-/// Compact JSON of a value as shown to the student.
+/// A value as shown to the student: JSON with a space after list commas.
 fn shown(v: &Value) -> String {
-    v.to_string()
+    match v {
+        Value::Array(items) => {
+            let inner: Vec<String> = items.iter().map(shown).collect();
+            format!("[{}]", inner.join(", "))
+        }
+        other => other.to_string(),
+    }
 }
 
 /// Turns the harness's protocol lines into one result per selected case.
@@ -222,6 +259,9 @@ pub fn case_results(
 /// Java start-up and the Node loader need some time besides the cases.
 const STARTUP_ALLOWANCE_MS: u64 = 3000;
 const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
+/// Margin over a case's limit before its process is stopped; a case that
+/// returns within it is still reported as `Timeout` by `case_results`.
+const CASE_SLACK_MS: u64 = 250;
 const RESULTS_FILE: &str = "results.jsonl";
 
 /// macOS ships `/usr/bin/javac` stubs that only print this without a JDK.
@@ -281,7 +321,7 @@ fn java_compile_output(output: &str, function: &FunctionSpec) -> String {
         text.push('\n');
         text.push_str(block);
     }
-    text.trim_end().to_string()
+    text.trim().to_string()
 }
 
 fn not_run_report(
@@ -415,7 +455,12 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
         }
     };
     command.arg(&results).current_dir(dir);
-    let process = run_process(command, run_timeout)?;
+    let watch = Watch {
+        file: &results,
+        startup: Duration::from_millis(STARTUP_ALLOWANCE_MS),
+        per_case: Duration::from_millis(limit_ms + CASE_SLACK_MS),
+    };
+    let process = run_watched(command, run_timeout, Some(watch))?;
     let lines = fs::read_to_string(&results).unwrap_or_default();
 
     let load_error = lines
@@ -522,6 +567,50 @@ mod tests {
         assert!(!r.timed_out);
         assert!(r.truncated);
         assert!(r.output.len() <= OUTPUT_CAP);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stalled_process_is_killed_after_its_own_allowance() {
+        // One result line, then a hang: the watchdog must not wait for the
+        // whole-run budget (60 s here).
+        let dir = tempfile::tempdir().unwrap();
+        let results = dir.path().join("r.jsonl");
+        let script = format!("echo x >> '{}'; sleep 30", results.display());
+        let start = std::time::Instant::now();
+        let watch = Watch {
+            file: &results,
+            startup: Duration::from_millis(500),
+            per_case: Duration::from_millis(300),
+        };
+        let r = run_watched(sh(&script), Duration::from_secs(60), Some(watch)).unwrap();
+        assert!(r.timed_out);
+        assert!(
+            start.elapsed() < Duration::from_secs(3),
+            "{:?}",
+            start.elapsed()
+        );
+    }
+
+    #[test]
+    fn values_are_shown_with_spaces() {
+        assert_eq!(shown(&json!([[1, 2], [3]])), "[[1, 2], [3]]");
+        assert_eq!(shown(&json!(["a", "b\"c"])), r#"["a", "b\"c"]"#);
+        assert_eq!(shown(&json!(1.5)), "1.5");
+        assert_eq!(shown(&json!([])), "[]");
+    }
+
+    #[test]
+    fn compile_output_has_no_leading_blank_line() {
+        let f = crate::exercises::model::FunctionSpec {
+            name: "f".into(),
+            parameters: vec![],
+            returns: "int".into(),
+        };
+        let out =
+            "Solution.java:3: error: ';' expected\n        return 1\n                ^\n1 error\n";
+        let text = java_compile_output(out, &f);
+        assert!(text.starts_with("Solution.java:3"), "{text:?}");
     }
 
     fn cases() -> Vec<TestCase> {
