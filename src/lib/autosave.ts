@@ -82,3 +82,10 @@ export function createAutosave(
     },
   }
 }
+
+/** Saves anything pending; false when the code could not be saved and must not be dropped. */
+export async function settle(autosave: Autosave | null): Promise<boolean> {
+  if (!autosave) return true
+  await autosave.flush()
+  return autosave.status !== 'error'
+}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAutosave, type SaveStatus } from './autosave'
+import { createAutosave, settle, type SaveStatus } from './autosave'
 
 describe('createAutosave', () => {
   beforeEach(() => {
@@ -104,5 +104,35 @@ describe('createAutosave', () => {
       ['saving', null],
       ['saved', null],
     ])
+  })
+})
+
+describe('settle', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('settle_is_true_without_an_autosave', async () => {
+    expect(await settle(null)).toBe(true)
+  })
+
+  it('settle_saves_pending_code_and_is_true', async () => {
+    const save = vi.fn().mockResolvedValue(undefined)
+    const a = createAutosave(save, vi.fn(), 600)
+    a.schedule('x')
+    expect(await settle(a)).toBe(true)
+    expect(save).toHaveBeenCalledWith('x')
+  })
+
+  it('settle_is_false_while_saving_keeps_failing', async () => {
+    const save = vi.fn().mockRejectedValue(new Error('disk full'))
+    const a = createAutosave(save, vi.fn(), 600)
+    a.schedule('x')
+    expect(await settle(a)).toBe(false)
+    expect(a.status).toBe('error')
+    expect(a.error).toBe('disk full')
   })
 })
