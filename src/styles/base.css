@@ -22,3 +22,19 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/*
+ * Sin ligaduras en el código: JetBrains Mono convertiría `=>` en ⇒ y `!==`
+ * en ≢, lo que confunde a quien está aprendiendo. Las clases cubren el editor
+ * (CodeMirror, fase 3) y la terminal (xterm, fase 5).
+ */
+code,
+pre,
+kbd,
+samp,
+.mono,
+.cm-editor,
+.xterm {
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0, 'liga' 0;
+}
