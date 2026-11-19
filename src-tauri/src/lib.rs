@@ -1,6 +1,7 @@
 mod config;
 mod error;
 mod exercises;
+mod files;
 mod state;
 
 use std::sync::Mutex;
@@ -21,8 +22,11 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             config::commands::config_get,
+            config::commands::config_set_language,
             exercises::commands::exercise_get,
             exercises::commands::exercises_list,
+            exercises::commands::solution_read,
+            exercises::commands::solution_write,
         ])
         .run(tauri::generate_context!())
         .expect("error while starting CodeArena");
@@ -33,10 +37,8 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let paths = app.path();
     let home = paths.home_dir()?;
     let documents = paths.document_dir().ok();
-    let config = initial_config(
-        &paths.app_config_dir()?,
-        default_folder(&home, documents.as_deref()),
-    );
+    let config_dir = paths.app_config_dir()?;
+    let config = initial_config(&config_dir, default_folder(&home, documents.as_deref()));
     let samples = paths.resolve("samples", BaseDirectory::Resource)?;
     // If this fails the app still starts: the list will show the folder error.
     if let Err(e) = prepare_folder(&config.exercises_folder, &samples) {
@@ -44,6 +46,7 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     }
     app.manage(AppState {
         config: Mutex::new(config),
+        config_dir,
     });
     Ok(())
 }

@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
+use crate::exercises::templates::Language;
+use crate::files::write_atomic;
 
 pub const CONFIG_FILE: &str = "config.json";
 
@@ -17,6 +19,9 @@ pub const CONFIG_FILE: &str = "config.json";
 pub struct Config {
     #[serde(rename = "exercisesFolder")]
     pub exercises_folder: PathBuf,
+    /// Language the exercise screen opens with.
+    #[serde(default)]
+    pub language: Language,
 }
 
 /// Reads the configuration or creates one with `default_folder`. An
@@ -32,6 +37,7 @@ pub fn load_or_create(config_dir: &Path, default_folder: PathBuf) -> AppResult<C
     }
     let config = Config {
         exercises_folder: default_folder,
+        language: Language::default(),
     };
     save(config_dir, &config)?;
     Ok(config)
@@ -40,11 +46,9 @@ pub fn load_or_create(config_dir: &Path, default_folder: PathBuf) -> AppResult<C
 /// Atomic write: an interruption halfway does not leave a truncated `config.json`.
 pub fn save(config_dir: &Path, config: &Config) -> AppResult<()> {
     fs::create_dir_all(config_dir)?;
-    let staging = config_dir.join(format!("{CONFIG_FILE}.tmp"));
     let json = serde_json::to_string_pretty(config)
         .map_err(|e| AppError::Config(format!("no se pudo guardar la configuración: {e}")))?;
-    fs::write(&staging, json)?;
-    fs::rename(&staging, config_dir.join(CONFIG_FILE))?;
+    write_atomic(&config_dir.join(CONFIG_FILE), json.as_bytes())?;
     Ok(())
 }
 
@@ -55,6 +59,7 @@ pub fn initial_config(config_dir: &Path, default_folder: PathBuf) -> Config {
         eprintln!("Could not load or save the configuration: {e}");
         Config {
             exercises_folder: default_folder,
+            language: Language::default(),
         }
     })
 }
@@ -74,11 +79,40 @@ mod tests {
     use std::fs;
 
     #[test]
+    fn old_config_without_language_defaults_to_java() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(CONFIG_FILE), r#"{"exercisesFolder":"/e"}"#).unwrap();
+        let c = load_or_create(dir.path(), PathBuf::from("/other")).unwrap();
+        assert_eq!(c.language, Language::Java);
+        assert_eq!(c.exercises_folder, PathBuf::from("/e"));
+    }
+
+    #[test]
+    fn language_is_saved_in_english() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = Config {
+            exercises_folder: PathBuf::from("/e"),
+            language: Language::Typescript,
+        };
+        save(dir.path(), &c).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap())
+                .unwrap();
+        assert_eq!(v["language"], "typescript");
+    }
+
+    #[test]
     fn creates_default_config_if_missing() {
         let dir = tempfile::tempdir().unwrap();
         let config_dir = dir.path().join("cfg");
         let c = load_or_create(&config_dir, PathBuf::from("/e")).unwrap();
-        assert_eq!(c, Config { exercises_folder: PathBuf::from("/e") });
+        assert_eq!(
+            c,
+            Config {
+                exercises_folder: PathBuf::from("/e"),
+                language: Language::Java
+            }
+        );
         let saved: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(config_dir.join(CONFIG_FILE)).unwrap())
                 .unwrap();
@@ -127,16 +161,25 @@ mod tests {
         fs::write(&config_dir, "x").unwrap();
         assert_eq!(
             initial_config(&config_dir, PathBuf::from("/e")),
-            Config { exercises_folder: PathBuf::from("/e") }
+            Config {
+                exercises_folder: PathBuf::from("/e"),
+                language: Language::Java
+            }
         );
     }
 
     #[test]
     fn save_and_reload_is_identical() {
         let dir = tempfile::tempdir().unwrap();
-        let c = Config { exercises_folder: PathBuf::from("/a/b c/ñ") };
+        let c = Config {
+            exercises_folder: PathBuf::from("/a/b c/ñ"),
+            language: Language::Java,
+        };
         save(dir.path(), &c).unwrap();
-        assert_eq!(load_or_create(dir.path(), PathBuf::from("/otra")).unwrap(), c);
+        assert_eq!(
+            load_or_create(dir.path(), PathBuf::from("/otra")).unwrap(),
+            c
+        );
         assert!(!dir.path().join("config.json.tmp").exists());
     }
 
