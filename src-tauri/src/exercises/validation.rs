@@ -10,16 +10,78 @@ use super::types::DataType;
 /// parameter name because the generated code would not compile in one of them.
 const RESERVED_WORDS: &[&str] = &[
     // Java
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class",
-    "const", "continue", "default", "do", "double", "else", "enum", "extends", "final",
-    "finally", "float", "for", "goto", "if", "implements", "import", "instanceof", "int",
-    "interface", "long", "native", "new", "package", "private", "protected", "public",
-    "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this",
-    "throw", "throws", "transient", "try", "void", "volatile", "while", "var", "record",
-    "yield", "true", "false", "null",
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "var",
+    "record",
+    "yield",
+    "true",
+    "false",
+    "null",
     // TypeScript
-    "await", "debugger", "delete", "export", "function", "in", "let", "of", "typeof",
-    "with", "any", "number", "string", "symbol", "undefined",
+    "await",
+    "debugger",
+    "delete",
+    "export",
+    "function",
+    "in",
+    "let",
+    "of",
+    "typeof",
+    "with",
+    "any",
+    "number",
+    "string",
+    "symbol",
+    "undefined",
 ];
 
 const TIME_LIMIT_MS_MIN: u64 = 100;
@@ -232,7 +294,10 @@ mod tests {
     fn no_cases_is_valid() {
         let yaml = base();
         let without_cases = &yaml[..yaml.find("cases:").unwrap()];
-        assert_eq!(errors(&format!("{without_cases}cases: []\n")), Vec::<String>::new());
+        assert_eq!(
+            errors(&format!("{without_cases}cases: []\n")),
+            Vec::<String>::new()
+        );
         assert_eq!(errors(without_cases), Vec::<String>::new());
     }
 
@@ -242,9 +307,6 @@ mod tests {
             .replace("{ name: s, type: string }", "{ name: n, type: int }")
             .replace("[\"()\"]", "[3000000000]")
             .replace("[\"((\"]", "[1]");
-        assert_eq!(
-            errors(&yaml),
-            vec!["cases[0].input[0]: se esperaba int"]
-        );
+        assert_eq!(errors(&yaml), vec!["cases[0].input[0]: se esperaba int"]);
     }
 }

@@ -36,9 +36,7 @@ impl ExerciseDetail {
 /// so anything that could escape `folder` or point at a hidden entry is
 /// rejected before touching the disk.
 pub fn exercise_dir(folder: &Path, id: &str) -> AppResult<PathBuf> {
-    let unsafe_id = id.is_empty()
-        || id.starts_with('.')
-        || id.contains(['/', '\\', '\0']);
+    let unsafe_id = id.is_empty() || id.starts_with('.') || id.contains(['/', '\\', '\0']);
     if unsafe_id {
         return Err(AppError::Validation(
             "identificador de ejercicio no válido".to_string(),
@@ -46,7 +44,9 @@ pub fn exercise_dir(folder: &Path, id: &str) -> AppResult<PathBuf> {
     }
     let dir = folder.join(id);
     if !dir.join(EXERCISE_FILE).is_file() {
-        return Err(AppError::Validation(format!("no existe el ejercicio «{id}»")));
+        return Err(AppError::Validation(format!(
+            "no existe el ejercicio «{id}»"
+        )));
     }
     Ok(dir)
 }

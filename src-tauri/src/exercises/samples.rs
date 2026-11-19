@@ -111,7 +111,11 @@ mod tests {
         let folder = dir.path().join("exercises");
         assert!(prepare_folder(&folder, &dir.path().join("no-existe")).is_err());
         assert!(!folder.exists(), "no empty folder must be left behind");
-        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0, "nor staging folders");
+        assert_eq!(
+            fs::read_dir(dir.path()).unwrap().count(),
+            0,
+            "nor staging folders"
+        );
     }
 
     #[test]
@@ -132,7 +136,12 @@ mod tests {
         let items = list(&bundled_samples()).unwrap();
         assert_eq!(items.len(), 6);
         for summary in &items {
-            assert!(summary.errors.is_empty(), "{}: {:?}", summary.id, summary.errors);
+            assert!(
+                summary.errors.is_empty(),
+                "{}: {:?}",
+                summary.id,
+                summary.errors
+            );
         }
     }
 
@@ -158,7 +167,10 @@ mod tests {
         fs::write(folder.join("previo.txt"), "mío").unwrap();
 
         assert!(!prepare_folder(&folder, &samples).unwrap());
-        assert_eq!(fs::read_to_string(folder.join("previo.txt")).unwrap(), "mío");
+        assert_eq!(
+            fs::read_to_string(folder.join("previo.txt")).unwrap(),
+            "mío"
+        );
         assert!(!folder.join("a").exists());
     }
 
@@ -172,7 +184,10 @@ mod tests {
         match prepare_folder(&folder, &samples) {
             Err(AppError::Config(message)) => assert_eq!(
                 message,
-                format!("la carpeta de ejercicios «{}» no es un directorio", folder.display())
+                format!(
+                    "la carpeta de ejercicios «{}» no es un directorio",
+                    folder.display()
+                )
             ),
             other => panic!("expected AppError::Config, got {other:?}"),
         }

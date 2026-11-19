@@ -70,12 +70,8 @@ impl DataType {
     /// in error messages (e.g. `cases[2].input[0]`).
     pub fn check(&self, v: &Value, path: &str) -> Result<(), String> {
         let accepted = match self {
-            DataType::Int => v
-                .as_i64()
-                .is_some_and(|n| i32::try_from(n).is_ok()),
-            DataType::Long => v
-                .as_i64()
-                .is_some_and(|n| n.abs() <= MAX_SAFE_INTEGER),
+            DataType::Int => v.as_i64().is_some_and(|n| i32::try_from(n).is_ok()),
+            DataType::Long => v.as_i64().is_some_and(|n| n.abs() <= MAX_SAFE_INTEGER),
             DataType::Double => v.as_f64().is_some_and(f64::is_finite),
             DataType::Boolean => v.is_boolean(),
             DataType::String => v.is_string(),
@@ -137,7 +133,10 @@ mod tests {
     fn display_is_canonical() {
         assert!(" int [] ".parse::<DataType>().is_err());
         assert_eq!("int[]".parse::<DataType>().unwrap().to_string(), "int[]");
-        assert_eq!("double[][]".parse::<DataType>().unwrap().to_string(), "double[][]");
+        assert_eq!(
+            "double[][]".parse::<DataType>().unwrap().to_string(),
+            "double[][]"
+        );
     }
 
     #[test]
@@ -156,7 +155,9 @@ mod tests {
     fn long_is_limited_to_safe_integer() {
         assert!(DataType::Long.check(&json!(MAX_SAFE_INTEGER), "x").is_ok());
         assert!(DataType::Long.check(&json!(-MAX_SAFE_INTEGER), "x").is_ok());
-        assert!(DataType::Long.check(&json!(MAX_SAFE_INTEGER + 1), "x").is_err());
+        assert!(DataType::Long
+            .check(&json!(MAX_SAFE_INTEGER + 1), "x")
+            .is_err());
         assert!(DataType::Long.check(&json!(u64::MAX), "x").is_err());
     }
 
@@ -172,7 +173,8 @@ mod tests {
         let t: DataType = "int[][]".parse().unwrap();
         assert!(t.check(&json!([[1], [], [2, 3]]), "c").is_ok());
         assert_eq!(
-            t.check(&json!([[1], [2, "a"]]), "casos[0].entrada[0]").unwrap_err(),
+            t.check(&json!([[1], [2, "a"]]), "casos[0].entrada[0]")
+                .unwrap_err(),
             "casos[0].entrada[0][1][1]: se esperaba int"
         );
         assert_eq!(

@@ -69,7 +69,11 @@ fn java_default(t: &DataType) -> String {
             _ => "0".into(),
         },
         (scalar, dimensions) => {
-            format!("new {}[0]{}", java_type(scalar), "[]".repeat(dimensions - 1))
+            format!(
+                "new {}[0]{}",
+                java_type(scalar),
+                "[]".repeat(dimensions - 1)
+            )
         }
     }
 }
@@ -117,10 +121,13 @@ pub fn default_template(lang: Language, f: &FunctionSpec) -> AppResult<String> {
 
 /// The exercise's template for `lang`, or one generated from the signature.
 pub fn starting_code(lang: Language, e: &ExerciseFile) -> AppResult<String> {
-    let own = e.templates.as_ref().and_then(|Templates { java, typescript }| match lang {
-        Language::Java => java.clone(),
-        Language::Typescript => typescript.clone(),
-    });
+    let own = e
+        .templates
+        .as_ref()
+        .and_then(|Templates { java, typescript }| match lang {
+            Language::Java => java.clone(),
+            Language::Typescript => typescript.clone(),
+        });
     match own {
         Some(code) => Ok(code),
         None => default_template(lang, &e.function),
@@ -138,7 +145,10 @@ mod tests {
             name: name.into(),
             parameters: params
                 .iter()
-                .map(|(n, t)| Parameter { name: (*n).into(), type_name: (*t).into() })
+                .map(|(n, t)| Parameter {
+                    name: (*n).into(),
+                    type_name: (*t).into(),
+                })
                 .collect(),
             returns: returns.into(),
         }
@@ -197,16 +207,26 @@ mod tests {
     #[test]
     fn starting_code_prefers_file_template() {
         let mut e = parse(&base()).unwrap();
-        assert!(starting_code(Language::Java, &e).unwrap().contains("esBalanceada(String s)"));
-        e.templates = Some(Templates { java: Some("// mine\n".into()), typescript: None });
+        assert!(starting_code(Language::Java, &e)
+            .unwrap()
+            .contains("esBalanceada(String s)"));
+        e.templates = Some(Templates {
+            java: Some("// mine\n".into()),
+            typescript: None,
+        });
         assert_eq!(starting_code(Language::Java, &e).unwrap(), "// mine\n");
-        assert!(starting_code(Language::Typescript, &e).unwrap().starts_with("export function"));
+        assert!(starting_code(Language::Typescript, &e)
+            .unwrap()
+            .starts_with("export function"));
     }
 
     #[test]
     fn language_solution_files() {
         assert_eq!(Language::Java.solution_file(), "Solution.java");
         assert_eq!(Language::Typescript.solution_file(), "solution.ts");
-        assert_eq!(serde_json::to_value(Language::Typescript).unwrap(), "typescript");
+        assert_eq!(
+            serde_json::to_value(Language::Typescript).unwrap(),
+            "typescript"
+        );
     }
 }

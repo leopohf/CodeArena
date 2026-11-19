@@ -124,7 +124,10 @@ mod tests {
         let items = list(dir.path()).unwrap();
         assert_eq!(items.len(), 2);
         let b = &items[1];
-        assert_eq!((b.id.as_str(), b.title.as_str(), b.topic.as_str()), ("b", "b", ""));
+        assert_eq!(
+            (b.id.as_str(), b.title.as_str(), b.topic.as_str()),
+            ("b", "b", "")
+        );
         assert_eq!(b.difficulty, None);
         assert_eq!(b.errors.len(), 1);
         assert!(b.errors[0].starts_with("exercise.yaml: "), "{:?}", b.errors);
@@ -133,7 +136,11 @@ mod tests {
     #[test]
     fn list_includes_validation_errors() {
         let dir = tempfile::tempdir().unwrap();
-        write(dir.path(), "a", base().replace("version: 1", "version: 2").as_bytes());
+        write(
+            dir.path(),
+            "a",
+            base().replace("version: 1", "version: 2").as_bytes(),
+        );
         let a = &list(dir.path()).unwrap()[0];
         assert_eq!(a.title, "Paréntesis balanceados");
         assert_eq!(a.errors, vec!["version: debe ser 1"]);
@@ -152,7 +159,10 @@ mod tests {
     fn list_rejects_yaml_larger_than_1mb() {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "a", &vec![b'#'; MAX_FILE_SIZE as usize + 1]);
-        assert_eq!(list(dir.path()).unwrap()[0].errors, vec!["exercise.yaml: supera 1 MB"]);
+        assert_eq!(
+            list(dir.path()).unwrap()[0].errors,
+            vec!["exercise.yaml: supera 1 MB"]
+        );
     }
 
     #[test]
@@ -170,7 +180,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         write(dir.path(), "b", base().as_bytes());
         write(dir.path(), "a", base().as_bytes());
-        let ids: Vec<_> = list(dir.path()).unwrap().into_iter().map(|r| r.id).collect();
+        let ids: Vec<_> = list(dir.path())
+            .unwrap()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
         assert_eq!(ids, vec!["a", "b"]);
     }
 
@@ -181,7 +195,10 @@ mod tests {
         let Err(AppError::Config(m)) = list(&path) else {
             panic!("expected AppError::Config");
         };
-        assert_eq!(m, format!("la carpeta de ejercicios «{}» no existe", path.display()));
+        assert_eq!(
+            m,
+            format!("la carpeta de ejercicios «{}» no existe", path.display())
+        );
     }
 
     #[test]
@@ -194,7 +211,10 @@ mod tests {
         };
         assert_eq!(
             m,
-            format!("la carpeta de ejercicios «{}» no es un directorio", path.display())
+            format!(
+                "la carpeta de ejercicios «{}» no es un directorio",
+                path.display()
+            )
         );
     }
 
