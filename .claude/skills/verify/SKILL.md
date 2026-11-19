@@ -34,6 +34,11 @@ a file (scratchpad or `.superpowers/`) and read only its tail.
      run `<scratchpad>/click X Y` with screen points: take the point in the
      screenshot, divide by the scale (screenshot px width / window width in
      points, ≈2 on Retina) and add the window position.
+   - Scrolling a panel: `swiftc -O .claude/skills/verify/scroll.swift -o <scratchpad>/scroll`
+     and `<scratchpad>/scroll X Y -5` (negative scrolls down).
+   - Writing a solution file directly in `~/Documents/CodeArena/<id>/` and
+     reopening the exercise is more reliable than typing long code (the
+     editor auto-closes brackets).
    - Typing: `osascript -e 'tell application "System Events" to keystroke "text"'`.
    - Native `<select>` popups cannot be driven this way: cover them with tests.
    - DevTools cannot be read from the shell. To check CSP errors, fonts or
