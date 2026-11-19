@@ -40,4 +40,16 @@ describe('renderStatement', () => {
     expect(html).toContain('src="data:image/png;base64,AAAA"')
     expect(html).not.toContain('https://x.y')
   })
+
+  it('svg_links_are_removed', () => {
+    const html = renderStatement(
+      '<svg><a href="https://evil.example" xlink:href="https://evil.example"><text>x</text></a></svg>',
+    )
+    expect(html).not.toMatch(/href|evil/)
+  })
+
+  it('image_map_areas_are_removed', () => {
+    const html = renderStatement('<map name="m"><area href="https://e.x" shape="rect"></map>')
+    expect(html).not.toMatch(/href|<area|e\.x/)
+  })
 })
