@@ -134,7 +134,7 @@
           </tr>
         </thead>
         <tbody>
-          {#each visible as e (e.id)}
+          {#each visible as e, row (e.id)}
             {@const hasErrors = e.errors.length > 0}
             <tr>
               <td class="status">
@@ -155,7 +155,7 @@
                       type="button"
                       class="details"
                       aria-expanded={expanded.has(e.id)}
-                      aria-controls="errors-{e.id}"
+                      aria-controls="errors-{row}"
                       onclick={() => toggleDetails(e.id)}
                     >
                       {expanded.has(e.id) ? 'Ocultar detalles' : 'Ver detalles'}
@@ -169,11 +169,12 @@
               </td>
               <td class="right mono">—</td>
             </tr>
-            {#if hasErrors && expanded.has(e.id)}
-              <tr class="error-row">
+            {#if hasErrors}
+              <!-- Always in the DOM so aria-controls points at a real element. -->
+              <tr class="error-row" hidden={!expanded.has(e.id)}>
                 <td></td>
                 <td colspan="4">
-                  <ul id="errors-{e.id}">
+                  <ul id="errors-{row}">
                     {#each e.errors as message, i (i)}
                       <li>{message}</li>
                     {/each}
