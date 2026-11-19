@@ -8,10 +8,18 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::compare::values_match;
-use super::report::{CaseResult, CaseStatus, RunMode};
-use crate::error::AppResult;
-use crate::exercises::model::TestCase;
+use std::fs;
+use std::path::Path;
+
+use super::compare::{score, values_match};
+use super::report::{CaseResult, CaseStatus, Outcome, RunMode, RunReport};
+use super::tools::{check_node, missing_message, resolve, Tool};
+use super::{java, typescript};
+use crate::error::{AppError, AppResult};
+use crate::exercises::detail::{exercise_dir, load};
+use crate::exercises::loading::read_text;
+use crate::exercises::model::{FunctionSpec, TestCase, DEFAULT_TIME_LIMIT_MS};
+use crate::exercises::templates::{java_type, Language};
 use crate::exercises::types::DataType;
 
 /// Most of the student's output kept for the report (64 KiB).
@@ -207,6 +215,266 @@ pub fn case_results(
         .collect()
 }
 
+// ---------------------------------------------------------------------------
+// Running a solution
+// ---------------------------------------------------------------------------
+
+/// Java start-up and the Node loader need some time besides the cases.
+const STARTUP_ALLOWANCE_MS: u64 = 3000;
+const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
+const RESULTS_FILE: &str = "results.jsonl";
+
+/// macOS ships `/usr/bin/javac` stubs that only print this without a JDK.
+pub fn is_missing_java_runtime(output: &str) -> bool {
+    output.contains("Unable to locate a Java Runtime")
+}
+
+/// javac output restricted to errors in `Solution.java`. Errors located in
+/// the generated runner mean the student's signature differs from the
+/// exercise's, which is explained instead of shown.
+fn java_compile_output(output: &str, function: &FunctionSpec) -> String {
+    let mut blocks: Vec<String> = Vec::new();
+    for line in output.lines() {
+        let starts_block = line.split_once(".java:").is_some_and(|(file, rest)| {
+            !file.contains(' ') && rest.starts_with(|c: char| c.is_ascii_digit())
+        });
+        if starts_block || blocks.is_empty() {
+            blocks.push(String::new());
+        }
+        if let Some(block) = blocks.last_mut() {
+            block.push_str(line);
+            block.push('\n');
+        }
+    }
+    let mentions_runner = blocks.iter().any(|b| b.starts_with(java::RUNNER_FILE));
+    let own: Vec<&String> = blocks
+        .iter()
+        .filter(|b| b.starts_with("Solution.java"))
+        .collect();
+    let mut text = String::new();
+    if mentions_runner {
+        let params: Vec<String> = function
+            .parameters
+            .iter()
+            .filter_map(|p| {
+                p.type_name
+                    .parse::<DataType>()
+                    .ok()
+                    .map(|t| format!("{} {}", java_type(&t), p.name))
+            })
+            .collect();
+        let returns = function
+            .returns
+            .parse::<DataType>()
+            .map(|t| java_type(&t))
+            .unwrap_or_default();
+        text.push_str(&format!(
+            "La firma no coincide. Se esperaba en la clase Solution: public static {returns} {}({})\n",
+            function.name,
+            params.join(", ")
+        ));
+    }
+    if own.is_empty() && !mentions_runner {
+        return output.trim_end().to_string();
+    }
+    for block in own {
+        text.push('\n');
+        text.push_str(block);
+    }
+    text.trim_end().to_string()
+}
+
+fn not_run_report(
+    selected: &[(usize, TestCase)],
+    returns: &DataType,
+    mode: RunMode,
+    lang: Language,
+    compile_output: String,
+    started: Instant,
+) -> RunReport {
+    let cases = case_results(selected, returns, "", false, 0, mode);
+    RunReport {
+        mode,
+        language: lang,
+        outcome: Outcome::CompileError,
+        compile_output: Some(compile_output),
+        total: cases.len(),
+        passed: 0,
+        score: (mode == RunMode::Submit).then_some(0),
+        cases,
+        duration_ms: started.elapsed().as_millis() as u64,
+        output: String::new(),
+        output_truncated: false,
+    }
+}
+
+/// Compiles (Java) and runs the solution of exercise `id` against its cases.
+pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<RunReport> {
+    let started = Instant::now();
+    let exercise = load(folder, id)?;
+    if exercise.cases.is_empty() {
+        return Err(AppError::Validation(
+            "Este ejercicio no tiene casos de prueba".to_string(),
+        ));
+    }
+    let selected: Vec<(usize, TestCase)> = exercise
+        .cases
+        .iter()
+        .cloned()
+        .enumerate()
+        .filter(|(_, c)| mode == RunMode::Submit || c.visible)
+        .collect();
+    if selected.is_empty() {
+        return Err(AppError::Validation(
+            "Este ejercicio no tiene casos visibles; usa Enviar".to_string(),
+        ));
+    }
+    let file = lang.solution_file();
+    let solution = exercise_dir(folder, id)?.join(file);
+    if !solution.is_file() {
+        return Err(AppError::Validation(format!(
+            "Todavía no hay solución en {file}"
+        )));
+    }
+    let code = read_text(&solution).map_err(|p| AppError::Validation(format!("{file}: {p}")))?;
+    let returns: DataType = exercise
+        .function
+        .returns
+        .parse()
+        .map_err(AppError::Validation)?;
+    let limit_ms = exercise.time_limit_ms.unwrap_or(DEFAULT_TIME_LIMIT_MS);
+    let cases: Vec<TestCase> = selected.iter().map(|(_, c)| c.clone()).collect();
+    let run_timeout =
+        Duration::from_millis(limit_ms.saturating_mul(cases.len() as u64) + STARTUP_ALLOWANCE_MS);
+
+    let work = tempfile::tempdir()?;
+    let dir = work.path();
+    let results = dir.join(RESULTS_FILE);
+    fs::write(dir.join(file), &code)?;
+
+    let mut command = match lang {
+        Language::Java => {
+            let javac = resolve(Tool::Javac)?;
+            let java_bin = resolve(Tool::Java)?;
+            fs::write(
+                dir.join(java::RUNNER_FILE),
+                java::runner_source(&exercise.function, &cases)?,
+            )?;
+            let mut compile = Command::new(javac);
+            compile
+                .args(["-encoding", "UTF-8", "-d", "."])
+                .arg(file)
+                .arg(java::RUNNER_FILE)
+                .current_dir(dir);
+            let compiled = run_process(compile, COMPILE_TIMEOUT)?;
+            if is_missing_java_runtime(&compiled.output) {
+                return Err(AppError::Validation(missing_message(Tool::Javac)));
+            }
+            if compiled.timed_out {
+                let message = "La compilación tardó demasiado.".to_string();
+                return Ok(not_run_report(
+                    &selected, &returns, mode, lang, message, started,
+                ));
+            }
+            if compiled.exit_code != Some(0) {
+                let message = java_compile_output(&compiled.output, &exercise.function);
+                return Ok(not_run_report(
+                    &selected, &returns, mode, lang, message, started,
+                ));
+            }
+            let mut command = Command::new(java_bin);
+            command.args([
+                "-Dfile.encoding=UTF-8",
+                "-Dstdout.encoding=UTF-8",
+                "-Dstderr.encoding=UTF-8",
+                "-Xss8m",
+                "-cp",
+                ".",
+                "CodeArenaRunner",
+            ]);
+            command
+        }
+        Language::Typescript => {
+            let node = resolve(Tool::Node)?;
+            check_node(&node)?;
+            fs::write(
+                dir.join(typescript::RUNNER_FILE),
+                typescript::runner_source(&exercise.function.name),
+            )?;
+            fs::write(
+                dir.join(typescript::CASES_FILE),
+                typescript::cases_json(&cases),
+            )?;
+            fs::write(dir.join(typescript::PACKAGE_FILE), typescript::PACKAGE_JSON)?;
+            let mut command = Command::new(node);
+            command.args([
+                "--disable-warning=ExperimentalWarning",
+                typescript::RUNNER_FILE,
+            ]);
+            command
+        }
+    };
+    command.arg(&results).current_dir(dir);
+    let process = run_process(command, run_timeout)?;
+    let lines = fs::read_to_string(&results).unwrap_or_default();
+
+    let load_error = lines
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .find_map(|v| {
+            v.get("load_error")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        });
+    if let Some(message) = load_error {
+        return Ok(not_run_report(
+            &selected, &returns, mode, lang, message, started,
+        ));
+    }
+
+    let mut results = case_results(
+        &selected,
+        &returns,
+        &lines,
+        process.timed_out,
+        limit_ms,
+        mode,
+    );
+    // The program died on its own (out of memory, System.exit…): say so on
+    // the first case it never finished.
+    if !process.timed_out && process.exit_code != Some(0) {
+        if let Some(case) = results.iter_mut().find(|c| c.status == CaseStatus::NotRun) {
+            case.status = CaseStatus::Error;
+            case.message = Some(match process.exit_code {
+                Some(code) => format!("El programa terminó inesperadamente (código {code})"),
+                None => "El programa terminó inesperadamente".to_string(),
+            });
+        }
+    }
+    let passed = results
+        .iter()
+        .filter(|c| c.status == CaseStatus::Passed)
+        .count();
+    let total = results.len();
+    Ok(RunReport {
+        mode,
+        language: lang,
+        outcome: if process.timed_out {
+            Outcome::TimedOut
+        } else {
+            Outcome::Completed
+        },
+        compile_output: None,
+        cases: results,
+        passed,
+        total,
+        score: (mode == RunMode::Submit).then(|| score(passed, total)),
+        duration_ms: started.elapsed().as_millis() as u64,
+        output: process.output,
+        output_truncated: process.truncated,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -341,5 +609,298 @@ mod tests {
         );
         assert!(r.iter().all(|c| !c.hidden && c.input.is_some()));
         assert!(r.iter().all(|c| c.status == CaseStatus::NotRun));
+    }
+}
+
+#[cfg(test)]
+mod run_tests {
+    use super::*;
+    use crate::exercises::loading::EXERCISE_FILE;
+    use crate::exercises::templates::Language;
+    use std::fs;
+    use std::path::Path;
+
+    /// Exercise `f(n: int): int` returning `n * 2`, three cases (third hidden).
+    const DOUBLE: &str = r#"version: 1
+title: Doble
+topic: Prueba
+difficulty: easy
+statement: x
+function:
+  name: f
+  parameters:
+    - { name: n, type: int }
+  returns: int
+time_limit_ms: 1000
+cases:
+  - { input: [1], expected: 2, visible: true }
+  - { input: [2], expected: 4, visible: true }
+  - { input: [3], expected: 6 }
+"#;
+
+    fn tools_available() -> bool {
+        let ok = ["javac", "java", "node"]
+            .iter()
+            .all(|t| crate::execution::tool_for_tests(t).is_some());
+        if !ok {
+            eprintln!("javac/java/node not found, skipping");
+        }
+        ok
+    }
+
+    fn exercise(yaml: &str, solutions: &[(&str, &str)]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("e");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(EXERCISE_FILE), yaml).unwrap();
+        for (file, code) in solutions {
+            fs::write(folder.join(file), code).unwrap();
+        }
+        dir
+    }
+
+    fn java_f(body: &str) -> String {
+        format!("public class Solution {{\n    public static int f(int n) {{\n        {body}\n    }}\n}}\n")
+    }
+
+    fn ts_f(body: &str) -> String {
+        format!("export function f(n: number): number {{\n  {body}\n}}\n")
+    }
+
+    fn submit(dir: &Path, lang: Language) -> RunReport {
+        run(dir, "e", lang, RunMode::Submit).unwrap()
+    }
+
+    #[test]
+    fn java_passing_solution_scores_100() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("Solution.java", &java_f("return n * 2;"))]);
+        let r = submit(d.path(), Language::Java);
+        assert_eq!(r.outcome, Outcome::Completed, "{:?}", r.compile_output);
+        assert_eq!((r.passed, r.total, r.score), (3, 3, Some(100)));
+    }
+
+    #[test]
+    fn ts_passing_solution_scores_100() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return n * 2"))]);
+        let r = submit(d.path(), Language::Typescript);
+        assert_eq!((r.passed, r.total, r.score), (3, 3, Some(100)));
+    }
+
+    #[test]
+    fn wrong_answer_is_failed_with_actual_value() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("Solution.java", &java_f("return n + 1;"))]);
+        let r = submit(d.path(), Language::Java);
+        assert_eq!(r.cases[0].status, CaseStatus::Passed);
+        assert_eq!(r.cases[1].status, CaseStatus::Failed);
+        assert_eq!(r.cases[1].actual.as_deref(), Some("3"));
+        assert_eq!(r.score, Some(33));
+    }
+
+    #[test]
+    fn exception_is_an_error_with_message() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(
+            DOUBLE,
+            &[(
+                "solution.ts",
+                &ts_f("if (n === 2) throw new Error('mal'); return n * 2"),
+            )],
+        );
+        let r = submit(d.path(), Language::Typescript);
+        assert_eq!(r.cases[1].status, CaseStatus::Error);
+        assert_eq!(r.cases[1].message.as_deref(), Some("Error: mal"));
+        assert_eq!(r.cases[2].status, CaseStatus::Passed);
+    }
+
+    #[test]
+    fn infinite_loop_times_out_and_later_cases_are_not_run() {
+        if !tools_available() {
+            return;
+        }
+        let yaml = DOUBLE.replace("time_limit_ms: 1000", "time_limit_ms: 300");
+        let d = exercise(
+            &yaml,
+            &[("Solution.java", &java_f("while (n == 2) {} return n * 2;"))],
+        );
+        let r = submit(d.path(), Language::Java);
+        assert_eq!(r.outcome, Outcome::TimedOut);
+        let statuses: Vec<_> = r.cases.iter().map(|c| c.status).collect();
+        assert_eq!(
+            statuses,
+            [CaseStatus::Passed, CaseStatus::Timeout, CaseStatus::NotRun]
+        );
+    }
+
+    #[test]
+    fn stack_overflow_is_an_error_not_a_crash() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("Solution.java", &java_f("return f(n);"))]);
+        let r = submit(d.path(), Language::Java);
+        assert_eq!(r.cases[0].status, CaseStatus::Error);
+        assert_eq!(r.cases[0].message.as_deref(), Some("StackOverflowError"));
+    }
+
+    #[test]
+    fn huge_output_is_truncated() {
+        if !tools_available() {
+            return;
+        }
+        let body = "process.stdout.write('x'.repeat(5_000_000)); return n * 2";
+        let d = exercise(DOUBLE, &[("solution.ts", &ts_f(body))]);
+        let r = submit(d.path(), Language::Typescript);
+        assert!(r.output_truncated);
+        assert!(r.output.len() <= OUTPUT_CAP);
+        assert_eq!(r.passed, 3);
+    }
+
+    #[test]
+    fn signature_mismatch_explains_expected_signature() {
+        if !tools_available() {
+            return;
+        }
+        let wrong = "public class Solution {\n    public static int g(int n) { return n; }\n}\n";
+        let d = exercise(DOUBLE, &[("Solution.java", wrong)]);
+        let r = submit(d.path(), Language::Java);
+        assert_eq!(r.outcome, Outcome::CompileError);
+        let out = r.compile_output.unwrap();
+        assert!(
+            out.starts_with("La firma no coincide. Se esperaba en la clase Solution: public static int f(int n)"),
+            "{out}"
+        );
+        assert!(!out.contains("CodeArenaRunner"), "{out}");
+    }
+
+    #[test]
+    fn java_syntax_error_is_a_compile_error() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(
+            DOUBLE,
+            &[("Solution.java", "public class Solution { int f( }\n")],
+        );
+        let r = submit(d.path(), Language::Java);
+        assert_eq!(r.outcome, Outcome::CompileError);
+        assert!(r.compile_output.unwrap().contains("Solution.java:1"));
+        assert!(r.cases.iter().all(|c| c.status == CaseStatus::NotRun));
+    }
+
+    #[test]
+    fn ts_syntax_error_is_a_compile_error() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("solution.ts", "export function f( {\n")]);
+        let r = submit(d.path(), Language::Typescript);
+        assert_eq!(r.outcome, Outcome::CompileError);
+        assert!(r.compile_output.is_some());
+    }
+
+    #[test]
+    fn run_mode_uses_only_visible_cases() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return n * 2"))]);
+        let r = run(d.path(), "e", Language::Typescript, RunMode::Run).unwrap();
+        assert_eq!(r.total, 2);
+        assert_eq!(r.score, None);
+        assert_eq!(r.cases.iter().map(|c| c.number).collect::<Vec<_>>(), [1, 2]);
+    }
+
+    #[test]
+    fn submit_hides_hidden_case_details() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
+        let r = submit(d.path(), Language::Typescript);
+        let hidden = &r.cases[2];
+        assert!(hidden.hidden);
+        assert_eq!(
+            (
+                hidden.input.as_ref(),
+                hidden.expected.as_ref(),
+                hidden.actual.as_ref()
+            ),
+            (None, None, None)
+        );
+        assert_eq!(hidden.status, CaseStatus::Failed);
+    }
+
+    #[test]
+    fn strings_round_trip_in_both_languages() {
+        if !tools_available() {
+            return;
+        }
+        let yaml = r#"version: 1
+title: Eco
+topic: Prueba
+difficulty: easy
+statement: x
+function:
+  name: eco
+  parameters:
+    - { name: s, type: string }
+  returns: string
+cases:
+  - { input: ["a\"b\\c\nñ\t«»"], expected: "a\"b\\c\nñ\t«»", visible: true }
+"#;
+        let java =
+            "public class Solution {\n    public static String eco(String s) { return s; }\n}\n";
+        let ts = "export function eco(s: string): string { return s }\n";
+        let d = exercise(yaml, &[("Solution.java", java), ("solution.ts", ts)]);
+        for lang in [Language::Java, Language::Typescript] {
+            let r = submit(d.path(), lang);
+            assert_eq!(
+                r.cases[0].status,
+                CaseStatus::Passed,
+                "{lang:?}: {:?} {:?}",
+                r.cases[0],
+                r.compile_output
+            );
+        }
+    }
+
+    #[test]
+    fn missing_solution_and_cases_are_reported() {
+        let d = exercise(DOUBLE, &[]);
+        let Err(crate::error::AppError::Validation(m)) =
+            run(d.path(), "e", Language::Java, RunMode::Run)
+        else {
+            panic!("expected Validation");
+        };
+        assert_eq!(m, "Todavía no hay solución en Solution.java");
+        let no_cases = DOUBLE.split("cases:").next().unwrap().to_string();
+        let d = exercise(&no_cases, &[("solution.ts", "")]);
+        let Err(crate::error::AppError::Validation(m)) =
+            run(d.path(), "e", Language::Typescript, RunMode::Submit)
+        else {
+            panic!("expected Validation");
+        };
+        assert_eq!(m, "Este ejercicio no tiene casos de prueba");
+    }
+
+    #[test]
+    fn missing_tool_is_reported() {
+        assert!(is_missing_java_runtime(
+            "The operation couldn’t be completed. Unable to locate a Java Runtime."
+        ));
+        assert!(!is_missing_java_runtime(
+            "Solution.java:1: error: ';' expected"
+        ));
     }
 }
