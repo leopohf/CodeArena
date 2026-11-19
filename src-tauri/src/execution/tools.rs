@@ -17,6 +17,8 @@ use crate::error::{AppError, AppResult};
 
 const SHELL_MARKER: &str = "__CODEARENA__";
 const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
+/// Time to collect the shell's output after it exits.
+const SHELL_GRACE: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tool {
@@ -104,13 +106,22 @@ pub fn resolve(tool: Tool) -> AppResult<PathBuf> {
     // /usr/bin (java, javac) that only work with a system-registered JDK.
     let found = from_login_shell(tool.command())
         .or_else(|| std::env::var_os("PATH").and_then(|path| find_in_path(tool.command(), &path)))
-        .and_then(|path| path.canonicalize().ok())
+        .and_then(|path| stable_path(&path))
         .ok_or_else(|| AppError::Validation(missing_message(tool)))?;
     cache()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .insert(tool, found.clone());
     Ok(found)
+}
+
+/// `path` with its directory resolved but its file name kept: version-manager
+/// shims (Volta, mise) are symlinks to one binary that dispatches on argv[0].
+pub fn stable_path(path: &Path) -> Option<PathBuf> {
+    if !path.is_file() {
+        return None;
+    }
+    Some(path.parent()?.canonicalize().ok()?.join(path.file_name()?))
 }
 
 /// Shell snippet printing the marker and the physical path of `name`. The
@@ -128,22 +139,38 @@ pub fn shell_script(name: &str) -> String {
 #[cfg(unix)]
 fn from_login_shell(name: &str) -> Option<PathBuf> {
     let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
-    let script = shell_script(name);
+    let out = shell_output(&shell, &["-ilc", &shell_script(name)], SHELL_TIMEOUT)?;
+    parse_login_shell_output(&out)
+}
+
+/// Stdout of `shell args…`, or `None` if it does not finish within `timeout`.
+/// Once the shell exits, output is collected for a short grace period only:
+/// a background process started by a start-up file may keep the pipe open.
+#[cfg(unix)]
+fn shell_output(shell: &OsStr, args: &[&str], timeout: Duration) -> Option<String> {
     let mut child = Command::new(shell)
-        .args(["-ilc", &script])
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
     let mut stdout = child.stdout.take()?;
-    let reader = std::thread::spawn(move || {
-        let mut out = String::new();
-        let _ = stdout.read_to_string(&mut out);
-        out
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+    std::thread::spawn(move || {
+        let mut chunk = [0u8; 4096];
+        while let Ok(n) = stdout.read(&mut chunk) {
+            if n == 0 || tx.send(chunk[..n].to_vec()).is_err() {
+                break;
+            }
+        }
     });
-    let deadline = Instant::now() + SHELL_TIMEOUT;
+    let mut out = Vec::new();
+    let deadline = Instant::now() + timeout;
     loop {
+        while let Ok(chunk) = rx.try_recv() {
+            out.extend(chunk);
+        }
         match child.try_wait() {
             Ok(Some(_)) => break,
             Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
@@ -154,7 +181,11 @@ fn from_login_shell(name: &str) -> Option<PathBuf> {
             }
         }
     }
-    parse_login_shell_output(&reader.join().ok()?)
+    let grace = Instant::now() + SHELL_GRACE;
+    while let Ok(chunk) = rx.recv_timeout(grace.saturating_duration_since(Instant::now())) {
+        out.extend(chunk);
+    }
+    Some(String::from_utf8_lossy(&out).into_owned())
 }
 
 #[cfg(not(unix))]
@@ -261,6 +292,47 @@ mod tests {
         assert_eq!(
             parse_login_shell_output(&String::from_utf8_lossy(&out.stdout)),
             None
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stable_path_keeps_the_file_name_of_symlinked_shims() {
+        // Volta and mise expose `node` as a symlink to a shim binary that
+        // looks at its own name: resolving the file would break it.
+        let root = tempfile::tempdir().unwrap();
+        let real = root.path().join("real");
+        fs::create_dir_all(&real).unwrap();
+        fake_executable(&real, "volta-shim");
+        let shims = root.path().join("shims");
+        fs::create_dir_all(&shims).unwrap();
+        std::os::unix::fs::symlink(real.join("volta-shim"), shims.join("node")).unwrap();
+        assert_eq!(
+            stable_path(&shims.join("node")),
+            Some(shims.canonicalize().unwrap().join("node"))
+        );
+        assert_eq!(stable_path(&shims.join("missing")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_shell_lookup_returns_even_if_a_child_keeps_stdout_open() {
+        // A start-up file that leaves a background process holding stdout
+        // must not hang the lookup.
+        let start = std::time::Instant::now();
+        let out = shell_output(
+            OsStr::new("/bin/sh"),
+            &["-c", "(sleep 30 &); printf '__CODEARENA__/x/node'"],
+            Duration::from_secs(5),
+        );
+        assert_eq!(
+            out.as_deref().and_then(parse_login_shell_output),
+            Some(PathBuf::from("/x/node"))
+        );
+        assert!(
+            start.elapsed() < Duration::from_secs(3),
+            "{:?}",
+            start.elapsed()
         );
     }
 
