@@ -8,7 +8,7 @@ export interface Filtros {
   dificultad: Dificultad | null
 }
 
-const RANGO_DIFICULTAD: Record<Dificultad, number> = { facil: 0, media: 1, dificil: 2 }
+const RANGO_DIFICULTAD: Record<Dificultad, number> = { easy: 0, medium: 1, hard: 2 }
 
 export function normalizar(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()

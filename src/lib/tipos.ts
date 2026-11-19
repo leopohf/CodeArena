@@ -1,4 +1,5 @@
-export type Dificultad = 'facil' | 'media' | 'dificil'
+// Valores tal como están en exercise.yaml (en inglés).
+export type Dificultad = 'easy' | 'medium' | 'hard'
 
 export interface ResumenEjercicio {
   id: string
@@ -10,7 +11,7 @@ export interface ResumenEjercicio {
 }
 
 export interface Config {
-  carpetaEjercicios: string
+  exercisesFolder: string
 }
 
 export interface ErrorApp {
@@ -19,7 +20,7 @@ export interface ErrorApp {
 }
 
 export const ETIQUETA_DIFICULTAD: Record<Dificultad, string> = {
-  facil: 'Fácil',
-  media: 'Media',
-  dificil: 'Difícil',
+  easy: 'Fácil',
+  medium: 'Media',
+  hard: 'Difícil',
 }

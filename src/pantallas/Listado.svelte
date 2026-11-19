@@ -30,7 +30,7 @@
   Promise.all([listarEjercicios(), obtenerConfig()])
     .then(([lista, config]) => {
       ejercicios = lista
-      carpeta = config.carpetaEjercicios
+      carpeta = config.exercisesFolder
     })
     .catch((e: ErrorApp) => {
       error = e.mensaje ?? String(e)
@@ -74,9 +74,9 @@
         Complejidad
         <select bind:value={dificultad}>
           <option value={null}>Todas</option>
-          <option value="facil">Fácil</option>
-          <option value="media">Media</option>
-          <option value="dificil">Difícil</option>
+          <option value="easy">Fácil</option>
+          <option value="medium">Media</option>
+          <option value="hard">Difícil</option>
         </select>
       </label>
     </div>

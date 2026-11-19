@@ -14,15 +14,15 @@
     font-size: 12px;
     font-weight: 600;
   }
-  .facil {
+  .easy {
     background: var(--ok-bg);
     color: var(--ok-text);
   }
-  .media {
+  .medium {
     background: var(--warn-bg);
     color: var(--warn-text);
   }
-  .dificil {
+  .hard {
     background: var(--err-bg);
     color: var(--err-text);
   }
