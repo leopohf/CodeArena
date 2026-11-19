@@ -87,6 +87,9 @@ impl DataType {
         };
         if accepted {
             Ok(())
+        } else if *self == DataType::String && (v.is_boolean() || v.is_number()) {
+            // YAML reads unquoted `n`, `yes` or `007` as a boolean or a number.
+            Err(format!("{path}: se esperaba {self} (¿faltan comillas?)"))
         } else {
             Err(format!("{path}: se esperaba {self}"))
         }
@@ -97,6 +100,21 @@ impl DataType {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn string_hint_when_yaml_turned_text_into_bool_or_number() {
+        // Unquoted `n`, `yes` or `007` in exercise.yaml are not text in YAML.
+        for v in [json!(false), json!(7.0), json!(7)] {
+            assert_eq!(
+                DataType::String.check(&v, "x").unwrap_err(),
+                "x: se esperaba string (¿faltan comillas?)"
+            );
+        }
+        assert_eq!(
+            DataType::String.check(&json!([1]), "x").unwrap_err(),
+            "x: se esperaba string"
+        );
+    }
 
     #[test]
     fn parses_simple_types_and_lists() {
