@@ -2,7 +2,15 @@
   import { onDestroy, onMount } from 'svelte'
   import CodeEditor from '../components/CodeEditor.svelte'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
-  import { getConfig, getExercise, readSolution, setLanguage, writeSolution } from '../lib/api'
+  import TestResults from '../components/TestResults.svelte'
+  import {
+    getConfig,
+    getExercise,
+    readSolution,
+    runSolution,
+    setLanguage,
+    writeSolution,
+  } from '../lib/api'
   import { createAutosave, settle, type Autosave, type SaveStatus } from '../lib/autosave'
   import { renderStatement } from '../lib/markdown'
   import {
@@ -11,6 +19,8 @@
     type AppErrorPayload,
     type ExerciseDetail,
     type Language,
+    type RunMode,
+    type RunReport,
   } from '../lib/types'
 
   let { id, onback }: { id: string; onback: () => void } = $props()
@@ -25,6 +35,11 @@
   let notice = $state<string | null>(null)
   let busy = $state(false)
   let languageSelect = $state<HTMLSelectElement>()
+  // Results panel and the last run.
+  let panelOpen = $state(false)
+  let running = $state(false)
+  let report = $state<RunReport | null>(null)
+  let runError = $state<string | null>(null)
 
   const statementHtml = $derived(exercise ? renderStatement(exercise.statement) : '')
 
@@ -76,7 +91,10 @@
 
   async function changeLanguage(event: Event) {
     const next = (event.currentTarget as HTMLSelectElement).value as Language
-    if (next === language || busy) return
+    if (next === language || busy || running) {
+      if (languageSelect) languageSelect.value = language
+      return
+    }
     busy = true
     notice = null
     try {
@@ -84,6 +102,9 @@
       code = await readSolution(id, next)
       language = next
       startAutosave(next)
+      // The last results belong to the other language's solution.
+      report = null
+      runError = null
     } catch (e) {
       notice = `No se pudo abrir la solución en ${LANGUAGE_LABEL[next]}: ${message(e)}`
       return
@@ -101,6 +122,38 @@
     notice = null
     if (await savedBeforeLeaving()) onback()
   }
+
+  async function run(mode: RunMode) {
+    if (running || busy || !exercise) return
+    notice = null
+    running = true
+    try {
+      // The run uses the file on disk; if saving fails, the save error stays
+      // visible in the editor bar and nothing is run.
+      if (!(await settle(autosave))) return
+      panelOpen = true
+      runError = null
+      report = await runSolution(id, language, mode)
+    } catch (e) {
+      report = null
+      runError = message(e)
+    } finally {
+      running = false
+    }
+  }
+
+  // ⌘J on macOS, Ctrl+J elsewhere; only the exact combination counts.
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key.toLowerCase() !== 'j' || event.altKey || event.shiftKey) return
+    if (event.metaKey === event.ctrlKey) return
+    event.preventDefault()
+    panelOpen = !panelOpen
+  }
+
+  onMount(() => {
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
+  })
 
   onDestroy(() => {
     void autosave?.flush()
@@ -123,12 +176,56 @@
       </div>
       <label class="language">
         Lenguaje
-        <select bind:this={languageSelect} value={language} onchange={changeLanguage} disabled={busy}>
+        <select
+          bind:this={languageSelect}
+          value={language}
+          onchange={changeLanguage}
+          disabled={busy || running}
+        >
           {#each Object.entries(LANGUAGE_LABEL) as [value, label] (value)}
             <option {value}>{label}</option>
           {/each}
         </select>
       </label>
+      <div class="actions">
+        <button
+          type="button"
+          class="button toggle"
+          aria-pressed={panelOpen}
+          aria-keyshortcuts="Meta+J Control+J"
+          title="Mostrar u ocultar resultados (⌘J / Ctrl+J)"
+          onclick={() => (panelOpen = !panelOpen)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <line x1="3" y1="15" x2="21" y2="15" />
+          </svg>
+          Resultados
+        </button>
+        <button
+          type="button"
+          class="button secondary"
+          disabled={running || busy}
+          onclick={() => run('run')}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4" />
+          </svg>
+          Ejecutar
+        </button>
+        <button
+          type="button"
+          class="button primary"
+          disabled={running || busy}
+          onclick={() => run('submit')}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="19" x2="12" y2="5" />
+            <polyline points="5 12 12 5 19 12" />
+          </svg>
+          Enviar
+        </button>
+      </div>
     {/if}
   </header>
 
@@ -141,27 +238,32 @@
       <p class="banner" role="alert">{notice}</p>
     {/if}
     <div class="body">
-      <section class="statement" aria-label="Enunciado">
-        <h2>{exercise.title}</h2>
-        <!-- Sanitized by renderStatement (DOMPurify, links made inert). -->
-        {@html statementHtml}
-      </section>
-      <section class="editor" aria-label="Editor de código">
-        <div class="bar">
-          <span class="file">{SOLUTION_FILE[language]}</span>
-          {#if status === 'error'}
-            <span class="save-state error" role="alert">No se pudo guardar: {saveError}</span>
-          {:else if status === 'saved'}
-            <span class="save-state">Guardado</span>
-          {:else}
-            <span class="save-state">
-              <span class="dot" aria-hidden="true"></span>
-              Cambios sin guardar
-            </span>
-          {/if}
-        </div>
-        <CodeEditor value={code} {language} onchange={(text) => autosave?.schedule(text)} />
-      </section>
+      <div class="workspace">
+        <section class="statement" aria-label="Enunciado">
+          <h2>{exercise.title}</h2>
+          <!-- Sanitized by renderStatement (DOMPurify, links made inert). -->
+          {@html statementHtml}
+        </section>
+        <section class="editor" aria-label="Editor de código">
+          <div class="bar">
+            <span class="file">{SOLUTION_FILE[language]}</span>
+            {#if status === 'error'}
+              <span class="save-state error" role="alert">No se pudo guardar: {saveError}</span>
+            {:else if status === 'saved'}
+              <span class="save-state">Guardado</span>
+            {:else}
+              <span class="save-state">
+                <span class="dot" aria-hidden="true"></span>
+                Cambios sin guardar
+              </span>
+            {/if}
+          </div>
+          <CodeEditor value={code} {language} onchange={(text) => autosave?.schedule(text)} />
+        </section>
+      </div>
+      {#if panelOpen}
+        <TestResults {report} {running} error={runError} />
+      {/if}
     </div>
   {/if}
 </div>
@@ -227,6 +329,46 @@
     font: inherit;
     font-size: 14px;
   }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .toggle {
+    background: transparent;
+    color: var(--text-muted);
+  }
+  .toggle[aria-pressed='true'] {
+    background: var(--selected);
+    color: var(--text);
+  }
+  .secondary {
+    border-color: var(--border-strong);
+    background: var(--surface-raised);
+    color: var(--text);
+  }
+  .primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
   .notice {
     margin: 24px;
     padding: 20px;
@@ -248,6 +390,12 @@
     border-bottom: 1px solid var(--border);
   }
   .body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .workspace {
     flex: 1;
     min-height: 0;
     display: flex;
