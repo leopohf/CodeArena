@@ -1,6 +1,7 @@
 //! Ejercicios: formato `ejercicio.yaml`, validación y carga desde disco.
 
 pub mod carga;
+pub mod comandos;
 pub mod ejemplos;
 pub mod modelo;
 pub mod tipos;

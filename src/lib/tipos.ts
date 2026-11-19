@@ -14,7 +14,7 @@ export interface Config {
 }
 
 export interface ErrorApp {
-  tipo: 'io' | 'config' | 'validacion'
+  tipo: 'io' | 'config'
   mensaje: string
 }
 

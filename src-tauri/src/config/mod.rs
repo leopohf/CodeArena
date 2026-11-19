@@ -1,5 +1,7 @@
 //! Ajustes de la app en `config.json` (directorio de configuración de la app).
 
+pub mod comandos;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

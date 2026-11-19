@@ -8,8 +8,6 @@ pub enum AppError {
     Io(#[from] std::io::Error),
     #[error("{0}")]
     Config(String),
-    #[error("{0}")]
-    Validacion(String),
 }
 
 pub type Resultado<T> = Result<T, AppError>;
@@ -19,7 +17,6 @@ impl AppError {
         match self {
             AppError::Io(_) => "io",
             AppError::Config(_) => "config",
-            AppError::Validacion(_) => "validacion",
         }
     }
 }
