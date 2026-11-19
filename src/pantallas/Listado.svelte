@@ -96,6 +96,13 @@
 
     <div class="tabla">
       <table>
+        <colgroup>
+          <col class="c-estado" />
+          <col />
+          <col class="c-tema" />
+          <col class="c-complejidad" />
+          <col class="c-puntuacion" />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" class="estado">Estado</th>
@@ -273,10 +280,24 @@
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
+  /* Anchos fijos: desplegar los errores de una fila no mueve las columnas. */
   table {
     width: 100%;
     min-width: 760px;
     border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .c-estado {
+    width: 96px;
+  }
+  .c-tema {
+    width: 200px;
+  }
+  .c-complejidad {
+    width: 180px;
+  }
+  .c-puntuacion {
+    width: 220px;
   }
   thead tr {
     text-align: left;
@@ -288,7 +309,6 @@
     border-bottom: 1px solid var(--border);
   }
   th.estado {
-    width: 56px;
     padding: 14px 20px;
     font-size: 12px;
     text-transform: uppercase;
