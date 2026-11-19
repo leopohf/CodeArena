@@ -3,6 +3,7 @@
 use tauri::State;
 
 use super::{save, Config};
+use crate::blocking::run_blocking;
 use crate::error::AppResult;
 use crate::exercises::templates::Language;
 use crate::state::AppState;
@@ -13,7 +14,8 @@ pub fn config_get(state: State<'_, AppState>) -> AppResult<Config> {
 }
 
 #[tauri::command]
-pub fn config_set_language(state: State<'_, AppState>, language: Language) -> AppResult<()> {
+pub async fn config_set_language(state: State<'_, AppState>, language: Language) -> AppResult<()> {
     let config = state.update_config(|c| c.language = language);
-    save(&state.config_dir, &config)
+    let dir = state.config_dir.clone();
+    run_blocking(move || save(&dir, &config)).await
 }
