@@ -1,0 +1,66 @@
+/*
+ * Tokens del diseño. El tema oscuro es el predeterminado; el claro solo se
+ * activa por ajuste (data-theme="light"), nunca por prefers-color-scheme.
+ */
+:root {
+  --bg: #0e1014;
+  --bg-sidebar: #13161c;
+  --surface: #161920;
+  --surface-raised: #1d212a;
+  --selected: #1f2633;
+  --border: #2a2f3a;
+  --border-strong: #343a47;
+  --divider: #22262f;
+  --text: #e7e9ee;
+  --text-soft: #c9ced8;
+  --text-muted: #a0a8b8;
+  --text-faint: #5d6575;
+  --accent: #7ab4ff;
+  --on-accent: #0e1014;
+  --ok: #4fd18b;
+  --ok-bg: #143224;
+  --ok-text: #6fe0a2;
+  --warn: #f2b45a;
+  --warn-bg: #3a2c12;
+  --warn-text: #f5c46f;
+  --err: #ff8a7a;
+  --err-bg: #3d1a18;
+  --err-text: #ff9c8f;
+  --terminal-bg: #0a0c0f;
+
+  --font-ui: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #f7f8fa;
+  --bg-sidebar: #eef0f4;
+  --surface: #ffffff;
+  --surface-raised: #f1f3f7;
+  --selected: #e3eaf6;
+  --border: #d5dae3;
+  --border-strong: #c2c8d3;
+  --divider: #e4e7ec;
+  --text: #14171c;
+  --text-soft: #353b47;
+  --text-muted: #5a6272;
+  --text-faint: #8a92a2;
+  --accent: #1f5fbf;
+  --on-accent: #ffffff;
+  --ok: #1e8a52;
+  --ok-bg: #ddf3e6;
+  --ok-text: #14663b;
+  --warn: #b26a00;
+  --warn-bg: #fbebd0;
+  --warn-text: #7a4a00;
+  --err: #c4372b;
+  --err-bg: #fbe0dc;
+  --err-text: #9a2a20;
+  --terminal-bg: #ffffff;
+
+  color-scheme: light;
+}
