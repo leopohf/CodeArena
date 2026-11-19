@@ -8,7 +8,7 @@ use std::sync::Mutex;
 use tauri::path::BaseDirectory;
 use tauri::{App, Manager};
 
-use crate::config::{cargar_o_crear, carpeta_por_defecto};
+use crate::config::{carpeta_por_defecto, config_inicial};
 use crate::ejercicios::ejemplos::preparar_carpeta;
 use crate::estado::EstadoApp;
 
@@ -32,10 +32,10 @@ fn preparar(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let rutas = app.path();
     let home = rutas.home_dir()?;
     let documentos = rutas.document_dir().ok();
-    let config = cargar_o_crear(
+    let config = config_inicial(
         &rutas.app_config_dir()?,
         carpeta_por_defecto(&home, documentos.as_deref()),
-    )?;
+    );
     let ejemplos = rutas.resolve("ejemplos", BaseDirectory::Resource)?;
     // Si falla, la app arranca igual: el listado mostrará el error de la carpeta.
     if let Err(e) = preparar_carpeta(&config.carpeta_ejercicios, &ejemplos) {

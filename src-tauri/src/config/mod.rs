@@ -24,7 +24,8 @@ pub struct Config {
 pub fn cargar_o_crear(dir_config: &Path, carpeta_por_defecto: PathBuf) -> Resultado<Config> {
     let ruta = dir_config.join(ARCHIVO_CONFIG);
     if ruta.is_file() {
-        match serde_json::from_str(&fs::read_to_string(&ruta)?) {
+        // `from_slice` también rechaza bytes que no son UTF-8.
+        match serde_json::from_slice(&fs::read(&ruta)?) {
             Ok(config) => return Ok(config),
             Err(_) => fs::rename(&ruta, dir_config.join(format!("{ARCHIVO_CONFIG}.invalido")))?,
         }
@@ -45,6 +46,17 @@ pub fn guardar(dir_config: &Path, config: &Config) -> Resultado<()> {
     fs::write(&temporal, json)?;
     fs::rename(&temporal, dir_config.join(ARCHIVO_CONFIG))?;
     Ok(())
+}
+
+/// Configuración con la que arranca la app; nunca falla. Si no se puede leer
+/// ni guardar, se usa el valor por defecto solo en memoria: la app abre igual.
+pub fn config_inicial(dir_config: &Path, carpeta_por_defecto: PathBuf) -> Config {
+    cargar_o_crear(dir_config, carpeta_por_defecto.clone()).unwrap_or_else(|e| {
+        eprintln!("No se pudo cargar ni guardar la configuración: {e}");
+        Config {
+            carpeta_ejercicios: carpeta_por_defecto,
+        }
+    })
 }
 
 /// `~/CodeArena/ejercicios`; en Windows, dentro de Documentos.
@@ -97,6 +109,27 @@ mod tests {
             "{ roto"
         );
         assert!(dir.path().join(ARCHIVO_CONFIG).is_file());
+    }
+
+    #[test]
+    fn config_no_utf8_se_aparta_y_se_recrea() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(ARCHIVO_CONFIG), [0xff, 0xfe]).unwrap();
+        let c = cargar_o_crear(dir.path(), PathBuf::from("/e")).unwrap();
+        assert_eq!(c.carpeta_ejercicios, PathBuf::from("/e"));
+        assert!(dir.path().join("config.json.invalido").is_file());
+    }
+
+    #[test]
+    fn config_inicial_usa_el_defecto_si_no_se_puede_escribir() {
+        let dir = tempfile::tempdir().unwrap();
+        // El directorio de configuración es un archivo: no se puede crear ni escribir.
+        let dir_config = dir.path().join("cfg");
+        fs::write(&dir_config, "x").unwrap();
+        assert_eq!(
+            config_inicial(&dir_config, PathBuf::from("/e")),
+            Config { carpeta_ejercicios: PathBuf::from("/e") }
+        );
     }
 
     #[test]
