@@ -9,8 +9,8 @@ use super::modelo::{parsear, Dificultad};
 use super::validacion::validar;
 use crate::error::{AppError, Resultado};
 
-pub const ARCHIVO_EJERCICIO: &str = "ejercicio.yaml";
-/// Tamaño máximo de `ejercicio.yaml`; protege contra archivos accidentales.
+pub const ARCHIVO_EJERCICIO: &str = "exercise.yaml";
+/// Tamaño máximo de `exercise.yaml`; protege contra archivos accidentales.
 pub const TAMANO_MAXIMO: u64 = 1024 * 1024;
 
 /// Lo que el listado necesita de cada ejercicio.
@@ -25,7 +25,7 @@ pub struct ResumenEjercicio {
     pub errores: Vec<String>,
 }
 
-/// Resume cada subcarpeta de `carpeta` que tenga `ejercicio.yaml`, ordenadas
+/// Resume cada subcarpeta de `carpeta` que tenga `exercise.yaml`, ordenadas
 /// por id. Los problemas de un ejercicio van en su `errores`; solo falla si
 /// no se puede leer `carpeta`.
 pub fn listar(carpeta: &Path) -> Resultado<Vec<ResumenEjercicio>> {
@@ -120,14 +120,14 @@ mod tests {
     fn listar_incluye_ejercicio_roto_con_errores() {
         let dir = tempfile::tempdir().unwrap();
         escribir(dir.path(), "a", base().as_bytes());
-        escribir(dir.path(), "b", b"titulo: [sin cerrar");
+        escribir(dir.path(), "b", b"title: [sin cerrar");
         let lista = listar(dir.path()).unwrap();
         assert_eq!(lista.len(), 2);
         let b = &lista[1];
         assert_eq!((b.id.as_str(), b.titulo.as_str(), b.tema.as_str()), ("b", "b", ""));
         assert_eq!(b.dificultad, None);
         assert_eq!(b.errores.len(), 1);
-        assert!(b.errores[0].starts_with("ejercicio.yaml: "), "{:?}", b.errores);
+        assert!(b.errores[0].starts_with("exercise.yaml: "), "{:?}", b.errores);
     }
 
     #[test]
@@ -152,7 +152,7 @@ mod tests {
     fn listar_rechaza_yaml_mayor_de_1mb() {
         let dir = tempfile::tempdir().unwrap();
         escribir(dir.path(), "a", &vec![b'#'; TAMANO_MAXIMO as usize + 1]);
-        assert_eq!(listar(dir.path()).unwrap()[0].errores, vec!["ejercicio.yaml: supera 1 MB"]);
+        assert_eq!(listar(dir.path()).unwrap()[0].errores, vec!["exercise.yaml: supera 1 MB"]);
     }
 
     #[test]
@@ -161,7 +161,7 @@ mod tests {
         escribir(dir.path(), "a", &[0xff, 0xfe]);
         assert_eq!(
             listar(dir.path()).unwrap()[0].errores,
-            vec!["ejercicio.yaml: no es texto UTF-8"]
+            vec!["exercise.yaml: no es texto UTF-8"]
         );
     }
 
@@ -204,6 +204,6 @@ mod tests {
         escribir(dir.path(), "a", base().as_bytes());
         let v = serde_json::to_value(&listar(dir.path()).unwrap()[0]).unwrap();
         assert_eq!(v["numCasos"], 2);
-        assert_eq!(v["dificultad"], "media");
+        assert_eq!(v["dificultad"], "medium");
     }
 }

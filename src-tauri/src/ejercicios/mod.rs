@@ -1,4 +1,4 @@
-//! Ejercicios: formato `ejercicio.yaml`, validación y carga desde disco.
+//! Ejercicios: formato `exercise.yaml`, validación y carga desde disco.
 
 pub mod carga;
 pub mod comandos;
@@ -9,25 +9,25 @@ pub mod validacion;
 
 #[cfg(test)]
 pub(crate) mod fixtures {
-    /// `ejercicio.yaml` válido usado como base en los tests.
+    /// `exercise.yaml` válido usado como base en los tests.
     pub fn base() -> String {
         r#"version: 1
-titulo: Paréntesis balanceados
-tema: Pilas
-dificultad: media
-enunciado: |
+title: Paréntesis balanceados
+topic: Pilas
+difficulty: medium
+statement: |
   Dada una cadena `s` con `( ) [ ] { }`, devuelve `true` si está balanceada.
-funcion:
-  nombre: esBalanceada
-  parametros:
-    - { nombre: s, tipo: string }
-  retorno: boolean
-casos:
-  - entrada: ["()"]
-    esperado: true
+function:
+  name: esBalanceada
+  parameters:
+    - { name: s, type: string }
+  returns: boolean
+cases:
+  - input: ["()"]
+    expected: true
     visible: true
-  - entrada: ["(("]
-    esperado: false
+  - input: ["(("]
+    expected: false
 "#
         .to_string()
     }

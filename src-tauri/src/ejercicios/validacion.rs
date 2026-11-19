@@ -1,4 +1,5 @@
-//! Reglas de validación de `ejercicio.yaml` (diseño §5).
+//! Reglas de validación de `exercise.yaml` (diseño §5). Las rutas de los
+//! mensajes usan las claves del archivo (en inglés); el texto, en español.
 
 use std::collections::HashSet;
 
@@ -33,9 +34,9 @@ pub fn validar(e: &EjercicioYaml) -> Vec<String> {
         errores.push("version: debe ser 1".to_string());
     }
     for (campo, valor) in [
-        ("titulo", &e.titulo),
-        ("tema", &e.tema),
-        ("enunciado", &e.enunciado),
+        ("title", &e.titulo),
+        ("topic", &e.tema),
+        ("statement", &e.enunciado),
     ] {
         if valor.trim().is_empty() {
             errores.push(format!("{campo}: no puede estar vacío"));
@@ -43,22 +44,22 @@ pub fn validar(e: &EjercicioYaml) -> Vec<String> {
     }
 
     if let Some(problema) = problema_de_identificador(&e.funcion.nombre) {
-        errores.push(format!("funcion.nombre: {problema}"));
+        errores.push(format!("function.name: {problema}"));
     }
 
     let mut vistos = HashSet::new();
     let mut tipos_parametros = Vec::with_capacity(e.funcion.parametros.len());
     for (i, p) in e.funcion.parametros.iter().enumerate() {
-        let ruta = format!("funcion.parametros[{i}]");
+        let ruta = format!("function.parameters[{i}]");
         if let Some(problema) = problema_de_identificador(&p.nombre) {
-            errores.push(format!("{ruta}.nombre: {problema}"));
+            errores.push(format!("{ruta}.name: {problema}"));
         } else if !vistos.insert(p.nombre.as_str()) {
-            errores.push(format!("{ruta}.nombre: «{}» repetido", p.nombre));
+            errores.push(format!("{ruta}.name: «{}» repetido", p.nombre));
         }
         match p.tipo.parse::<TipoDato>() {
             Ok(t) => tipos_parametros.push(Some(t)),
             Err(problema) => {
-                errores.push(format!("{ruta}.tipo: {problema}"));
+                errores.push(format!("{ruta}.type: {problema}"));
                 tipos_parametros.push(None);
             }
         }
@@ -66,7 +67,7 @@ pub fn validar(e: &EjercicioYaml) -> Vec<String> {
     let retorno = match e.funcion.retorno.parse::<TipoDato>() {
         Ok(t) => Some(t),
         Err(problema) => {
-            errores.push(format!("funcion.retorno: {problema}"));
+            errores.push(format!("function.returns: {problema}"));
             None
         }
     };
@@ -74,16 +75,16 @@ pub fn validar(e: &EjercicioYaml) -> Vec<String> {
     if let Some(limite) = e.limite_ms {
         if !(LIMITE_MS_MIN..=LIMITE_MS_MAX).contains(&limite) {
             errores.push(format!(
-                "limite_ms: debe estar entre {LIMITE_MS_MIN} y {LIMITE_MS_MAX}"
+                "time_limit_ms: debe estar entre {LIMITE_MS_MIN} y {LIMITE_MS_MAX}"
             ));
         }
     }
 
     for (i, caso) in e.casos.iter().enumerate() {
-        let ruta = format!("casos[{i}]");
+        let ruta = format!("cases[{i}]");
         if caso.entrada.len() != tipos_parametros.len() {
             errores.push(format!(
-                "{ruta}.entrada: se esperaban {} valores y hay {}",
+                "{ruta}.input: se esperaban {} valores y hay {}",
                 tipos_parametros.len(),
                 caso.entrada.len()
             ));
@@ -91,14 +92,14 @@ pub fn validar(e: &EjercicioYaml) -> Vec<String> {
             for (j, (valor, tipo)) in caso.entrada.iter().zip(&tipos_parametros).enumerate() {
                 // Sin tipo válido no hay contra qué comprobar: ya se informó arriba.
                 if let Some(tipo) = tipo {
-                    if let Err(problema) = tipo.comprobar(valor, &format!("{ruta}.entrada[{j}]")) {
+                    if let Err(problema) = tipo.comprobar(valor, &format!("{ruta}.input[{j}]")) {
                         errores.push(problema);
                     }
                 }
             }
         }
         if let Some(retorno) = &retorno {
-            if let Err(problema) = retorno.comprobar(&caso.esperado, &format!("{ruta}.esperado")) {
+            if let Err(problema) = retorno.comprobar(&caso.esperado, &format!("{ruta}.expected")) {
                 errores.push(problema);
             }
         }
@@ -139,13 +140,13 @@ mod tests {
 
     #[test]
     fn campo_desconocido_es_error_de_parseo() {
-        let e = parsear(&format!("{}autor: yo\n", base())).unwrap_err();
-        assert!(e.contains("autor"), "{e}");
+        let e = parsear(&format!("{}author: yo\n", base())).unwrap_err();
+        assert!(e.contains("author"), "{e}");
     }
 
     #[test]
     fn dificultad_invalida_es_error_de_parseo() {
-        assert!(parsear(&base().replace("dificultad: media", "dificultad: extrema")).is_err());
+        assert!(parsear(&base().replace("difficulty: medium", "difficulty: extreme")).is_err());
     }
 
     #[test]
@@ -159,24 +160,24 @@ mod tests {
     #[test]
     fn titulo_vacio() {
         assert_eq!(
-            errores(&base().replace("titulo: Paréntesis balanceados", "titulo: \"  \"")),
-            vec!["titulo: no puede estar vacío"]
+            errores(&base().replace("title: Paréntesis balanceados", "title: \"  \"")),
+            vec!["title: no puede estar vacío"]
         );
     }
 
     #[test]
     fn nombre_de_funcion_reservado() {
         assert_eq!(
-            errores(&base().replace("nombre: esBalanceada", "nombre: class")),
-            vec!["funcion.nombre: «class» es una palabra reservada"]
+            errores(&base().replace("name: esBalanceada", "name: class")),
+            vec!["function.name: «class» es una palabra reservada"]
         );
     }
 
     #[test]
     fn nombre_de_parametro_invalido() {
         assert_eq!(
-            errores(&base().replace("nombre: s,", "nombre: 2s,")),
-            vec!["funcion.parametros[0].nombre: «2s» no es un identificador válido"]
+            errores(&base().replace("name: s,", "name: 2s,")),
+            vec!["function.parameters[0].name: «2s» no es un identificador válido"]
         );
     }
 
@@ -184,30 +185,30 @@ mod tests {
     fn parametros_repetidos() {
         let yaml = base()
             .replace(
-                "- { nombre: s, tipo: string }",
-                "- { nombre: s, tipo: string }\n    - { nombre: s, tipo: int }",
+                "- { name: s, type: string }",
+                "- { name: s, type: string }\n    - { name: s, type: int }",
             )
             .replace("[\"()\"]", "[\"()\", 1]")
             .replace("[\"((\"]", "[\"((\", 2]");
         assert_eq!(
             errores(&yaml),
-            vec!["funcion.parametros[1].nombre: «s» repetido"]
+            vec!["function.parameters[1].name: «s» repetido"]
         );
     }
 
     #[test]
     fn tipo_desconocido() {
         assert_eq!(
-            errores(&base().replace("retorno: boolean", "retorno: bool")),
-            vec!["funcion.retorno: tipo desconocido «bool»"]
+            errores(&base().replace("returns: boolean", "returns: bool")),
+            vec!["function.returns: tipo desconocido «bool»"]
         );
     }
 
     #[test]
     fn limite_fuera_de_rango() {
         assert_eq!(
-            errores(&format!("{}limite_ms: 50\n", base())),
-            vec!["limite_ms: debe estar entre 100 y 10000"]
+            errores(&format!("{}time_limit_ms: 50\n", base())),
+            vec!["time_limit_ms: debe estar entre 100 y 10000"]
         );
     }
 
@@ -215,35 +216,35 @@ mod tests {
     fn caso_con_aridad_incorrecta() {
         assert_eq!(
             errores(&base().replace("[\"()\"]", "[\"()\", \"x\"]")),
-            vec!["casos[0].entrada: se esperaban 1 valores y hay 2"]
+            vec!["cases[0].input: se esperaban 1 valores y hay 2"]
         );
     }
 
     #[test]
     fn caso_con_tipo_incorrecto() {
         assert_eq!(
-            errores(&base().replace("esperado: true", "esperado: \"si\"")),
-            vec!["casos[0].esperado: se esperaba boolean"]
+            errores(&base().replace("expected: true", "expected: \"si\"")),
+            vec!["cases[0].expected: se esperaba boolean"]
         );
     }
 
     #[test]
     fn sin_casos_es_valido() {
         let yaml = base();
-        let sin_casos = &yaml[..yaml.find("casos:").unwrap()];
-        assert_eq!(errores(&format!("{sin_casos}casos: []\n")), Vec::<String>::new());
+        let sin_casos = &yaml[..yaml.find("cases:").unwrap()];
+        assert_eq!(errores(&format!("{sin_casos}cases: []\n")), Vec::<String>::new());
         assert_eq!(errores(sin_casos), Vec::<String>::new());
     }
 
     #[test]
     fn int_fuera_de_rango_en_caso() {
         let yaml = base()
-            .replace("{ nombre: s, tipo: string }", "{ nombre: n, tipo: int }")
+            .replace("{ name: s, type: string }", "{ name: n, type: int }")
             .replace("[\"()\"]", "[3000000000]")
             .replace("[\"((\"]", "[1]");
         assert_eq!(
             errores(&yaml),
-            vec!["casos[0].entrada[0]: se esperaba int"]
+            vec!["cases[0].input[0]: se esperaba int"]
         );
     }
 }
