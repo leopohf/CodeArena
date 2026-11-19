@@ -28,3 +28,6 @@ opt-level = "s"
 strip = true
 panic = "abort"
 
+[target."cfg(unix)".dependencies]
+libc = "0.2"
+
