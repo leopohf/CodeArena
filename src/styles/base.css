@@ -24,9 +24,9 @@ body {
 }
 
 /*
- * Sin ligaduras en el código: JetBrains Mono convertiría `=>` en ⇒ y `!==`
- * en ≢, lo que confunde a quien está aprendiendo. Las clases cubren el editor
- * (CodeMirror, fase 3) y la terminal (xterm, fase 5).
+ * No ligatures in code: JetBrains Mono would turn `=>` into ⇒ and `!==`
+ * into ≢, which confuses learners. The classes cover the editor
+ * (CodeMirror, phase 3) and the terminal (xterm, phase 5).
  */
 code,
 pre,

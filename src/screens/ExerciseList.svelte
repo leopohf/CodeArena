@@ -1,78 +1,80 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity'
-  import InsigniaDificultad from '../componentes/InsigniaDificultad.svelte'
-  import { listarEjercicios, obtenerConfig } from '../lib/api'
-  import { filtrar, ordenar, temas, type Columna } from '../lib/listado'
-  import type { Dificultad, ErrorApp, ResumenEjercicio } from '../lib/tipos'
+  import DifficultyBadge from '../components/DifficultyBadge.svelte'
+  import { getConfig, listExercises } from '../lib/api'
+  import { filterExercises, sortExercises, topics, type Column } from '../lib/exercise-list'
+  import type { AppErrorPayload, Difficulty, ExerciseSummary } from '../lib/types'
 
-  const COLUMNAS: { clave: Columna; etiqueta: string; derecha?: boolean }[] = [
-    { clave: 'titulo', etiqueta: 'Ejercicio' },
-    { clave: 'tema', etiqueta: 'Tema' },
-    { clave: 'dificultad', etiqueta: 'Complejidad' },
-    { clave: 'puntuacion', etiqueta: 'Mejor puntuación', derecha: true },
+  const COLUMNS: { key: Column; label: string; right?: boolean }[] = [
+    { key: 'title', label: 'Ejercicio' },
+    { key: 'topic', label: 'Tema' },
+    { key: 'difficulty', label: 'Complejidad' },
+    { key: 'score', label: 'Mejor puntuación', right: true },
   ]
 
-  let ejercicios = $state<ResumenEjercicio[] | null>(null)
-  let carpeta = $state('')
+  let exercises = $state<ExerciseSummary[] | null>(null)
+  let folder = $state('')
   let error = $state<string | null>(null)
 
-  let texto = $state('')
-  let tema = $state<string | null>(null)
-  let dificultad = $state<Dificultad | null>(null)
-  let columna = $state<Columna>('dificultad')
-  let direccion = $state<'asc' | 'desc'>('asc')
-  const desplegados = new SvelteSet<string>()
+  let text = $state('')
+  let topic = $state<string | null>(null)
+  let difficulty = $state<Difficulty | null>(null)
+  let column = $state<Column>('difficulty')
+  let direction = $state<'asc' | 'desc'>('asc')
+  const expanded = new SvelteSet<string>()
 
-  const todos = $derived(ejercicios ?? [])
-  const temasDisponibles = $derived(temas(todos))
-  const visibles = $derived(ordenar(filtrar(todos, { texto, tema, dificultad }), columna, direccion))
+  const all = $derived(exercises ?? [])
+  const availableTopics = $derived(topics(all))
+  const visible = $derived(
+    sortExercises(filterExercises(all, { text, topic, difficulty }), column, direction),
+  )
 
-  Promise.all([listarEjercicios(), obtenerConfig()])
-    .then(([lista, config]) => {
-      ejercicios = lista
-      carpeta = config.exercisesFolder
+  Promise.all([listExercises(), getConfig()])
+    .then(([list, config]) => {
+      exercises = list
+      folder = config.exercisesFolder
     })
-    .catch((e: ErrorApp) => {
-      error = e.mensaje ?? String(e)
+    .catch((e: AppErrorPayload) => {
+      error = e.message ?? String(e)
     })
 
-  function elegirColumna(clave: Columna) {
-    direccion = clave === columna && direccion === 'asc' ? 'desc' : 'asc'
-    columna = clave
+  function chooseColumn(key: Column) {
+    direction = key === column && direction === 'asc' ? 'desc' : 'asc'
+    column = key
   }
 
-  function alternarDetalles(id: string) {
-    if (desplegados.has(id)) desplegados.delete(id)
-    else desplegados.add(id)
+  function toggleDetails(id: string) {
+    if (expanded.has(id)) expanded.delete(id)
+    else expanded.add(id)
   }
 </script>
 
 <main>
   <header>
-    <div class="titulos">
+    <div class="headings">
       <h1>Ejercicios</h1>
       <p>Elige un problema, escribe tu solución y pásala por los casos de prueba.</p>
     </div>
-    <div class="filtros">
-      <label class="campo">
+    <div class="filters">
+      <label class="field">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" />
         </svg>
-        <span class="oculto">Buscar ejercicio</span>
-        <input type="search" placeholder="Buscar ejercicio" bind:value={texto} />
+        <span class="visually-hidden">Buscar ejercicio</span>
+        <input type="search" placeholder="Buscar ejercicio" bind:value={text} />
       </label>
-      <label class="campo">
+      <label class="field">
         Tema
-        <select bind:value={tema}>
+        <select bind:value={topic}>
           <option value={null}>Todos</option>
-          {#each temasDisponibles as t (t)}
+          {#each availableTopics as t (t)}
             <option value={t}>{t}</option>
           {/each}
         </select>
       </label>
-      <label class="campo">
+      <label class="field">
         Complejidad
-        <select bind:value={dificultad}>
+        <select bind:value={difficulty}>
           <option value={null}>Todas</option>
           <option value="easy">Fácil</option>
           <option value="medium">Media</option>
@@ -83,42 +85,42 @@
   </header>
 
   {#if error}
-    <p class="aviso error" role="alert">No se pudieron cargar los ejercicios: {error}</p>
-  {:else if ejercicios === null}
-    <p class="aviso">Cargando ejercicios…</p>
-  {:else if ejercicios.length === 0}
-    <p class="aviso">No hay ejercicios en <code>{carpeta}</code>.</p>
+    <p class="notice error" role="alert">No se pudieron cargar los ejercicios: {error}</p>
+  {:else if exercises === null}
+    <p class="notice">Cargando ejercicios…</p>
+  {:else if exercises.length === 0}
+    <p class="notice">No hay ejercicios en <code>{folder}</code>.</p>
   {:else}
-    <div class="resumen">
-      <span>Mostrando {visibles.length} de {todos.length} ejercicios</span>
-      <span>0 de {todos.length} resueltos</span>
+    <div class="summary">
+      <span>Mostrando {visible.length} de {all.length} ejercicios</span>
+      <span>0 de {all.length} resueltos</span>
     </div>
 
-    <div class="tabla">
+    <div class="table-wrap">
       <table>
         <colgroup>
-          <col class="c-estado" />
+          <col class="c-status" />
           <col />
-          <col class="c-tema" />
-          <col class="c-complejidad" />
-          <col class="c-puntuacion" />
+          <col class="c-topic" />
+          <col class="c-difficulty" />
+          <col class="c-score" />
         </colgroup>
         <thead>
           <tr>
-            <th scope="col" class="estado">Estado</th>
-            {#each COLUMNAS as c (c.clave)}
-              {@const activa = c.clave === columna}
+            <th scope="col" class="status">Estado</th>
+            {#each COLUMNS as c (c.key)}
+              {@const active = c.key === column}
               <th
                 scope="col"
-                class:derecha={c.derecha}
-                aria-sort={activa ? (direccion === 'asc' ? 'ascending' : 'descending') : 'none'}
+                class:right={c.right}
+                aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}
               >
-                <button type="button" class:activa onclick={() => elegirColumna(c.clave)}>
-                  {c.etiqueta}
+                <button type="button" class:active onclick={() => chooseColumn(c.key)}>
+                  {c.label}
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    {#if !activa}
+                    {#if !active}
                       <polyline points="7 9 12 4 17 9" /><polyline points="7 15 12 20 17 15" />
-                    {:else if direccion === 'asc'}
+                    {:else if direction === 'asc'}
                       <polyline points="6 15 12 9 18 15" />
                     {:else}
                       <polyline points="6 9 12 15 18 9" />
@@ -130,44 +132,44 @@
           </tr>
         </thead>
         <tbody>
-          {#each visibles as e (e.id)}
-            {@const conErrores = e.errores.length > 0}
+          {#each visible as e (e.id)}
+            {@const hasErrors = e.errors.length > 0}
             <tr>
-              <td class="estado">
+              <td class="status">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Sin intentar">
                   <circle cx="12" cy="12" r="8" />
                 </svg>
               </td>
               <td>
-                <div class="titulo">
-                  <span>{e.titulo}</span>
-                  {#if conErrores}
-                    <span class="con-errores">Con errores</span>
+                <div class="title">
+                  <span>{e.title}</span>
+                  {#if hasErrors}
+                    <span class="has-errors">Con errores</span>
                     <button
                       type="button"
-                      class="detalles"
-                      aria-expanded={desplegados.has(e.id)}
-                      aria-controls="errores-{e.id}"
-                      onclick={() => alternarDetalles(e.id)}
+                      class="details"
+                      aria-expanded={expanded.has(e.id)}
+                      aria-controls="errors-{e.id}"
+                      onclick={() => toggleDetails(e.id)}
                     >
-                      {desplegados.has(e.id) ? 'Ocultar detalles' : 'Ver detalles'}
+                      {expanded.has(e.id) ? 'Ocultar detalles' : 'Ver detalles'}
                     </button>
                   {/if}
                 </div>
               </td>
-              <td class="suave">{e.tema}</td>
+              <td class="soft">{e.topic}</td>
               <td>
-                {#if e.dificultad}<InsigniaDificultad dificultad={e.dificultad} />{/if}
+                {#if e.difficulty}<DifficultyBadge difficulty={e.difficulty} />{/if}
               </td>
-              <td class="derecha mono">—</td>
+              <td class="right mono">—</td>
             </tr>
-            {#if conErrores && desplegados.has(e.id)}
-              <tr class="fila-errores">
+            {#if hasErrors && expanded.has(e.id)}
+              <tr class="error-row">
                 <td></td>
                 <td colspan="4">
-                  <ul id="errores-{e.id}">
-                    {#each e.errores as mensaje, i (i)}
-                      <li>{mensaje}</li>
+                  <ul id="errors-{e.id}">
+                    {#each e.errors as message, i (i)}
+                      <li>{message}</li>
                     {/each}
                   </ul>
                 </td>
@@ -176,8 +178,8 @@
           {/each}
         </tbody>
       </table>
-      {#if visibles.length === 0}
-        <p class="vacio">No hay ejercicios con estos filtros.</p>
+      {#if visible.length === 0}
+        <p class="empty">No hay ejercicios con estos filtros.</p>
       {/if}
     </div>
   {/if}
@@ -200,7 +202,7 @@
     justify-content: space-between;
     gap: 16px;
   }
-  .titulos {
+  .headings {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -211,18 +213,18 @@
     font-weight: 700;
     letter-spacing: -0.02em;
   }
-  .titulos p {
+  .headings p {
     margin: 0;
     color: var(--text-muted);
     font-size: 15px;
   }
-  .filtros {
+  .filters {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
     align-items: center;
   }
-  .campo {
+  .field {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -233,7 +235,7 @@
     background: var(--surface);
     color: var(--text-muted);
   }
-  .campo input {
+  .field input {
     width: 200px;
     border: 0;
     outline: none;
@@ -241,7 +243,7 @@
     color: var(--text);
     font: inherit;
   }
-  .campo select {
+  .field select {
     min-height: 40px;
     border: 0;
     background: var(--surface);
@@ -249,19 +251,19 @@
     font: inherit;
     font-weight: 600;
   }
-  .oculto {
+  .visually-hidden {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
-  .resumen {
+  .summary {
     display: flex;
     justify-content: space-between;
     color: var(--text-muted);
   }
-  .aviso {
+  .notice {
     margin: 0;
     padding: 20px;
     border: 1px solid var(--border);
@@ -269,34 +271,34 @@
     background: var(--surface);
     color: var(--text-muted);
   }
-  .aviso.error {
+  .notice.error {
     background: var(--err-bg);
     color: var(--err-text);
     border-color: transparent;
   }
-  .tabla {
+  .table-wrap {
     overflow-x: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
   }
-  /* Anchos fijos: desplegar los errores de una fila no mueve las columnas. */
+  /* Fixed widths: expanding a row's errors does not shift the columns. */
   table {
     width: 100%;
     min-width: 760px;
     border-collapse: collapse;
     table-layout: fixed;
   }
-  .c-estado {
+  .c-status {
     width: 96px;
   }
-  .c-tema {
+  .c-topic {
     width: 200px;
   }
-  .c-complejidad {
+  .c-difficulty {
     width: 180px;
   }
-  .c-puntuacion {
+  .c-score {
     width: 220px;
   }
   thead tr {
@@ -308,7 +310,7 @@
     font-weight: 600;
     border-bottom: 1px solid var(--border);
   }
-  th.estado {
+  th.status {
     padding: 14px 20px;
     font-size: 12px;
     text-transform: uppercase;
@@ -334,11 +336,11 @@
   th button svg {
     color: var(--text-faint);
   }
-  th button.activa {
+  th button.active {
     background: var(--selected);
     color: var(--text);
   }
-  th button.activa svg {
+  th button.active svg {
     color: var(--accent);
   }
   tbody tr {
@@ -348,34 +350,34 @@
     padding: 0 20px;
     height: 56px;
   }
-  td.estado {
+  td.status {
     color: var(--text-faint);
   }
-  .derecha {
+  .right {
     text-align: right;
   }
-  .suave {
+  .soft {
     color: var(--text-muted);
   }
   .mono {
     font-family: var(--font-mono);
     color: var(--text-soft);
   }
-  .titulo {
+  .title {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     font-weight: 600;
   }
-  .con-errores {
+  .has-errors {
     padding: 3px 8px;
     border-radius: 999px;
     background: var(--err-bg);
     color: var(--err-text);
     font-size: 12px;
   }
-  .detalles {
+  .details {
     min-height: 32px;
     padding: 0 10px;
     border: 1px solid var(--border-strong);
@@ -387,11 +389,11 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .fila-errores td {
+  .error-row td {
     height: auto;
     padding-bottom: 16px;
   }
-  .fila-errores ul {
+  .error-row ul {
     margin: 0;
     padding-left: 18px;
     font-family: var(--font-mono);
@@ -399,7 +401,7 @@
     color: var(--err-text);
     white-space: pre-wrap;
   }
-  .vacio {
+  .empty {
     margin: 0;
     padding: 32px;
     text-align: center;

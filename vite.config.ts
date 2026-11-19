@@ -1,7 +1,7 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vitest/config'
 
-// Tauri espera un puerto fijo y no debe ocultar sus errores de Rust en la consola.
+// Tauri expects a fixed port and must not hide its Rust errors in the console.
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
@@ -13,7 +13,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
   },
-  // Solo los tests del proyecto: no los de worktrees en .claude/.
+  // Only the project tests: not those of worktrees in .claude/.
   test: {
     include: ['src/**/*.test.ts'],
   },

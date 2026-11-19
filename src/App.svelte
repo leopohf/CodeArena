@@ -1,11 +1,11 @@
 <script lang="ts">
-  import BarraLateral from './componentes/BarraLateral.svelte'
-  import Listado from './pantallas/Listado.svelte'
+  import Sidebar from './components/Sidebar.svelte'
+  import ExerciseList from './screens/ExerciseList.svelte'
 </script>
 
 <div class="app">
-  <BarraLateral />
-  <Listado />
+  <Sidebar />
+  <ExerciseList />
 </div>
 
 <style>

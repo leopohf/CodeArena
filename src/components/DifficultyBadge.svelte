@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { ETIQUETA_DIFICULTAD, type Dificultad } from '../lib/tipos'
+  import { DIFFICULTY_LABEL, type Difficulty } from '../lib/types'
 
-  let { dificultad }: { dificultad: Dificultad } = $props()
+  let { difficulty }: { difficulty: Difficulty } = $props()
 </script>
 
-<span class="insignia {dificultad}">{ETIQUETA_DIFICULTAD[dificultad]}</span>
+<span class="badge {difficulty}">{DIFFICULTY_LABEL[difficulty]}</span>
 
 <style>
-  .insignia {
+  .badge {
     display: inline-block;
     padding: 4px 10px;
     border-radius: 999px;

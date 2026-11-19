@@ -1,12 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { Config, ResumenEjercicio } from './tipos'
+import type { Config, ExerciseSummary } from './types'
 
-// Los comandos rechazan con un ErrorApp ({ tipo, mensaje }) serializado por Rust.
+// Commands reject with an AppErrorPayload ({ kind, message }) serialized by Rust.
 
-export function listarEjercicios(): Promise<ResumenEjercicio[]> {
-  return invoke('ejercicios_listar')
+export function listExercises(): Promise<ExerciseSummary[]> {
+  return invoke('exercises_list')
 }
 
-export function obtenerConfig(): Promise<Config> {
-  return invoke('config_obtener')
+export function getConfig(): Promise<Config> {
+  return invoke('config_get')
 }

@@ -1,6 +1,6 @@
 /*
- * Tokens del diseño. El tema oscuro es el predeterminado; el claro solo se
- * activa por ajuste (data-theme="light"), nunca por prefers-color-scheme.
+ * Design tokens. The dark theme is the default; the light one is only
+ * enabled by a setting (data-theme="light"), never by prefers-color-scheme.
  */
 :root {
   --bg: #0e1014;
