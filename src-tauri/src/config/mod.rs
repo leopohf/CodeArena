@@ -20,14 +20,14 @@ pub struct Config {
 }
 
 /// Reads the configuration or creates one with `default_folder`. An
-/// unreadable file is set aside as `config.json.invalido` instead of being lost.
+/// unreadable file is set aside as `config.json.invalid` instead of being lost.
 pub fn load_or_create(config_dir: &Path, default_folder: PathBuf) -> AppResult<Config> {
     let path = config_dir.join(CONFIG_FILE);
     if path.is_file() {
         // `from_slice` also rejects bytes that are not UTF-8.
         match serde_json::from_slice(&fs::read(&path)?) {
             Ok(config) => return Ok(config),
-            Err(_) => fs::rename(&path, config_dir.join(format!("{CONFIG_FILE}.invalido")))?,
+            Err(_) => fs::rename(&path, config_dir.join(format!("{CONFIG_FILE}.invalid")))?,
         }
     }
     let config = Config {
@@ -104,7 +104,7 @@ mod tests {
         let c = load_or_create(dir.path(), PathBuf::from("/e")).unwrap();
         assert_eq!(c.exercises_folder, PathBuf::from("/e"));
         assert_eq!(
-            fs::read_to_string(dir.path().join("config.json.invalido")).unwrap(),
+            fs::read_to_string(dir.path().join("config.json.invalid")).unwrap(),
             "{ roto"
         );
         assert!(dir.path().join(CONFIG_FILE).is_file());
@@ -116,7 +116,7 @@ mod tests {
         fs::write(dir.path().join(CONFIG_FILE), [0xff, 0xfe]).unwrap();
         let c = load_or_create(dir.path(), PathBuf::from("/e")).unwrap();
         assert_eq!(c.exercises_folder, PathBuf::from("/e"));
-        assert!(dir.path().join("config.json.invalido").is_file());
+        assert!(dir.path().join("config.json.invalid").is_file());
     }
 
     #[test]

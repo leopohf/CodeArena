@@ -43,13 +43,13 @@ pub fn prepare_folder(folder: &Path, samples: &Path) -> AppResult<bool> {
     result.map(|()| true)
 }
 
-/// `<parent>/.<name>.preparando`, on the same file system as `folder` so the
+/// `<parent>/.<name>.staging`, on the same file system as `folder` so the
 /// final rename is atomic.
 fn staging_path(folder: &Path) -> AppResult<PathBuf> {
     match (folder.parent(), folder.file_name()) {
         (Some(parent), Some(name)) => {
             fs::create_dir_all(parent)?;
-            Ok(parent.join(format!(".{}.preparando", name.to_string_lossy())))
+            Ok(parent.join(format!(".{}.staging", name.to_string_lossy())))
         }
         _ => Err(AppError::Config(format!(
             "la carpeta de ejercicios «{}» no es válida",
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn prepare_folder_without_samples_leaves_no_partial_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("ejercicios");
+        let folder = dir.path().join("exercises");
         assert!(prepare_folder(&folder, &dir.path().join("no-existe")).is_err());
         assert!(!folder.exists(), "no empty folder must be left behind");
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0, "nor staging folders");
@@ -118,12 +118,12 @@ mod tests {
     fn prepare_folder_replaces_previous_staging() {
         let dir = tempfile::tempdir().unwrap();
         let samples = test_samples(dir.path());
-        let folder = dir.path().join("ejercicios");
-        let staging = dir.path().join(".ejercicios.preparando");
-        fs::create_dir_all(staging.join("basura")).unwrap();
+        let folder = dir.path().join("exercises");
+        let staging = dir.path().join(".exercises.staging");
+        fs::create_dir_all(staging.join("junk")).unwrap();
         assert!(prepare_folder(&folder, &samples).unwrap());
         assert!(folder.join("a").join(EXERCISE_FILE).is_file());
-        assert!(!folder.join("basura").exists());
+        assert!(!folder.join("junk").exists());
         assert!(!staging.exists());
     }
 
@@ -140,7 +140,7 @@ mod tests {
     fn prepare_folder_creates_and_copies_samples() {
         let dir = tempfile::tempdir().unwrap();
         let samples = test_samples(dir.path());
-        let folder = dir.path().join("usuario").join("ejercicios");
+        let folder = dir.path().join("usuario").join("exercises");
 
         assert!(prepare_folder(&folder, &samples).unwrap());
         assert_eq!(
@@ -153,7 +153,7 @@ mod tests {
     fn prepare_folder_leaves_existing_folder_untouched() {
         let dir = tempfile::tempdir().unwrap();
         let samples = test_samples(dir.path());
-        let folder = dir.path().join("ejercicios");
+        let folder = dir.path().join("exercises");
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("previo.txt"), "mío").unwrap();
 
@@ -166,7 +166,7 @@ mod tests {
     fn prepare_folder_fails_if_it_is_a_file() {
         let dir = tempfile::tempdir().unwrap();
         let samples = test_samples(dir.path());
-        let folder = dir.path().join("ejercicios");
+        let folder = dir.path().join("exercises");
         fs::write(&folder, "no soy carpeta").unwrap();
 
         match prepare_folder(&folder, &samples) {
