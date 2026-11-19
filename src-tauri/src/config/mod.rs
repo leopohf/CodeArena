@@ -59,14 +59,13 @@ pub fn config_inicial(dir_config: &Path, carpeta_por_defecto: PathBuf) -> Config
     })
 }
 
-/// `~/CodeArena/ejercicios`; en Windows, dentro de Documentos.
+/// `<Documentos>/CodeArena` (en macOS, `~/Documents/CodeArena`). Cada
+/// ejercicio, con su solución, es una subcarpeta de esta.
 pub fn carpeta_por_defecto(home: &Path, documentos: Option<&Path>) -> PathBuf {
-    let base = if cfg!(windows) {
-        documentos.unwrap_or(home)
-    } else {
-        home
-    };
-    base.join("CodeArena").join("ejercicios")
+    documentos
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| home.join("Documents"))
+        .join("CodeArena")
 }
 
 #[cfg(test)]
@@ -141,12 +140,19 @@ mod tests {
         assert!(!dir.path().join("config.json.tmp").exists());
     }
 
-    #[cfg(not(windows))]
     #[test]
-    fn carpeta_por_defecto_en_unix() {
+    fn carpeta_por_defecto_en_documentos() {
         assert_eq!(
-            carpeta_por_defecto(Path::new("/h"), Some(Path::new("/h/Documents"))),
-            PathBuf::from("/h/CodeArena/ejercicios")
+            carpeta_por_defecto(Path::new("/h"), Some(Path::new("/h/Documentos"))),
+            PathBuf::from("/h/Documentos/CodeArena")
+        );
+    }
+
+    #[test]
+    fn carpeta_por_defecto_sin_documentos_usa_home_documents() {
+        assert_eq!(
+            carpeta_por_defecto(Path::new("/h"), None),
+            PathBuf::from("/h/Documents/CodeArena")
         );
     }
 }
