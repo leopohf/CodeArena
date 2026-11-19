@@ -21,7 +21,8 @@
         "minHeight": 600,
         "resizable": true,
         "fullscreen": false,
-        "backgroundColor": "#0E1014"
+        "backgroundColor": "#0E1014",
+        "theme": "Dark"
       }
     ],
     "security": {
