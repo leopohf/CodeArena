@@ -78,7 +78,7 @@ fn summarize(id: String, path: &Path) -> ExerciseSummary {
     }
 }
 
-fn read_text(path: &Path) -> Result<String, String> {
+pub(crate) fn read_text(path: &Path) -> Result<String, String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > MAX_FILE_SIZE {
         return Err("supera 1 MB".to_string());

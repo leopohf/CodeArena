@@ -1,6 +1,7 @@
 //! Exercises: `exercise.yaml` format, validation and loading from disk.
 
 pub mod commands;
+pub mod detail;
 pub mod loading;
 pub mod model;
 pub mod samples;

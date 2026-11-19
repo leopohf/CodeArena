@@ -21,6 +21,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             config::commands::config_get,
+            exercises::commands::exercise_get,
             exercises::commands::exercises_list,
         ])
         .run(tauri::generate_context!())
