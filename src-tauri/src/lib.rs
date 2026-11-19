@@ -1,3 +1,4 @@
+mod config;
 mod ejercicios;
 mod error;
 
