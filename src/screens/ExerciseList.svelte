@@ -5,6 +5,8 @@
   import { filterExercises, sortExercises, topics, type Column } from '../lib/exercise-list'
   import type { AppErrorPayload, Difficulty, ExerciseSummary } from '../lib/types'
 
+  let { onopen }: { onopen: (id: string) => void } = $props()
+
   const COLUMNS: { key: Column; label: string; right?: boolean }[] = [
     { key: 'title', label: 'Ejercicio' },
     { key: 'topic', label: 'Tema' },
@@ -142,7 +144,11 @@
               </td>
               <td>
                 <div class="title">
-                  <span>{e.title}</span>
+                  {#if hasErrors}
+                    <span>{e.title}</span>
+                  {:else}
+                    <button type="button" class="open" onclick={() => onopen(e.id)}>{e.title}</button>
+                  {/if}
                   {#if hasErrors}
                     <span class="has-errors">Con errores</span>
                     <button
@@ -369,6 +375,19 @@
     align-items: center;
     gap: 10px;
     font-weight: 600;
+  }
+  .open {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .open:hover {
+    color: var(--accent);
   }
   .has-errors {
     padding: 3px 8px;
