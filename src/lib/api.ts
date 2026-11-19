@@ -1,5 +1,12 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { Config, ExerciseDetail, ExerciseSummary, Language } from './types'
+import type {
+  Config,
+  ExerciseDetail,
+  ExerciseSummary,
+  Language,
+  RunMode,
+  RunReport,
+} from './types'
 
 // Commands reject with an AppErrorPayload ({ kind, message }) serialized by Rust.
 
@@ -25,4 +32,8 @@ export function writeSolution(id: string, language: Language, code: string): Pro
 
 export function setLanguage(language: Language): Promise<void> {
   return invoke('config_set_language', { language })
+}
+
+export function runSolution(id: string, language: Language, mode: RunMode): Promise<RunReport> {
+  return invoke('solution_run', { id, language, mode })
 }

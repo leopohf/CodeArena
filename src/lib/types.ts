@@ -45,3 +45,37 @@ export const SOLUTION_FILE: Record<Language, string> = {
   java: 'Solution.java',
   typescript: 'solution.ts',
 }
+
+// Mirrors of the Rust run report (execution/report.rs).
+export type RunMode = 'run' | 'submit'
+
+export type Outcome = 'completed' | 'compile_error' | 'timed_out'
+
+export type CaseStatus = 'passed' | 'failed' | 'error' | 'timeout' | 'not_run'
+
+export interface CaseResult {
+  /** 1-based position in exercise.yaml. */
+  number: number
+  hidden: boolean
+  input: string | null
+  expected: string | null
+  actual: string | null
+  status: CaseStatus
+  message: string | null
+  ms: number | null
+}
+
+export interface RunReport {
+  mode: RunMode
+  language: Language
+  outcome: Outcome
+  compileOutput: string | null
+  cases: CaseResult[]
+  passed: number
+  total: number
+  /** Only for submissions. */
+  score: number | null
+  durationMs: number
+  output: string
+  outputTruncated: boolean
+}
