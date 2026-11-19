@@ -1,6 +1,6 @@
 //! Locating one exercise by id and building the data the exercise screen needs.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
 
@@ -34,9 +34,15 @@ impl ExerciseDetail {
 
 /// Folder of exercise `id` inside `folder`. The id comes from the frontend,
 /// so anything that could escape `folder` or point at a hidden entry is
-/// rejected before touching the disk.
+/// rejected before touching the disk. `:` is rejected on every platform
+/// because on Windows `C:x` would replace the whole path when joined.
 pub fn exercise_dir(folder: &Path, id: &str) -> AppResult<PathBuf> {
-    let unsafe_id = id.is_empty() || id.starts_with('.') || id.contains(['/', '\\', '\0']);
+    let mut components = Path::new(id).components();
+    let single_name = matches!(
+        (components.next(), components.next()),
+        (Some(Component::Normal(name)), None) if name == id
+    );
+    let unsafe_id = !single_name || id.starts_with('.') || id.contains(['/', '\\', '\0', ':']);
     if unsafe_id {
         return Err(AppError::Validation(
             "identificador de ejercicio no válido".to_string(),
@@ -79,7 +85,12 @@ mod tests {
     fn rejects_traversal_and_hidden_ids() {
         let dir = tempfile::tempdir().unwrap();
         write_exercise(dir.path(), "ok", &base());
-        for id in ["", ".", "..", "../x", "a/b", "a\\b", ".hidden", "a\0b"] {
+        // Valid folder names on macOS/Linux, but `C:x` escapes the folder on Windows.
+        write_exercise(dir.path(), "C:x", &base());
+        write_exercise(dir.path(), "a:b", &base());
+        for id in [
+            "", ".", "..", "../x", "a/b", "a\\b", ".hidden", "a\0b", "C:x", "C:", "a:b",
+        ] {
             assert!(
                 matches!(exercise_dir(dir.path(), id), Err(AppError::Validation(_))),
                 "id {id:?} should be rejected"
