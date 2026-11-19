@@ -89,34 +89,39 @@ stdin/stdout): el estudiante implementa una función con firma fija.
 Cada ejercicio es una **carpeta** dentro de la carpeta de ejercicios del
 usuario. El nombre de la carpeta es el `id` del ejercicio.
 
+Todo lo que se guarda en disco (nombres de archivo, claves y valores de
+formato, configuración, progreso, exportaciones) está **en inglés** (decisión
+del usuario). El contenido para el estudiante (títulos, enunciados) y la
+interfaz, en español.
+
 ```
-<carpeta-ejercicios>/
-  parentesis-balanceados/
-    ejercicio.yaml      ← definición
-    Solucion.java       ← solución del estudiante en Java (creada desde plantilla)
-    solucion.ts         ← solución del estudiante en TypeScript
+<exercises-folder>/
+  balanced-parentheses/
+    exercise.yaml       ← definición
+    Solution.java       ← solución del estudiante en Java (creada desde plantilla)
+    solution.ts         ← solución del estudiante en TypeScript
 ```
 
-`ejercicio.yaml`:
+`exercise.yaml`:
 
 ```yaml
 version: 1
-titulo: Paréntesis balanceados
-tema: Pilas
-dificultad: media            # facil | media | dificil
-enunciado: |
+title: Paréntesis balanceados
+topic: Pilas
+difficulty: medium           # easy | medium | hard
+statement: |
   Dada una cadena `s` que contiene solo `( ) [ ] { }`, devuelve `true`
   si está balanceada.
   ...                        # Markdown (con ejemplos y restricciones)
-funcion:
-  nombre: esBalanceada
-  parametros:
-    - { nombre: s, tipo: string }
-  retorno: boolean
-limite_ms: 2000              # por caso; opcional, por defecto 2000
-plantillas:                  # opcional; si falta, se genera desde la firma
+function:
+  name: esBalanceada
+  parameters:
+    - { name: s, type: string }
+  returns: boolean
+time_limit_ms: 2000          # por caso; opcional, por defecto 2000
+templates:                   # opcional; si falta, se genera desde la firma
   java: |
-    public class Solucion {
+    public class Solution {
         public static boolean esBalanceada(String s) {
             return false;
         }
@@ -125,12 +130,12 @@ plantillas:                  # opcional; si falta, se genera desde la firma
     export function esBalanceada(s: string): boolean {
       return false;
     }
-casos:
-  - entrada: ["()"]          # lista de argumentos, en orden
-    esperado: true
+cases:
+  - input: ["()"]            # lista de argumentos, en orden
+    expected: true
     visible: true            # visibles: Ejecutar; todos: Enviar
-  - entrada: ["((("]
-    esperado: false
+  - input: ["((("]
+    expected: false
 ```
 
 **Tipos soportados** (firma de la función):
@@ -146,7 +151,7 @@ casos:
 
 Sin objetos/mapas, `null`, árboles ni listas enlazadas en v1.
 
-**Validación:** al cargar, cada `ejercicio.yaml` se valida (campos
+**Validación:** al cargar, cada `exercise.yaml` se valida (campos
 obligatorios, tipos conocidos, que cada caso tenga tantos argumentos como
 parámetros y valores compatibles con sus tipos). Un ejercicio inválido aparece
 en el listado marcado como "con errores", con el motivo, sin romper el resto.
@@ -161,9 +166,9 @@ carpeta es configurable en Ajustes.
 
 Flujo al pulsar **Ejecutar** (casos `visible: true`) o **Enviar** (todos):
 
-1. Rust guarda el editor en disco (`Solucion.java` / `solucion.ts`).
+1. Rust guarda el editor en disco (`Solution.java` / `solution.ts`).
 2. Crea un directorio temporal, copia la solución y genera el arnés:
-   - **TypeScript:** `runner.mts` que importa `./solucion.ts`, recorre los
+   - **TypeScript:** `runner.mts` que importa `./solution.ts`, recorre los
      casos (embebidos como JSON), mide el tiempo de cada uno con
      `performance.now()`, captura excepciones y escribe un resultado JSON por
      caso. Se ejecuta con `node runner.mts`.
@@ -177,7 +182,7 @@ Flujo al pulsar **Ejecutar** (casos `visible: true`) o **Enviar** (todos):
    (JSON) con `esperado` según el tipo de retorno (igualdad profunda; `double`
    con tolerancia).
 5. **Límites:** un solo proceso para todos los casos. Rust aplica un tiempo
-   total (`limite_ms × nº casos` + margen de compilación/arranque) y mata el
+   total (`time_limit_ms × nº casos` + margen de compilación/arranque) y mata el
    árbol de procesos si se excede. Casos sin resultado → "Tiempo excedido"
    (el que estaba en curso) y "No ejecutado" (los siguientes). Salida
    capturada limitada (p. ej. 1 MB) para evitar desbordes.
@@ -234,9 +239,9 @@ src-tauri/src/
   lib.rs / main.rs   setup, registro de comandos, estado
   error.rs           AppError (thiserror), serializable al frontend
   config/            ajustes en JSON (directorio de config de la app)
-  ejercicios/        carga, validación y escritura de ejercicio.yaml; plantillas
+  ejercicios/        carga, validación y escritura de exercise.yaml; plantillas
   ejecucion/         generación de arnés Java/TS, procesos, timeouts, comparación
-  progreso/          registro de envíos (progreso.json en el directorio de datos), exportación
+  progreso/          registro de envíos (progress.json en el directorio de datos), exportación
   pty/               PtyManager (sesiones por ID, Channel<Vec<u8>>, lotes ~8 ms/16 KB)
   entorno/           detección de JDK/Node y ejecución de scripts de instalación
   ai/                trait AiProvider (streaming) + Anthropic + compatible OpenAI;
@@ -252,8 +257,8 @@ scripts/
 ejercicio y la shell por defecto ($SHELL / pwsh o powershell.exe). Al salir del
 ejercicio o cerrar la ventana se mata el proceso y se liberan recursos.
 
-**Progreso** (`progreso.json`): lista de envíos `{ejercicio, titulo, fecha,
-lenguaje, superados, total, puntuacion, duracion_ms}`. Las estadísticas se
+**Progreso** (`progress.json`): lista de envíos `{exercise, title, date,
+language, passed, total, score, duration_ms}`. Las estadísticas se
 calculan a partir de él. Exportar = este registro + resumen calculado, en JSON
 o YAML, a la ruta que elija el usuario.
 
@@ -268,7 +273,7 @@ o YAML, a la ruta que elija el usuario.
   se convierten en `esperado`. Si la referencia falla (error, tiempo
   excedido) en alguna entrada, esa entrada se descarta y se avisa.
   La referencia se guarda en la carpeta del ejercicio como
-  `referencia/Referencia.java` o `referencia/referencia.ts` *(decisión del
+  `reference/Reference.java` o `reference/reference.ts` *(decisión del
   diseñador: un solo lenguaje, TypeScript si Node está disponible, si no
   Java)*; el estudiante podría leerla, se acepta.
 - **Nuevo ejercicio:** formulario (tema, dificultad, descripción opcional).
@@ -280,7 +285,7 @@ o YAML, a la ruta que elija el usuario.
 - **Generar casos:** para un ejercicio existente, la IA propone entradas
   nuevas; los esperados salen de la referencia del ejercicio (si no tiene, la
   IA genera también la referencia). Se muestran para revisión y al confirmar
-  se añaden a `ejercicio.yaml`.
+  se añaden a `exercise.yaml`.
 - Cancelación de una generación en curso.
 - No se registran en logs la API key ni el contenido completo de los prompts.
 
