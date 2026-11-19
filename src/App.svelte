@@ -19,6 +19,11 @@
       {#key view.id}
         <ExerciseScreen id={view.id} onback={() => (view = { name: 'list' })} />
       {/key}
+    {:catch}
+      <div class="load-error" role="alert">
+        <p>No se pudo cargar la pantalla del ejercicio.</p>
+        <button type="button" onclick={() => (view = { name: 'list' })}>Volver a Ejercicios</button>
+      </div>
     {/await}
   {/if}
 </div>
@@ -27,5 +32,28 @@
   .app {
     display: flex;
     height: 100%;
+  }
+  .load-error {
+    margin: 24px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-radius: var(--radius-lg);
+    background: var(--err-bg);
+    color: var(--err-text);
+  }
+  .load-error p {
+    margin: 0;
+  }
+  .load-error button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
   }
 </style>
