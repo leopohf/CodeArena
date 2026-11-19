@@ -3,7 +3,7 @@
   import CodeEditor from '../components/CodeEditor.svelte'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
   import { getConfig, getExercise, readSolution, setLanguage, writeSolution } from '../lib/api'
-  import { createAutosave, type Autosave, type SaveStatus } from '../lib/autosave'
+  import { createAutosave, settle, type Autosave, type SaveStatus } from '../lib/autosave'
   import { renderStatement } from '../lib/markdown'
   import {
     LANGUAGE_LABEL,
@@ -21,7 +21,10 @@
   let loadError = $state<string | null>(null)
   let status = $state<SaveStatus>('saved')
   let saveError = $state<string | null>(null)
+  // Problems that must not hide the editor (switching language, leaving).
+  let notice = $state<string | null>(null)
   let busy = $state(false)
+  let languageSelect = $state<HTMLSelectElement>()
 
   const statementHtml = $derived(exercise ? renderStatement(exercise.statement) : '')
 
@@ -33,29 +36,38 @@
   }
 
   function startAutosave(lang: Language) {
-    autosave = createAutosave(
+    const instance: Autosave = createAutosave(
       (text) => writeSolution(id, lang, text),
       (next, error) => {
+        // A previous language's instance may still finish a save; only the
+        // current one drives the indicator.
+        if (instance !== autosave) return
         status = next
         saveError = error
       },
     )
+    autosave = instance
     status = 'saved'
     saveError = null
   }
 
-  async function open(lang: Language) {
-    code = await readSolution(id, lang)
-    language = lang
-    startAutosave(lang)
+  /** Pending code reached its file; otherwise the error stays visible. */
+  async function savedBeforeLeaving(): Promise<boolean> {
+    if (await settle(autosave)) return true
+    notice = 'Tus cambios todavía no se han guardado. Revisa el error e inténtalo de nuevo.'
+    return false
   }
 
   // The parent recreates this screen for each exercise ({#key}), so `id` is fixed.
   onMount(() => {
     Promise.all([getExercise(id), getConfig()])
       .then(async ([detail, config]) => {
+        // The editor appears only once its solution is loaded, so nothing
+        // typed can be overwritten by the load.
+        code = await readSolution(id, config.language)
+        language = config.language
+        startAutosave(config.language)
         exercise = detail
-        await open(config.language)
       })
       .catch((e) => {
         loadError = message(e)
@@ -66,21 +78,28 @@
     const next = (event.currentTarget as HTMLSelectElement).value as Language
     if (next === language || busy) return
     busy = true
+    notice = null
     try {
-      await autosave?.flush()
-      await open(next)
-      await setLanguage(next)
+      if (!(await savedBeforeLeaving())) return
+      code = await readSolution(id, next)
+      language = next
+      startAutosave(next)
     } catch (e) {
-      loadError = message(e)
+      notice = `No se pudo abrir la solución en ${LANGUAGE_LABEL[next]}: ${message(e)}`
+      return
     } finally {
       busy = false
+      // The select shows the language actually open, also after a failure.
+      if (languageSelect) languageSelect.value = language
     }
+    // Remembering the preference is not essential: a failure only loses the default.
+    setLanguage(next).catch(() => {})
   }
 
   async function back(event: MouseEvent) {
     event.preventDefault()
-    await autosave?.flush()
-    onback()
+    notice = null
+    if (await savedBeforeLeaving()) onback()
   }
 
   onDestroy(() => {
@@ -104,7 +123,7 @@
       </div>
       <label class="language">
         Lenguaje
-        <select value={language} onchange={changeLanguage} disabled={busy}>
+        <select bind:this={languageSelect} value={language} onchange={changeLanguage} disabled={busy}>
           {#each Object.entries(LANGUAGE_LABEL) as [value, label] (value)}
             <option {value}>{label}</option>
           {/each}
@@ -118,6 +137,9 @@
   {:else if !exercise}
     <p class="notice">Cargando ejercicio…</p>
   {:else}
+    {#if notice}
+      <p class="banner" role="alert">{notice}</p>
+    {/if}
     <div class="body">
       <section class="statement" aria-label="Enunciado">
         <h2>{exercise.title}</h2>
@@ -217,6 +239,13 @@
     background: var(--err-bg);
     color: var(--err-text);
     border-color: transparent;
+  }
+  .banner {
+    margin: 0;
+    padding: 10px 20px;
+    background: var(--err-bg);
+    color: var(--err-text);
+    border-bottom: 1px solid var(--border);
   }
   .body {
     flex: 1;
