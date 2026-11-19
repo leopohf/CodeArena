@@ -5,6 +5,9 @@ use std::str::FromStr;
 
 use serde_json::Value;
 
+/// Máximo de `[]` en un tipo. Limita la recursión con archivos rotos o hostiles.
+pub const MAX_DIMENSIONES: usize = 4;
+
 /// Mayor entero que JavaScript representa sin pérdida (2^53 - 1).
 pub const MAX_ENTERO_SEGURO: i64 = 9_007_199_254_740_991;
 
@@ -30,6 +33,9 @@ impl FromStr for TipoDato {
         while let Some(sin_corchetes) = resto.strip_suffix("[]") {
             resto = sin_corchetes;
             dimensiones += 1;
+            if dimensiones > MAX_DIMENSIONES {
+                return Err(format!("demasiadas dimensiones (máximo {MAX_DIMENSIONES})"));
+            }
         }
         let mut tipo = match resto {
             "int" => TipoDato::Int,
@@ -113,6 +119,18 @@ mod tests {
         );
         assert!("int[".parse::<TipoDato>().is_err());
         assert!("[]".parse::<TipoDato>().is_err());
+    }
+
+    #[test]
+    fn limita_las_dimensiones() {
+        assert!("int[][][][]".parse::<TipoDato>().is_ok());
+        assert_eq!(
+            "int[][][][][]".parse::<TipoDato>().unwrap_err(),
+            "demasiadas dimensiones (máximo 4)"
+        );
+        // Un archivo malicioso o roto no debe desbordar la pila.
+        let enorme = format!("int{}", "[]".repeat(400_000));
+        assert!(enorme.parse::<TipoDato>().is_err());
     }
 
     #[test]
