@@ -1,105 +1,108 @@
-# CodeArena — Diseño
+# CodeArena — Design
 
-Fecha: 2026-11-19
-Estado: borrador para aprobación
+Date: 2026-11-19
+Status: draft for approval
 
-## 1. Intención
+## 1. Intent
 
-CodeArena es una aplicación de escritorio (Windows, macOS, Linux) para que
-**estudiantes practiquen programación resolviendo ejercicios** en su propio
-computador. El estudiante elige un ejercicio, escribe una función en **Java o
-TypeScript**, la prueba contra casos de prueba y ve su progreso. Puede generar
-ejercicios nuevos y casos de prueba con IA. Tiene una terminal real integrada
-para experimentar.
+CodeArena is a desktop application (Windows, macOS, Linux) for
+**students to practise programming by solving exercises** on their own
+computer. The student picks an exercise, writes a function in **Java or
+TypeScript**, tests it against test cases and sees their progress. They can
+generate new exercises and test cases with AI. It has a real built-in
+terminal for experimenting.
 
-La aplicación debe ser **ligera** en ejecución y en interfaz.
+The application must be **lightweight**, both at runtime and in its interface.
 
-Origen: hay una especificación técnica previa (terminal + chat IA) y un diseño
-de UI (canvas "Ejercita"). El diseño de UI define el **producto**; la
-especificación técnica define el **stack, la calidad y los requisitos no
-funcionales**. Donde chocan, manda lo decidido en este documento.
+Origin: there is an earlier technical specification (terminal + AI chat) and a
+UI design (the "Ejercita" canvas). The UI design defines the **product**; the
+technical specification defines the **stack, the quality bar and the
+non-functional requirements**. Where they clash, what is decided in this
+document wins.
 
-Diseño UI: https://claude.ai/artifact/Y6Z1osZkpDSbqVZfWqFAPi
-(pantallas: Listado de ejercicios, Ejercicio · casos de prueba,
-Ejercicio · terminal, Perfil del usuario).
+UI design: https://claude.ai/artifact/Y6Z1osZkpDSbqVZfWqFAPi
+(screens: Exercise list, Exercise · test cases, Exercise · terminal,
+User profile).
 
-## 2. Objetivos, no-objetivos y anti-objetivos
+## 2. Goals, non-goals and anti-goals
 
-**Objetivos**
-- Cargar ejercicios desde una carpeta local del usuario (formato YAML).
-- Resolver ejercicios "por función" en Java y TypeScript, con editor integrado.
-- Ejecutar (casos visibles) y Enviar (todos los casos, puntuación, registro).
-- Terminal real (PTY) integrada en la pantalla del ejercicio.
-- Progreso local del estudiante, exportable a JSON o YAML.
-- Generar con IA: ejercicios nuevos y casos de prueba.
-- Verificar e instalar el entorno (JDK, Node.js) mediante scripts.
+**Goals**
+- Load exercises from a local folder of the user's (YAML format).
+- Solve exercises "by function" in Java and TypeScript, with a built-in editor.
+- Run (visible cases) and Submit (all cases, score, recorded).
+- Real terminal (PTY) built into the exercise screen.
+- Local student progress, exportable to JSON or YAML.
+- Generate with AI: new exercises and test cases.
+- Check and install the environment (JDK, Node.js) through scripts.
 
-**No-objetivos (por ahora)**
-- Chat con asistente IA (el botón "Asistente IA" del diseño no se muestra; el
-  layout deja sitio para añadirlo después).
-- Servidor, cuentas de usuario, profesores, sincronización.
-- Otros lenguajes distintos de Java y TypeScript.
-- Varias pestañas de terminal en la interfaz (el backend sí soporta varias
-  sesiones).
+**Non-goals (for now)**
+- Chat with an AI assistant (the design's "Asistente IA" button is not shown;
+  the layout leaves room to add it later).
+- Server, user accounts, teachers, sync.
+- Languages other than Java and TypeScript.
+- Several terminal tabs in the interface (the backend does support several
+  sessions).
 
-**Anti-objetivos** (fallaría aunque "funcione")
-- Una app pesada: binario > 15 MB, > 100 MB de RAM en reposo, arranque > 1 s.
-- Que un bucle infinito o una solución lenta del estudiante cuelgue la app.
-- Que la API key llegue al frontend o aparezca en logs.
-- Que la IA modifique la carpeta del usuario sin que vea y confirme el resultado.
-- Ejecutar cualquier comando (instalación, etc.) sin confirmación explícita.
+**Anti-goals** (it would fail even if it "works")
+- A heavy app: binary > 15 MB, > 100 MB of RAM at idle, startup > 1 s.
+- An infinite loop or a slow student solution hanging the app.
+- The API key reaching the frontend or showing up in logs.
+- The AI modifying the user's folder without the user seeing and confirming
+  the result.
+- Running any command (installation, etc.) without explicit confirmation.
 
-## 3. Restricciones
+## 3. Constraints
 
-- **Stack (de la especificación):** Tauri 2 (capabilities/permissions, nada de
-  APIs de Tauri 1), Rust edición 2021 + `tokio`, Svelte 5 + TypeScript + Vite,
-  CSS propio. `@xterm/xterm` + `addon-fit` + `addon-webgl` (fallback canvas),
-  `portable-pty`, `reqwest` (streaming SSE), `serde`/`serde_json`, `keyring`.
-- **Añadidos necesarios:** `serde_yaml` (o equivalente mantenido, ver §11) para
-  ejercicios y exportación; CodeMirror 6 como editor; `marked` + `DOMPurify`
-  para renderizar el enunciado en Markdown; `tauri-plugin-dialog` para elegir
-  carpeta y guardar exportaciones.
-- **Perfil release:** `lto = true`, `codegen-units = 1`, `opt-level = "s"`,
+- **Stack (from the specification):** Tauri 2 (capabilities/permissions, no
+  Tauri 1 APIs), Rust edition 2021 + `tokio`, Svelte 5 + TypeScript + Vite,
+  hand-written CSS. `@xterm/xterm` + `addon-fit` + `addon-webgl` (canvas
+  fallback), `portable-pty`, `reqwest` (SSE streaming), `serde`/`serde_json`,
+  `keyring`.
+- **Necessary additions:** `serde_yaml` (or a maintained equivalent, see §11)
+  for exercises and export; CodeMirror 6 as the editor; `marked` + `DOMPurify`
+  to render the Markdown statement; `tauri-plugin-dialog` to choose a folder
+  and save exports.
+- **Release profile:** `lto = true`, `codegen-units = 1`, `opt-level = "s"`,
   `strip = true`, `panic = "abort"`.
-- **Rendimiento:** binario < 15 MB, RAM en reposo < 100 MB con una terminal,
-  arranque en frío < 1 s, la terminal soporta salidas grandes (cat de 50 MB)
-  sin bloquear la UI.
-- *(Decisión del diseñador)* Los objetivos de RAM y arranque se miden y
-  exigen en macOS (máquina de desarrollo); en Windows (WebView2, más pesado)
-  y Linux se miden y se informan, sin ser bloqueantes.
-- **Entorno del estudiante:** la app NO incluye JDK ni Node (romperían el
-  límite de tamaño). Requisitos: JDK ≥ 17 y Node.js ≥ 22.18 (ejecuta `.ts`
-  nativamente por "type stripping", sin `tsx` ni `tsc`).
-- **Máquina de desarrollo:** macOS; Rust aún no está instalado (hay que
-  instalar `rustup` en la fase 1). Node 24 disponible.
+- **Performance:** binary < 15 MB, idle RAM < 100 MB with one terminal, cold
+  startup < 1 s, the terminal handles large outputs (cat of 50 MB) without
+  blocking the UI.
+- *(Designer's call)* The RAM and startup targets are measured and enforced
+  on macOS (the development machine); on Windows (WebView2, heavier) and
+  Linux they are measured and reported, without being blocking.
+- **Student environment:** the app does NOT bundle a JDK or Node (they would
+  break the size limit). Requirements: JDK ≥ 17 and Node.js ≥ 22.18 (runs
+  `.ts` natively through "type stripping", without `tsx` or `tsc`).
+- **Development machine:** macOS; Rust is not installed yet (`rustup` has to
+  be installed in phase 1). Node 24 available.
 
-## 4. Enfoques considerados (ejecución de soluciones)
+## 4. Approaches considered (running solutions)
 
-| Enfoque | Ventajas | Inconvenientes |
+| Approach | Advantages | Drawbacks |
 |---|---|---|
-| **A. Arnés generado por la app** (elegido) | Solo requiere JDK y Node; rápido; poco código; control total de tiempos y resultados | Hay que traducir tipos a Java/TS |
-| B. Frameworks reales (JUnit, Vitest) | Mensajes de error familiares | Descarga dependencias, segundos por ejecución, requiere internet; contrario a "ligero" |
-| C. Ejecutar dentro de la terminal visible | Ninguna relevante | Mezcla salidas, sin tiempos ni cortes fiables (descartado) |
+| **A. Harness generated by the app** (chosen) | Only needs JDK and Node; fast; little code; full control over timing and results | Types have to be translated to Java/TS |
+| B. Real frameworks (JUnit, Vitest) | Familiar error messages | Downloads dependencies, seconds per run, needs internet; goes against "lightweight" |
+| C. Run inside the visible terminal | Nothing relevant | Mixes outputs, no reliable timing or cut-offs (discarded) |
 
-El usuario eligió **A**. También eligió evaluación **por función** (frente a
-stdin/stdout): el estudiante implementa una función con firma fija.
+The user chose **A**. They also chose evaluation **by function** (as opposed to
+stdin/stdout): the student implements a function with a fixed signature.
 
-## 5. Formato de ejercicio
+## 5. Exercise format
 
-Cada ejercicio es una **carpeta** dentro de la carpeta de ejercicios del
-usuario. El nombre de la carpeta es el `id` del ejercicio.
+Each exercise is a **folder** inside the user's exercises folder. The folder
+name is the exercise's `id`.
 
-Todo lo que se guarda en disco (nombres de archivo, claves y valores de
-formato, configuración, progreso, exportaciones) está **en inglés** (decisión
-del usuario). El contenido para el estudiante (títulos, enunciados) y la
-interfaz, en español.
+Everything stored on disk (file names, format keys and values,
+configuration, progress, exports) is **in English** (user's decision). The
+content for the student (titles, statements) and the interface are in
+Spanish.
 
 ```
 <exercises-folder>/
   balanced-parentheses/
-    exercise.yaml       ← definición
-    Solution.java       ← solución del estudiante en Java (creada desde plantilla)
-    solution.ts         ← solución del estudiante en TypeScript
+    exercise.yaml       ← definition
+    Solution.java       ← the student's Java solution (created from the template)
+    solution.ts         ← the student's TypeScript solution
 ```
 
 `exercise.yaml`:
@@ -112,14 +115,14 @@ difficulty: medium           # easy | medium | hard
 statement: |
   Dada una cadena `s` que contiene solo `( ) [ ] { }`, devuelve `true`
   si está balanceada.
-  ...                        # Markdown (con ejemplos y restricciones)
+  ...                        # Markdown (with examples and constraints)
 function:
   name: esBalanceada
   parameters:
     - { name: s, type: string }
   returns: boolean
-time_limit_ms: 2000          # por caso; opcional, por defecto 2000
-templates:                   # opcional; si falta, se genera desde la firma
+time_limit_ms: 2000          # per case; optional, defaults to 2000
+templates:                   # optional; if missing, generated from the signature
   java: |
     public class Solution {
         public static boolean esBalanceada(String s) {
@@ -131,222 +134,232 @@ templates:                   # opcional; si falta, se genera desde la firma
       return false;
     }
 cases:
-  - input: ["()"]            # lista de argumentos, en orden
+  - input: ["()"]            # list of arguments, in order
     expected: true
-    visible: true            # visibles: Ejecutar; todos: Enviar
+    visible: true            # visible ones: Run; all of them: Submit
   - input: ["((("]
     expected: false
 ```
 
-**Tipos soportados** (firma de la función):
+**Supported types** (function signature):
 
-| Tipo YAML | Java | TypeScript | JSON |
+| YAML type | Java | TypeScript | JSON |
 |---|---|---|---|
-| `int` | `int` | `number` | número entero (32 bits) |
-| `long` | `long` | `number` | número entero (53 bits seguros) |
-| `double` | `double` | `number` | número (comparación con tolerancia 1e-6) |
-| `boolean` | `boolean` | `boolean` | booleano |
-| `string` | `String` | `string` | cadena |
-| `T[]` (anidable: `int[][]`) | `T[]` | `T[]` | lista |
+| `int` | `int` | `number` | integer (32 bits) |
+| `long` | `long` | `number` | integer (53 safe bits) |
+| `double` | `double` | `number` | number (compared with a 1e-6 tolerance) |
+| `boolean` | `boolean` | `boolean` | boolean |
+| `string` | `String` | `string` | string |
+| `T[]` (nestable: `int[][]`) | `T[]` | `T[]` | list |
 
-Sin objetos/mapas, `null`, árboles ni listas enlazadas en v1.
+No objects/maps, `null`, trees or linked lists in v1.
 
-**Validación:** al cargar, cada `exercise.yaml` se valida (campos
-obligatorios, tipos conocidos, que cada caso tenga tantos argumentos como
-parámetros y valores compatibles con sus tipos). Un ejercicio inválido aparece
-en el listado marcado como "con errores", con el motivo, sin romper el resto.
+**Validation:** on load, each `exercise.yaml` is validated (required fields,
+known types, every case having as many arguments as there are parameters and
+values compatible with their types). An invalid exercise appears in the list
+marked "Con errores", with the reason, without breaking the rest.
 
-**Ejercicios de ejemplo:** la app incluye ~6 ejercicios (fácil y media) como
-recursos. En el primer arranque se copian a la carpeta por defecto
-`<Documentos>/CodeArena` (en macOS `~/Documents/CodeArena`; decisión del
-usuario): cada ejercicio, con su solución, es una subcarpeta directa. La
-carpeta es configurable en Ajustes.
+**Sample exercises:** the app ships ~6 exercises (easy and medium) as
+resources (`src-tauri/samples/`). On first launch they are copied into the
+default folder `<Documents>/CodeArena` (on macOS `~/Documents/CodeArena`;
+user's decision): each exercise, with its solution, is a direct subfolder.
+The folder is configurable in Settings.
 
-## 6. Ejecución (arnés generado)
+## 6. Execution (generated harness)
 
-Flujo al pulsar **Ejecutar** (casos `visible: true`) o **Enviar** (todos):
+Flow when pressing **Run** ("Ejecutar", cases with `visible: true`) or
+**Submit** ("Enviar", all of them):
 
-1. Rust guarda el editor en disco (`Solution.java` / `solution.ts`).
-2. Crea un directorio temporal, copia la solución y genera el arnés:
-   - **TypeScript:** `runner.mts` que importa `./solution.ts`, recorre los
-     casos (embebidos como JSON), mide el tiempo de cada uno con
-     `performance.now()`, captura excepciones y escribe un resultado JSON por
-     caso. Se ejecuta con `node runner.mts`.
-   - **Java:** `CodeArenaRunner.java` con los argumentos de cada caso como
-     **literales Java** generados (sin parser JSON en Java), y un serializador
-     mínimo de resultados a JSON generado por la app. `javac` + `java`.
-3. Los resultados se escriben en un **archivo de resultados** (ruta pasada por
-   argumento), de modo que lo que el estudiante imprima (`System.out`,
-   `console.log`) no se mezcle; esa salida se muestra aparte como "Salida".
-4. **La comparación la hace Rust**, no el arnés: compara el valor obtenido
-   (JSON) con `esperado` según el tipo de retorno (igualdad profunda; `double`
-   con tolerancia).
-5. **Límites:** un solo proceso para todos los casos. Rust aplica un tiempo
-   total (`time_limit_ms × nº casos` + margen de compilación/arranque) y mata el
-   árbol de procesos si se excede. Casos sin resultado → "Tiempo excedido"
-   (el que estaba en curso) y "No ejecutado" (los siguientes). Salida
-   capturada limitada (p. ej. 1 MB) para evitar desbordes.
-6. **Resultados por caso:** Superado / Fallido (esperado vs obtenido) /
-   Error (excepción con mensaje) / Tiempo excedido / No ejecutado. Errores de
-   compilación de Java se muestran completos.
-   **Casos ocultos (decisión del usuario):** muestran solo su resultado
-   ("Caso oculto · Fallido"), sin entrada, esperado ni obtenido, hasta que el
-   estudiante acumula **5 envíos fallidos** (puntuación < 100) en ese
-   ejercicio; a partir de ahí se revelan completos. *(Decisión del
-   diseñador: el contador es por ejercicio, sumando ambos lenguajes.)* El
-   backend no envía los datos ocultos al frontend mientras no se revelen.
-7. **Puntuación** (solo Enviar): `round(superados / total × 100)`. Se registra
-   el envío en el progreso.
+1. Rust saves the editor to disk (`Solution.java` / `solution.ts`).
+2. It creates a temporary directory, copies the solution and generates the
+   harness:
+   - **TypeScript:** `runner.mts`, which imports `./solution.ts`, goes through
+     the cases (embedded as JSON), times each one with `performance.now()`,
+     catches exceptions and writes one JSON result per case. It is run with
+     `node runner.mts`.
+   - **Java:** `CodeArenaRunner.java` with each case's arguments as generated
+     **Java literals** (no JSON parser in Java), and a minimal serializer of
+     results to JSON generated by the app. `javac` + `java`.
+3. Results are written to a **results file** (path passed as an argument), so
+   that whatever the student prints (`System.out`, `console.log`) does not get
+   mixed in; that output is shown separately as "Salida" (output).
+4. **Rust does the comparison**, not the harness: it compares the obtained
+   value (JSON) with `expected` according to the return type (deep equality;
+   `double` with tolerance).
+5. **Limits:** a single process for all cases. Rust applies a total time
+   (`time_limit_ms × number of cases` + a margin for compiling/starting) and
+   kills the process tree if it is exceeded. Cases without a result → "Tiempo
+   excedido" (time limit exceeded; the one that was running) and "No
+   ejecutado" (not run; the following ones). Captured output is capped (e.g.
+   1 MB) to avoid overflows.
+6. **Per-case results:** Passed / Failed (expected vs obtained) / Error
+   (exception with message) / Time limit exceeded / Not run. Java compilation
+   errors are shown in full.
+   **Hidden cases (user's decision):** they show only their result ("Caso
+   oculto · Fallido"), without input, expected or obtained, until the student
+   has accumulated **5 failed submissions** (score < 100) on that exercise;
+   from then on they are revealed in full. *(Designer's call: the counter is
+   per exercise, adding up both languages.)* The backend does not send hidden
+   data to the frontend until it is revealed.
+7. **Score** (Submit only): `round(passed / total × 100)`. The submission is
+   recorded in the progress.
 
-Limitación aceptada: Node con "type stripping" no comprueba tipos ni admite
-sintaxis TS no borrable (`enum`, `namespace`). Se documenta en la ayuda; una
-comprobación con `tsc` queda como mejora futura.
+Accepted limitation: Node with "type stripping" does not check types nor
+accept non-erasable TS syntax (`enum`, `namespace`). This is documented in the
+help; a check with `tsc` is left as a future improvement.
 
-## 7. Pantallas (según el diseño)
+## 7. Screens (following the design)
 
-Paleta, tipografías (Inter, JetBrains Mono) y componentes del diseño. Tema
-oscuro por defecto, tema claro opcional. Tokens de color como variables CSS.
+The design's palette, typefaces (Inter, JetBrains Mono) and components. Dark
+theme by default, optional light theme. Colour tokens as CSS variables.
 
-1. **Listado de ejercicios** (`Main`): barra lateral (Ejercicios, Mi progreso,
-   Ajustes); búsqueda; filtros por tema y complejidad; tabla ordenable (estado,
-   ejercicio, tema, complejidad, mejor puntuación); "X de Y resueltos".
-   Botón **"Nuevo ejercicio con IA"**. Todos los ejercicios admiten Java y
-   TypeScript (decisión del usuario). *(Decisión del diseñador)* Estado:
-   resuelto (100 en cualquiera de los dos lenguajes), intentado, sin
-   intentar; "Mejor puntuación" = la mejor entre ambos lenguajes; el historial
-   registra el lenguaje de cada envío.
-2. **Ejercicio** (`Ejercicio`): cabecera (volver, título, dificultad, tema,
-   selector Java/TypeScript, Ejecutar, Enviar); izquierda enunciado Markdown;
-   derecha editor CodeMirror con guardado automático; panel inferior con
-   pestañas **Casos de prueba** (puntuación, barra de casos, tabla
-   entrada/esperado/obtenido/resultado, salida del programa) y **Terminal**.
-   Si el ejercicio no tiene casos, el panel ofrece **"Generar casos con IA"**.
-   El panel inferior se puede ocultar con Ctrl/Cmd+J y redimensionar.
-3. **Mi progreso** (`Perfil`): nombre (configurable en Ajustes), lenguaje más
-   usado, último envío; tarjetas (resueltos, puntuación media, envíos, % de
-   casos superados); barras por complejidad y por tema; historial de envíos.
-   Botón **Exportar** (JSON o YAML).
-4. **Ajustes** (modal): carpeta de ejercicios, nombre, tema, fuente
-   monoespaciada y tamaño, shell, rutas de JDK/Node (opcional, para forzar),
-   IA (proveedor, modelo, URL base, temperatura, API key → llavero).
-5. **Entorno** (sección de Ajustes y aviso en el arranque): estado de JDK y
-   Node; si falta algo, "Instalar…" muestra el comando y pide confirmación.
+1. **Exercise list** (`Main`): sidebar ("Ejercicios", "Mi progreso",
+   "Ajustes"); search; filters by topic and difficulty; sortable table
+   (status, exercise, topic, difficulty, best score); "X de Y resueltos".
+   **"Nuevo ejercicio con IA"** button. Every exercise supports Java and
+   TypeScript (user's decision). *(Designer's call)* Status: solved (100 in
+   either of the two languages), attempted, not attempted; "Mejor puntuación"
+   (best score) = the best across both languages; the history records the
+   language of each submission.
+2. **Exercise** (`Ejercicio`): header (back, title, difficulty, topic,
+   Java/TypeScript selector, Run, Submit); Markdown statement on the left;
+   CodeMirror editor with autosave on the right; bottom panel with the tabs
+   **"Casos de prueba"** (test cases: score, case bar, input/expected/
+   obtained/result table, program output) and **"Terminal"**. If the
+   exercise has no cases, the panel offers **"Generar casos con IA"**. The
+   bottom panel can be hidden with Ctrl/Cmd+J and resized.
+3. **My progress** (`Perfil`, "Mi progreso"): name (configurable in
+   Settings), most used language, last submission; cards (solved, average
+   score, submissions, % of cases passed); bars by difficulty and by topic;
+   submission history. **"Exportar"** button (JSON or YAML).
+4. **Settings** (modal, "Ajustes"): exercises folder, name, theme, monospace
+   font and size, shell, JDK/Node paths (optional, to force them), AI
+   (provider, model, base URL, temperature, API key → keychain).
+5. **Environment** (a Settings section and a warning at startup): JDK and
+   Node status; if something is missing, "Instalar…" shows the command and
+   asks for confirmation.
 
-## 8. Módulos
+## 8. Modules
 
 ```
 src-tauri/src/
-  lib.rs / main.rs   setup, registro de comandos, estado
-  error.rs           AppError (thiserror), serializable al frontend
-  config/            ajustes en JSON (directorio de config de la app)
-  ejercicios/        carga, validación y escritura de exercise.yaml; plantillas
-  ejecucion/         generación de arnés Java/TS, procesos, timeouts, comparación
-  progreso/          registro de envíos (progress.json en el directorio de datos), exportación
-  pty/               PtyManager (sesiones por ID, Channel<Vec<u8>>, lotes ~8 ms/16 KB)
-  entorno/           detección de JDK/Node y ejecución de scripts de instalación
-  ai/                trait AiProvider (streaming) + Anthropic + compatible OpenAI;
-                     generación de ejercicios y de casos
+  lib.rs / main.rs   setup, command registration, state
+  error.rs           AppError (thiserror), serializable to the frontend
+  state.rs           shared application state
+  files.rs           file helpers
+  config/            settings in JSON (the app's config directory)
+  exercises/         types, model, validation, loading, detail, templates,
+                     solutions, samples, commands (exercise.yaml and solutions)
+  execution/         Java/TS harness generation, processes, timeouts, comparison
+  progress/          submission log (progress.json in the data directory), export
+  pty/               PtyManager (sessions by ID, Channel<Vec<u8>>, batches ~8 ms/16 KB)
+  environment/       JDK/Node detection and running the install scripts
+  ai/                AiProvider trait (streaming) + Anthropic + OpenAI-compatible;
+                     generation of exercises and of cases
+src-tauri/samples/   bundled sample exercises
 src/ (Svelte 5)
-  lib/ pantallas, componentes, stores, wrappers tipados de comandos
+  screens/           screens
+  components/        components
+  lib/               stores, logic, typed command wrappers
 scripts/
-  check.sh / install.sh      macOS (Homebrew) y Linux (apt/dnf)
+  check.sh / install.sh      macOS (Homebrew) and Linux (apt/dnf)
   check.ps1 / install.ps1    Windows (winget)
 ```
 
-**Terminal:** se abre al activar la pestaña Terminal, con `cwd` = carpeta del
-ejercicio y la shell por defecto ($SHELL / pwsh o powershell.exe). Al salir del
-ejercicio o cerrar la ventana se mata el proceso y se liberan recursos.
+(`execution/`, `progress/`, `pty/`, `environment/` and `ai/` are planned for
+later phases.)
 
-**Progreso** (`progress.json`): lista de envíos `{exercise, title, date,
-language, passed, total, score, duration_ms}`. Las estadísticas se
-calculan a partir de él. Exportar = este registro + resumen calculado, en JSON
-o YAML, a la ruta que elija el usuario.
+**Terminal:** it opens when the Terminal tab is activated, with `cwd` = the
+exercise folder and the default shell ($SHELL / pwsh or powershell.exe). On
+leaving the exercise or closing the window the process is killed and its
+resources released.
 
-## 9. IA (solo generación)
+**Progress** (`progress.json`): list of submissions `{exercise, title, date,
+language, passed, total, score, duration_ms}`. Statistics are computed from
+it. Export = this log + a computed summary, in JSON or YAML, to the path the
+user chooses.
 
-- `AiProvider` con método de streaming; implementaciones **Anthropic** y
-  **compatible con OpenAI** (incluye Ollama). Proveedor, modelo, URL base y
-  temperatura configurables; API key solo en Rust vía `keyring`.
-- **Esperados verificados (decisión del usuario):** la IA **no** escribe los
-  valores esperados. Genera las **entradas** y una **solución de referencia**;
-  la app ejecuta la referencia con el arnés de §6 y los resultados obtenidos
-  se convierten en `esperado`. Si la referencia falla (error, tiempo
-  excedido) en alguna entrada, esa entrada se descarta y se avisa.
-  La referencia se guarda en la carpeta del ejercicio como
-  `reference/Reference.java` o `reference/reference.ts` *(decisión del
-  diseñador: un solo lenguaje, TypeScript si Node está disponible, si no
-  Java)*; el estudiante podría leerla, se acepta.
-- **Nuevo ejercicio:** formulario (tema, dificultad, descripción opcional).
-  La IA devuelve enunciado, firma, plantillas para **ambos lenguajes**,
-  entradas y referencia (se muestra en streaming). La app valida con el mismo
-  validador de §5, ejecuta la referencia para obtener los esperados y
-  muestra todo para revisión (editable). Al confirmar se crea la carpeta. Si
-  no valida, se muestra el error y se puede reintentar.
-- **Generar casos:** para un ejercicio existente, la IA propone entradas
-  nuevas; los esperados salen de la referencia del ejercicio (si no tiene, la
-  IA genera también la referencia). Se muestran para revisión y al confirmar
-  se añaden a `exercise.yaml`.
-- Cancelación de una generación en curso.
-- No se registran en logs la API key ni el contenido completo de los prompts.
+## 9. AI (generation only)
 
-## 10. Seguridad
+- `AiProvider` with a streaming method; **Anthropic** and **OpenAI-compatible**
+  (includes Ollama) implementations. Provider, model, base URL and temperature
+  configurable; the API key lives only in Rust, through `keyring`.
+- **Verified expected values (user's decision):** the AI does **not** write
+  the expected values. It generates the **inputs** and a **reference
+  solution**; the app runs the reference with the §6 harness and the obtained
+  results become `expected`. If the reference fails (error, time limit
+  exceeded) on some input, that input is discarded and the user is warned.
+  The reference is saved in the exercise folder as
+  `reference/Reference.java` or `reference/reference.ts` *(designer's call:
+  a single language, TypeScript if Node is available, otherwise Java)*; the
+  student could read it, which is accepted.
+- **New exercise:** form (topic, difficulty, optional description). The AI
+  returns statement, signature, templates for **both languages**, inputs and
+  reference (shown while streaming). The app validates with the same §5
+  validator, runs the reference to obtain the expected values and shows
+  everything for review (editable). On confirmation the folder is created. If
+  it does not validate, the error is shown and the user can retry.
+- **Generate cases:** for an existing exercise, the AI proposes new inputs;
+  the expected values come from the exercise's reference (if it has none, the
+  AI generates the reference too). They are shown for review and on
+  confirmation appended to `exercise.yaml`.
+- Cancelling a generation in progress.
+- Neither the API key nor the full content of prompts is logged.
 
-- Capabilities mínimas de Tauri 2: solo los comandos propios y el plugin de
-  diálogo.
-- **CSP estricta.** Desviación de la especificación: como todas las llamadas a
-  la IA las hace Rust (`reqwest`), el webview **no necesita** `connect-src` a
-  endpoints de IA; la CSP solo permite IPC de Tauri. Es más estricto que lo
-  pedido.
-- Validación de todo lo que llega del frontend: IDs de ejercicio sin `..` ni
-  separadores, rutas dentro de la carpeta de ejercicios, tamaños máximos,
-  dimensiones de terminal acotadas.
-- El código del estudiante se ejecuta con sus propios permisos (es su
-  máquina); se protege la app con timeouts y límites de salida, no con sandbox.
-- Scripts de instalación: nunca sin confirmación; se muestra el comando exacto.
-  *(Decisión del diseñador)* Tras confirmar, el script se ejecuta **en la
-  terminal integrada**: el usuario ve cada paso y escribe ahí su contraseña
-  si `sudo`/UAC la piden; la app nunca maneja contraseñas. Si en macOS no hay
-  Homebrew, el script no lo instala por su cuenta: muestra el comando oficial
-  de instalación de Homebrew y las alternativas (instaladores de Adoptium y
-  nodejs.org).
+## 10. Security
 
-## 11. Decisiones dejadas al implementador
+- Minimal Tauri 2 capabilities: only our own commands and the dialog plugin.
+- **Strict CSP.** Deviation from the specification: since every AI call is
+  made by Rust (`reqwest`), the webview **does not need** `connect-src` to AI
+  endpoints; the CSP only allows Tauri IPC. This is stricter than requested.
+- Validation of everything that comes from the frontend: exercise IDs without
+  `..` or separators, paths inside the exercises folder, maximum sizes,
+  bounded terminal dimensions.
+- The student's code runs with their own permissions (it is their machine);
+  the app is protected with timeouts and output limits, not with a sandbox.
+- Install scripts: never without confirmation; the exact command is shown.
+  *(Designer's call)* After confirmation, the script runs **in the built-in
+  terminal**: the user sees every step and types their password there if
+  `sudo`/UAC asks for it; the app never handles passwords. If Homebrew is
+  missing on macOS, the script does not install it on its own: it shows the
+  official Homebrew install command and the alternatives (Adoptium and
+  nodejs.org installers).
 
-- Crate YAML concreto (`serde_yaml` está archivado; valorar `serde_yml` u otro
-  mantenido) — elegir uno mantenido y justificarlo.
-- Nombres exactos de comandos Tauri y estructura interna de módulos.
-- Detalles visuales no cubiertos por el diseño (modal de Ajustes, pantalla de
-  generación con IA, estado vacío), siguiendo los tokens del diseño.
-- Contenido de los ~6 ejercicios de ejemplo.
-- Tests unitarios en Rust para la lógica no trivial: validación de YAML,
-  generación de literales Java, comparación de resultados, parseo de SSE,
-  agrupado de salida del PTY.
+## 11. Decisions left to the implementer
 
-## 12. Fases (sustituyen al plan de la especificación)
+- The concrete YAML crate (`serde_yaml` is archived; consider `serde_yml` or
+  another maintained one) — pick a maintained one and justify it.
+- Exact Tauri command names and internal module structure.
+- Visual details not covered by the design (Settings modal, AI generation
+  screen, empty state), following the design tokens.
+- Content of the ~6 sample exercises.
+- Rust unit tests for the non-trivial logic: YAML validation, Java literal
+  generation, result comparison, SSE parsing, PTY output batching.
 
-Cada fase termina con código, comandos para ejecutar, lista de pruebas
-manuales y tests; se detiene para revisión.
+## 12. Phases (replace the specification's plan)
 
-1. **Scaffold:** instalar Rust; Tauri 2 + Svelte 5 + TS; ventana "CodeArena";
-   tokens de diseño; perfil release.
-2. **Ejercicios:** formato YAML, validador, carga de carpeta, ejemplos,
-   pantalla Listado.
-3. **Pantalla de ejercicio:** enunciado Markdown + editor CodeMirror, guardado
-   de la solución en la carpeta del ejercicio.
-4. **Ejecución:** arnés TS y Java, Ejecutar/Enviar, panel Casos de prueba.
-5. **Terminal:** PTY + xterm en el panel inferior.
-6. **Progreso:** registro de envíos, Mi progreso, exportación JSON/YAML.
-7. **Entorno:** scripts check/install y su integración.
-8. **IA:** proveedores, llavero, ajustes, generar ejercicio y casos.
-9. **Pulido y build:** tema claro, atajos, empaquetado para las tres
-   plataformas con GitHub Actions (macOS, Windows, Linux), **sin firma de
-   código por ahora** (decisión del usuario), dejando la configuración lista
-   para añadirla; verificación de criterios de rendimiento.
+Each phase ends with code, commands to run, a list of manual checks and
+tests; it stops for review.
 
-## 13. Identidad
+1. **Scaffold:** install Rust; Tauri 2 + Svelte 5 + TS; "CodeArena" window;
+   design tokens; release profile.
+2. **Exercises:** YAML format, validator, folder loading, samples, Exercise
+   list screen.
+3. **Exercise screen:** Markdown statement + CodeMirror editor, saving the
+   solution in the exercise folder.
+4. **Execution:** TS and Java harness, Run/Submit, test cases panel.
+5. **Terminal:** PTY + xterm in the bottom panel.
+6. **Progress:** submission log, My progress, JSON/YAML export.
+7. **Environment:** check/install scripts and their integration.
+8. **AI:** providers, keychain, settings, generate exercise and cases.
+9. **Polish and build:** light theme, shortcuts, packaging for the three
+   platforms with GitHub Actions (macOS, Windows, Linux), **no code signing
+   for now** (user's decision), leaving the configuration ready to add it;
+   verification of the performance criteria.
 
-- Nombre: **CodeArena** (`codearena`).
-- Identificador: **`app.codearena.desktop`** *(inventado a petición del
-  usuario, no ligado a GitHub; cambiarlo después implica que el SO trate la
-  app como otra distinta: nueva carpeta de config/datos y nueva entrada en el
-  llavero)*.
+## 13. Identity
+
+- Name: **CodeArena** (`codearena`).
+- Identifier: **`app.codearena.desktop`** *(made up at the user's request, not
+  tied to GitHub; changing it later means the OS treats the app as a
+  different one: new config/data folder and new keychain entry)*.
