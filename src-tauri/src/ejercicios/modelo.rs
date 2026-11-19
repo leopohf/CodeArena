@@ -2,9 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-/// Tiempo por caso cuando el ejercicio no indica `limite_ms`.
-pub const LIMITE_MS_POR_DEFECTO: u64 = 2000;
+use serde_saphyr::{MessageFormatter, UserMessageFormatter};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -64,7 +62,36 @@ pub struct Caso {
     pub visible: bool,
 }
 
-/// Lee un `ejercicio.yaml`. El error es legible e incluye línea y columna.
+/// Lee un `ejercicio.yaml`. El error es una sola línea: `línea L, columna C: <motivo>`.
 pub fn parsear(texto: &str) -> Result<EjercicioYaml, String> {
-    serde_saphyr::from_str(texto).map_err(|e| e.to_string())
+    serde_saphyr::from_str(texto).map_err(|e| describir_error(&e))
+}
+
+fn describir_error(e: &serde_saphyr::Error) -> String {
+    // El fragmento de código del renderizador no se ve bien en la interfaz;
+    // el motivo lo da el parser (en inglés) y la ubicación la añadimos aquí.
+    // Sin caracteres de control: el texto viene en parte del propio YAML.
+    let motivo: String = UserMessageFormatter
+        .format_message(e.without_snippet())
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    match e.location() {
+        Some(l) => format!("línea {}, columna {}: {motivo}", l.line(), l.column()),
+        None => motivo,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_de_parseo_indica_linea_y_columna_sin_fragmento() {
+        let e = parsear("version: 1\ntitulo: x\ntema Pilas\n").unwrap_err();
+        assert!(e.starts_with("línea 3, columna 1: "), "{e}");
+        assert!(!e.contains('\n') && !e.contains("-->"), "{e}");
+        assert!(!e.contains(" at line "), "{e}");
+        assert!(!e.contains('\\'), "las comillas no deben escaparse: {e}");
+    }
 }
