@@ -25,6 +25,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             config::commands::config_get,
             config::commands::config_set_language,
+            execution::commands::solution_run,
             exercises::commands::exercise_get,
             exercises::commands::exercises_list,
             exercises::commands::solution_read,
