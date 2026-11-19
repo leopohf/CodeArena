@@ -14,7 +14,7 @@ use std::path::Path;
 use super::compare::{score, values_match};
 use super::report::{CaseResult, CaseStatus, Outcome, RunMode, RunReport};
 use super::tools::{check_node, missing_message, resolve, Tool};
-use super::{java, typescript};
+use super::{cases_json, java, typescript, CASES_FILE};
 use crate::error::{AppError, AppResult};
 use crate::exercises::detail::{exercise_dir, load};
 use crate::exercises::loading::read_text;
@@ -286,7 +286,21 @@ fn java_compile_output(output: &str, function: &FunctionSpec) -> String {
             block.push('\n');
         }
     }
-    let mentions_runner = blocks.iter().any(|b| b.starts_with(java::RUNNER_FILE));
+    // Only errors about calling Solution.<name> mean a different signature;
+    // anything else in the runner is shown as javac printed it.
+    let signature_error = |b: &&String| {
+        [
+            "cannot find symbol",
+            "cannot be applied",
+            "incompatible types",
+        ]
+        .iter()
+        .any(|e| b.contains(e))
+    };
+    let mentions_runner = blocks
+        .iter()
+        .filter(|b| b.starts_with(java::RUNNER_FILE))
+        .any(|b| signature_error(&b));
     let own: Vec<&String> = blocks
         .iter()
         .filter(|b| b.starts_with("Solution.java"))
@@ -391,6 +405,7 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
     let dir = work.path();
     let results = dir.join(RESULTS_FILE);
     fs::write(dir.join(file), &code)?;
+    fs::write(dir.join(CASES_FILE), cases_json(&cases))?;
 
     let mut command = match lang {
         Language::Java => {
@@ -398,7 +413,7 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
             let java_bin = resolve(Tool::Java)?;
             fs::write(
                 dir.join(java::RUNNER_FILE),
-                java::runner_source(&exercise.function, &cases)?,
+                java::runner_source(&exercise.function)?,
             )?;
             let mut compile = Command::new(javac);
             compile
@@ -432,6 +447,7 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
                 ".",
                 "CodeArenaRunner",
             ]);
+            // The results file is appended below; the cases file goes after it.
             command
         }
         Language::Typescript => {
@@ -440,10 +456,6 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
             fs::write(
                 dir.join(typescript::RUNNER_FILE),
                 typescript::runner_source(&exercise.function.name),
-            )?;
-            fs::write(
-                dir.join(typescript::CASES_FILE),
-                typescript::cases_json(&cases),
             )?;
             fs::write(dir.join(typescript::PACKAGE_FILE), typescript::PACKAGE_JSON)?;
             let mut command = Command::new(node);
@@ -455,6 +467,9 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
         }
     };
     command.arg(&results).current_dir(dir);
+    if lang == Language::Java {
+        command.arg(CASES_FILE);
+    }
     let watch = Watch {
         file: &results,
         startup: Duration::from_millis(STARTUP_ALLOWANCE_MS),
@@ -611,6 +626,19 @@ mod tests {
             "Solution.java:3: error: ';' expected\n        return 1\n                ^\n1 error\n";
         let text = java_compile_output(out, &f);
         assert!(text.starts_with("Solution.java:3"), "{text:?}");
+    }
+
+    #[test]
+    fn only_signature_errors_get_the_signature_hint() {
+        let f = crate::exercises::model::FunctionSpec {
+            name: "f".into(),
+            parameters: vec![],
+            returns: "int".into(),
+        };
+        let other = "CodeArenaRunner.java:12: error: code too large\n    static Object x() {\n                  ^\n1 error\n";
+        assert_eq!(java_compile_output(other, &f), other.trim());
+        let symbol = "CodeArenaRunner.java:20: error: cannot find symbol\n        return Solution.f();\n                       ^\n1 error\n";
+        assert!(java_compile_output(symbol, &f).starts_with("La firma no coincide"));
     }
 
     fn cases() -> Vec<TestCase> {
@@ -962,6 +990,28 @@ cases:
                 r.compile_output
             );
         }
+    }
+
+    #[test]
+    fn large_cases_run_in_java() {
+        if !tools_available() {
+            return;
+        }
+        // 10 000 ints and a 70 000-char string: far beyond a JVM method's
+        // 64 KB of code if the inputs were Java literals.
+        let nums: Vec<i64> = (1..=10_000).collect();
+        let text = "ñ".repeat(70_000);
+        let yaml = format!(
+            "version: 1\ntitle: Grande\ntopic: Prueba\ndifficulty: easy\nstatement: x\nfunction:\n  name: f\n  parameters:\n    - {{ name: xs, type: \"int[]\" }}\n    - {{ name: s, type: string }}\n  returns: long\ncases:\n  - {{ input: [{}, \"{}\"], expected: {}, visible: true }}\n",
+            serde_json::to_string(&nums).unwrap(),
+            text,
+            50_005_000i64 + 70_000
+        );
+        let java = "public class Solution {\n    public static long f(int[] xs, String s) {\n        long t = s.length();\n        for (int x : xs) t += x;\n        return t;\n    }\n}\n";
+        let d = exercise(&yaml, &[("Solution.java", java)]);
+        let r = submit(d.path(), Language::Java);
+        assert_eq!(r.outcome, Outcome::Completed, "{:?}", r.compile_output);
+        assert_eq!(r.cases[0].status, CaseStatus::Passed, "{:?}", r.cases[0]);
     }
 
     #[test]

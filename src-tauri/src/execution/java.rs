@@ -1,128 +1,99 @@
-//! Java test harness: test cases as Java literals plus a JSON serializer.
-
-use serde_json::Value;
+//! Java test harness. `CodeArenaRunner` reads the cases from `cases.json`
+//! (inputs are never compiled in: a large case would exceed the JVM's 64 KB
+//! method limit), converts each argument to the declared Java type and calls
+//! `Solution.<name>` once per case.
 
 use crate::error::{AppError, AppResult};
-use crate::exercises::model::{FunctionSpec, TestCase};
+use crate::exercises::model::FunctionSpec;
 use crate::exercises::templates::java_type;
 use crate::exercises::types::DataType;
 
-/// File name of the generated runner, next to `Solution.java`.
 pub const RUNNER_FILE: &str = "CodeArenaRunner.java";
 
-/// `v` written as a Java expression of type `t`.
-///
-/// Strings never use `\u` escapes: javac decodes them before lexing, so a
-/// `\u000a` would end the string literal. Control characters use octal escapes.
-pub fn java_literal(v: &Value, t: &DataType) -> AppResult<String> {
-    let invalid = || AppError::Validation(format!("valor no válido para {}", java_type(t)));
-    match t {
-        DataType::Int => v
-            .as_i64()
-            .and_then(|n| i32::try_from(n).ok())
-            .map(|n| n.to_string())
-            .ok_or_else(invalid),
-        DataType::Long => v.as_i64().map(|n| format!("{n}L")).ok_or_else(invalid),
-        DataType::Double => v
-            .as_f64()
-            .filter(|d| d.is_finite())
-            .map(|d| format!("{d:?}"))
-            .ok_or_else(invalid),
-        DataType::Boolean => v.as_bool().map(|b| b.to_string()).ok_or_else(invalid),
-        DataType::String => v.as_str().map(string_literal).ok_or_else(invalid),
+/// Name of the generated converter from a parsed JSON value to `t`.
+fn converter_name(t: &DataType) -> String {
+    let mut current = t;
+    let mut dims = 0;
+    while let DataType::List(inner) = current {
+        current = inner;
+        dims += 1;
+    }
+    format!("as_{current}_{dims}")
+}
+
+/// Converter methods for `t` and every list level inside it, in dependency order.
+fn converters(t: &DataType, out: &mut Vec<(String, String)>) {
+    let name = converter_name(t);
+    if out.iter().any(|(n, _)| *n == name) {
+        return;
+    }
+    let java = java_type(t);
+    let body = match t {
+        DataType::Int => "return ((Number) o).intValue();".to_string(),
+        DataType::Long => "return ((Number) o).longValue();".to_string(),
+        DataType::Double => "return ((Number) o).doubleValue();".to_string(),
+        DataType::Boolean => "return (Boolean) o;".to_string(),
+        DataType::String => "return (String) o;".to_string(),
         DataType::List(inner) => {
-            let elements = v.as_array().ok_or_else(invalid)?;
-            let items = elements
-                .iter()
-                .map(|e| java_literal(e, inner))
-                .collect::<AppResult<Vec<_>>>()?;
-            Ok(format!("new {}{{{}}}", java_type(t), items.join(", ")))
+            converters(inner, out);
+            // `new int[n][]` for nested arrays: the size goes in the first brackets.
+            let element = java_type(inner);
+            let allocation = match element.split_once('[') {
+                Some((base, rest)) => format!("new {base}[l.size()][{rest}"),
+                None => format!("new {element}[l.size()]"),
+            };
+            format!(
+                "List<?> l = (List<?>) o;\n        {java} r = {allocation};\n        for (int i = 0; i < r.length; i++) r[i] = {}(l.get(i));\n        return r;",
+                converter_name(inner)
+            )
         }
-    }
+    };
+    out.push((
+        name.clone(),
+        format!("    static {java} {name}(Object o) {{\n        {body}\n    }}\n"),
+    ));
 }
 
-fn string_literal(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\{:03o}", c as u32)),
-            c => out.push(c),
-        }
+/// Source of `CodeArenaRunner.java`. It appends one results-protocol line per
+/// case to the file in `args[0]`; the cases come from the file in `args[1]`.
+pub fn runner_source(f: &FunctionSpec) -> AppResult<String> {
+    let mut methods = Vec::new();
+    let mut args = Vec::new();
+    for (i, p) in f.parameters.iter().enumerate() {
+        let t: DataType = p.type_name.parse().map_err(AppError::Validation)?;
+        converters(&t, &mut methods);
+        args.push(format!("{}(a.get({i}))", converter_name(&t)));
     }
-    out.push('"');
-    out
-}
-
-/// Source of `CodeArenaRunner.java`: calls `Solution.<name>` once per case and
-/// appends one results-protocol line per case to the file in `args[0]`.
-/// One method per case keeps each under the JVM's 64 KB method size limit.
-pub fn runner_source(f: &FunctionSpec, cases: &[TestCase]) -> AppResult<String> {
-    let types = f
-        .parameters
-        .iter()
-        .map(|p| {
-            p.type_name
-                .parse::<DataType>()
-                .map_err(AppError::Validation)
-        })
-        .collect::<AppResult<Vec<_>>>()?;
-    let mut methods = String::new();
-    let mut dispatch = String::new();
-    for (i, case) in cases.iter().enumerate() {
-        if case.input.len() != types.len() {
-            return Err(AppError::Validation(format!(
-                "el caso {} tiene {} argumentos y la función espera {}",
-                i + 1,
-                case.input.len(),
-                types.len()
-            )));
-        }
-        let args = case
-            .input
-            .iter()
-            .zip(&types)
-            .map(|(v, t)| java_literal(v, t))
-            .collect::<AppResult<Vec<_>>>()?;
-        methods.push_str(&format!(
-            "    static Object case{i}() throws Throwable {{\n        return Solution.{}({});\n    }}\n\n",
-            f.name,
-            args.join(", ")
-        ));
-        dispatch.push_str(&format!("            case {i}: return case{i}();\n"));
-    }
-    Ok(RUNNER_TEMPLATE
-        .replace("/*CASES*/\n", &methods)
-        .replace("/*DISPATCH*/\n", &dispatch)
-        .replace("/*COUNT*/", &cases.len().to_string()))
+    let methods: String = methods.into_iter().map(|(_, m)| m + "\n").collect();
+    let call = format!(
+        "    static Object call(List<?> a) throws Throwable {{\n        return Solution.{}({});\n    }}\n",
+        f.name,
+        args.join(", ")
+    );
+    Ok(RUNNER_TEMPLATE.replace("/*CONVERTERS*/\n", &(methods + &call)))
 }
 
 const RUNNER_TEMPLATE: &str = r##"import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 
 public class CodeArenaRunner {
-/*CASES*/
-    static Object run(int i) throws Throwable {
-        switch (i) {
-/*DISPATCH*/
-            default: throw new IllegalStateException("no case " + i);
-        }
-    }
-
+/*CONVERTERS*/
     public static void main(String[] args) throws Exception {
+        String text = new String(Files.readAllBytes(Paths.get(args[1])), StandardCharsets.UTF_8);
+        List<?> cases = (List<?>) new Json(text).value();
         try (Writer out = new OutputStreamWriter(new FileOutputStream(args[0], true), StandardCharsets.UTF_8)) {
-            for (int i = 0; i < /*COUNT*/; i++) {
+            for (int i = 0; i < cases.size(); i++) {
+                List<?> input = (List<?>) cases.get(i);
                 String line;
                 long start = System.nanoTime();
                 try {
-                    Object value = run(i);
+                    Object value = call(input);
                     double ms = (System.nanoTime() - start) / 1e6;
                     line = "{\"case\":" + i + ",\"value\":" + json(value) + ",\"ms\":" + ms + "}";
                 } catch (Throwable t) {
@@ -132,6 +103,63 @@ public class CodeArenaRunner {
                 out.write(line);
                 out.write("\n");
                 out.flush();
+            }
+        }
+    }
+
+    /** Minimal JSON reader for the inputs written by CodeArena. */
+    static final class Json {
+        private final String s;
+        private int i;
+
+        Json(String s) { this.s = s; }
+
+        Object value() {
+            space();
+            char c = s.charAt(i);
+            if (c == '[') {
+                i++;
+                List<Object> list = new ArrayList<>();
+                space();
+                if (s.charAt(i) == ']') { i++; return list; }
+                while (true) {
+                    list.add(value());
+                    space();
+                    if (s.charAt(i++) == ']') return list;
+                }
+            }
+            if (c == '"') return string();
+            if (s.startsWith("true", i)) { i += 4; return Boolean.TRUE; }
+            if (s.startsWith("false", i)) { i += 5; return Boolean.FALSE; }
+            if (s.startsWith("null", i)) { i += 4; return null; }
+            int start = i;
+            while (i < s.length() && "+-0123456789.eE".indexOf(s.charAt(i)) >= 0) i++;
+            String number = s.substring(start, i);
+            boolean decimal = number.indexOf('.') >= 0 || number.indexOf('e') >= 0 || number.indexOf('E') >= 0;
+            return decimal ? (Object) Double.valueOf(number) : (Object) Long.valueOf(number);
+        }
+
+        private void space() {
+            while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        }
+
+        private String string() {
+            i++;
+            StringBuilder b = new StringBuilder();
+            while (true) {
+                char c = s.charAt(i++);
+                if (c == '"') return b.toString();
+                if (c != '\\') { b.append(c); continue; }
+                char e = s.charAt(i++);
+                switch (e) {
+                    case 'n': b.append('\n'); break;
+                    case 'r': b.append('\r'); break;
+                    case 't': b.append('\t'); break;
+                    case 'b': b.append('\b'); break;
+                    case 'f': b.append('\f'); break;
+                    case 'u': b.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; break;
+                    default: b.append(e);
+                }
             }
         }
     }
@@ -195,16 +223,9 @@ public class CodeArenaRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::exercises::model::Parameter;
-    use serde_json::json;
-
-    fn t(text: &str) -> DataType {
-        text.parse().unwrap()
-    }
-
-    fn lit(v: Value, ty: &str) -> String {
-        java_literal(&v, &t(ty)).unwrap()
-    }
+    use crate::execution::{cases_json, CASES_FILE};
+    use crate::exercises::model::{Parameter, TestCase};
+    use serde_json::{json, Value};
 
     fn spec(name: &str, params: &[(&str, &str)], returns: &str) -> FunctionSpec {
         FunctionSpec {
@@ -229,88 +250,44 @@ mod tests {
     }
 
     #[test]
-    fn java_scalar_literals() {
-        assert_eq!(lit(json!(5), "int"), "5");
-        assert_eq!(lit(json!(-2147483648i64), "int"), "-2147483648");
-        assert_eq!(lit(json!(5), "long"), "5L");
-        assert_eq!(lit(json!(3), "double"), "3.0");
-        assert_eq!(lit(json!(2.5), "double"), "2.5");
-        assert_eq!(lit(json!(1e-7), "double"), "1e-7");
-        assert_eq!(lit(json!(true), "boolean"), "true");
-        assert_eq!(lit(json!(false), "boolean"), "false");
-        assert_eq!(lit(json!("hola"), "string"), "\"hola\"");
-    }
-
-    #[test]
-    fn java_string_literals_escape_everything() {
-        assert_eq!(
-            lit(json!("a\"b\\c\nd\te\u{1}ñ"), "string"),
-            r#""a\"b\\c\nd\te\001ñ""#
+    fn runner_calls_the_function_through_typed_converters() {
+        let f = spec(
+            "add",
+            &[("a", "int"), ("b", "long"), ("m", "string[][]")],
+            "long",
         );
-        assert_eq!(lit(json!("x\ry\u{1f}"), "string"), r#""x\ry\037""#);
-        // A literal backslash-u must not become a Unicode escape for javac.
-        let source = lit(json!("\\u000a"), "string");
-        assert_eq!(source, r#""\\u000a""#);
-    }
-
-    #[test]
-    fn java_array_literals() {
-        assert_eq!(lit(json!([1, 2]), "int[]"), "new int[]{1, 2}");
-        assert_eq!(lit(json!([]), "int[]"), "new int[]{}");
-        assert_eq!(lit(json!([1, 2]), "long[]"), "new long[]{1L, 2L}");
-        assert_eq!(lit(json!([1, 0.5]), "double[]"), "new double[]{1.0, 0.5}");
-        assert_eq!(lit(json!(["a"]), "string[]"), "new String[]{\"a\"}");
+        let source = runner_source(&f).unwrap();
+        assert!(source.contains(
+            "return Solution.add(as_int_0(a.get(0)), as_long_0(a.get(1)), as_string_2(a.get(2)));"
+        ));
+        assert!(source.contains("static String[][] as_string_2(Object o)"));
+        assert!(source.contains("String[][] r = new String[l.size()][];"));
+        assert!(source.contains("static String[] as_string_1(Object o)"));
+        assert!(source.contains("String[] r = new String[l.size()];"));
+        // Each converter appears once even if several parameters need it.
+        let g = spec("g", &[("a", "int[]"), ("b", "int[]")], "int");
         assert_eq!(
-            lit(json!([[1], []]), "int[][]"),
-            "new int[][]{new int[]{1}, new int[]{}}"
+            runner_source(&g)
+                .unwrap()
+                .matches("static int[] as_int_1")
+                .count(),
+            1
         );
-        assert_eq!(lit(json!([]), "boolean[][]"), "new boolean[][]{}");
     }
 
     #[test]
-    fn java_literal_rejects_type_mismatch() {
-        let cases = [
-            (json!("1"), "int"),
-            (json!(1.5), "int"),
-            (json!(3_000_000_000i64), "int"),
-            (json!(1), "string"),
-            (json!(null), "int[]"),
-            (json!([1, "a"]), "int[]"),
-            (json!([1]), "int[][]"),
-            (json!(1), "boolean"),
-            (json!("x"), "double"),
-        ];
-        for (v, ty) in cases {
-            let result = java_literal(&v, &t(ty));
-            assert!(
-                matches!(result, Err(AppError::Validation(_))),
-                "{v} as {ty} gave {result:?}"
-            );
+    fn runner_source_has_no_unicode_escapes_for_javac() {
+        // javac decodes \u before lexing; the template must never contain one
+        // that is not itself escaped.
+        let source = runner_source(&spec("f", &[], "int")).unwrap();
+        for (i, _) in source.match_indices("\\u") {
+            let backslashes = source[..=i]
+                .chars()
+                .rev()
+                .take_while(|&c| c == '\\')
+                .count();
+            assert!(backslashes % 2 == 0, "raw \\u escape at byte {i}");
         }
-    }
-
-    #[test]
-    fn runner_has_one_method_per_case() {
-        let f = spec("add", &[("a", "int"), ("b", "long")], "long");
-        let cases = vec![
-            case(vec![json!(1), json!(2)], json!(3)),
-            case(vec![json!(-4), json!(5)], json!(1)),
-        ];
-        let source = runner_source(&f, &cases).unwrap();
-        assert!(source.contains("public class CodeArenaRunner"));
-        assert!(source.contains("static Object case0() throws Throwable"));
-        assert!(source.contains("return Solution.add(1, 2L);"));
-        assert!(source.contains("static Object case1() throws Throwable"));
-        assert!(source.contains("return Solution.add(-4, 5L);"));
-        assert!(!source.contains("case2()"));
-        assert!(source.contains("public static void main(String[] args)"));
-    }
-
-    #[test]
-    fn runner_rejects_wrong_argument_count() {
-        let f = spec("add", &[("a", "int"), ("b", "int")], "int");
-        let result = runner_source(&f, &[case(vec![json!(1)], json!(1))]);
-        assert!(matches!(result, Err(AppError::Validation(_))));
     }
 
     #[test]
@@ -349,8 +326,8 @@ mod tests {
             case(vec![json!([]), json!("y"), json!(0)], json!([])),
             case(vec![json!([3]), json!("z"), json!(2)], json!([3])),
         ];
-        let runner = runner_source(&f, &cases).unwrap();
-        std::fs::write(dir.path().join(RUNNER_FILE), runner).unwrap();
+        std::fs::write(dir.path().join(RUNNER_FILE), runner_source(&f).unwrap()).unwrap();
+        std::fs::write(dir.path().join(CASES_FILE), cases_json(&cases)).unwrap();
 
         // Second harness for a String return value with quotes and ñ.
         let text_dir = tempfile::tempdir().unwrap();
@@ -363,9 +340,10 @@ mod tests {
         let text_cases = vec![case(vec![json!("a\"ñ\n\\\u{1}")], json!(""))];
         std::fs::write(
             text_dir.path().join(RUNNER_FILE),
-            runner_source(&g, &text_cases).unwrap(),
+            runner_source(&g).unwrap(),
         )
         .unwrap();
+        std::fs::write(text_dir.path().join(CASES_FILE), cases_json(&text_cases)).unwrap();
 
         let run = |dir: &std::path::Path| -> Vec<Value> {
             let classes = dir.join("classes");
@@ -384,6 +362,7 @@ mod tests {
                 .arg(&classes)
                 .arg("CodeArenaRunner")
                 .arg(&results)
+                .arg(dir.join(CASES_FILE))
                 .output()
                 .unwrap();
             assert!(output.status.success(), "java failed: {output:?}");

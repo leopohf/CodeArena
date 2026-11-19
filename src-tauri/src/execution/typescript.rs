@@ -1,9 +1,6 @@
 //! TypeScript test harness run with Node's native type stripping.
 
-use crate::exercises::model::TestCase;
-
 pub const RUNNER_FILE: &str = "runner.mts";
-pub const CASES_FILE: &str = "cases.json";
 pub const PACKAGE_FILE: &str = "package.json";
 /// Marks the temp folder as an ES module package so `.ts` files load as modules.
 pub const PACKAGE_JSON: &str = r#"{"type":"module"}"#;
@@ -56,20 +53,11 @@ for (let i = 0; i < cases.length; i++) {
 }
 "#;
 
-/// Compact JSON array holding each case's argument list.
-pub fn cases_json(cases: &[TestCase]) -> String {
-    serde_json::Value::Array(
-        cases
-            .iter()
-            .map(|c| serde_json::Value::Array(c.input.clone()))
-            .collect(),
-    )
-    .to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::execution::{cases_json, CASES_FILE};
+    use crate::exercises::model::TestCase;
     use serde_json::json;
     use std::process::Command;
 
