@@ -22,8 +22,20 @@ larga a un archivo (scratchpad o `.superpowers/`) y lee solo la cola.
    - Lanza `npm run tauri dev` en segundo plano con la salida a un log.
    - Espera a que el log contenga `target/debug/codearena` (el log lleva
      códigos ANSI: busca esa subcadena, no la línea completa).
-   - No se pueden hacer capturas de pantalla en esta máquina: pide al usuario
-     que confirme lo visual (ventana, tema, errores de CSP en DevTools).
+   - Captura solo la ventana de la app (hay permisos de Grabación de pantalla
+     y Accesibilidad):
+     ```bash
+     B=$(osascript -e 'tell application "System Events" to tell (first process whose name is "codearena") to get {position, size} of window 1' | tr -d ' ')
+     screencapture -x -R"$B" <scratchpad>/captura.png
+     ```
+     y léela con Read para revisar la interfaz.
+   - DevTools no se puede leer desde la shell. Para comprobar errores de CSP,
+     fuentes o estado interno, añade en `src/App.svelte` una sonda **temporal**
+     que pinte esos datos en pantalla (p. ej. un listener de
+     `securitypolicyviolation`, `document.fonts`), captura, y revierte con
+     `git checkout src/App.svelte`. Nunca hagas commit de la sonda.
+   - Editar un archivo con la app abierta prueba también la recarga en
+     caliente (el log muestra `hmr update`).
    - Al terminar: `pkill -f target/debug/codearena; pkill -f "node.*vite"`.
 
 Informa el resultado de cada paso con la línea de salida que lo demuestra. Si
