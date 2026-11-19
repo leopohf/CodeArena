@@ -1,68 +1,68 @@
-//! Ajustes de la app en `config.json` (directorio de configuración de la app).
+//! App settings in `config.json` (the app's configuration directory).
 
-pub mod comandos;
+pub mod commands;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{AppError, Resultado};
+use crate::error::{AppError, AppResult};
 
-pub const ARCHIVO_CONFIG: &str = "config.json";
+pub const CONFIG_FILE: &str = "config.json";
 
-/// Ajustes persistentes. Los campos que se añadan llevarán `#[serde(default)]`
-/// para seguir leyendo archivos antiguos.
+/// Persistent settings. Fields added later will carry `#[serde(default)]`
+/// so older files can still be read.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Config {
     #[serde(rename = "exercisesFolder")]
-    pub carpeta_ejercicios: PathBuf,
+    pub exercises_folder: PathBuf,
 }
 
-/// Lee la configuración o crea una con `carpeta_por_defecto`. Un archivo
-/// ilegible se aparta como `config.json.invalido` en vez de perderse.
-pub fn cargar_o_crear(dir_config: &Path, carpeta_por_defecto: PathBuf) -> Resultado<Config> {
-    let ruta = dir_config.join(ARCHIVO_CONFIG);
-    if ruta.is_file() {
-        // `from_slice` también rechaza bytes que no son UTF-8.
-        match serde_json::from_slice(&fs::read(&ruta)?) {
+/// Reads the configuration or creates one with `default_folder`. An
+/// unreadable file is set aside as `config.json.invalido` instead of being lost.
+pub fn load_or_create(config_dir: &Path, default_folder: PathBuf) -> AppResult<Config> {
+    let path = config_dir.join(CONFIG_FILE);
+    if path.is_file() {
+        // `from_slice` also rejects bytes that are not UTF-8.
+        match serde_json::from_slice(&fs::read(&path)?) {
             Ok(config) => return Ok(config),
-            Err(_) => fs::rename(&ruta, dir_config.join(format!("{ARCHIVO_CONFIG}.invalido")))?,
+            Err(_) => fs::rename(&path, config_dir.join(format!("{CONFIG_FILE}.invalido")))?,
         }
     }
     let config = Config {
-        carpeta_ejercicios: carpeta_por_defecto,
+        exercises_folder: default_folder,
     };
-    guardar(dir_config, &config)?;
+    save(config_dir, &config)?;
     Ok(config)
 }
 
-/// Escritura atómica: un corte a mitad no deja un `config.json` truncado.
-pub fn guardar(dir_config: &Path, config: &Config) -> Resultado<()> {
-    fs::create_dir_all(dir_config)?;
-    let temporal = dir_config.join(format!("{ARCHIVO_CONFIG}.tmp"));
+/// Atomic write: an interruption halfway does not leave a truncated `config.json`.
+pub fn save(config_dir: &Path, config: &Config) -> AppResult<()> {
+    fs::create_dir_all(config_dir)?;
+    let staging = config_dir.join(format!("{CONFIG_FILE}.tmp"));
     let json = serde_json::to_string_pretty(config)
         .map_err(|e| AppError::Config(format!("no se pudo guardar la configuración: {e}")))?;
-    fs::write(&temporal, json)?;
-    fs::rename(&temporal, dir_config.join(ARCHIVO_CONFIG))?;
+    fs::write(&staging, json)?;
+    fs::rename(&staging, config_dir.join(CONFIG_FILE))?;
     Ok(())
 }
 
-/// Configuración con la que arranca la app; nunca falla. Si no se puede leer
-/// ni guardar, se usa el valor por defecto solo en memoria: la app abre igual.
-pub fn config_inicial(dir_config: &Path, carpeta_por_defecto: PathBuf) -> Config {
-    cargar_o_crear(dir_config, carpeta_por_defecto.clone()).unwrap_or_else(|e| {
-        eprintln!("No se pudo cargar ni guardar la configuración: {e}");
+/// Configuration the app starts with; never fails. If it can be neither read
+/// nor saved, the default is used in memory only: the app opens anyway.
+pub fn initial_config(config_dir: &Path, default_folder: PathBuf) -> Config {
+    load_or_create(config_dir, default_folder.clone()).unwrap_or_else(|e| {
+        eprintln!("Could not load or save the configuration: {e}");
         Config {
-            carpeta_ejercicios: carpeta_por_defecto,
+            exercises_folder: default_folder,
         }
     })
 }
 
-/// `<Documentos>/CodeArena` (en macOS, `~/Documents/CodeArena`). Cada
-/// ejercicio, con su solución, es una subcarpeta de esta.
-pub fn carpeta_por_defecto(home: &Path, documentos: Option<&Path>) -> PathBuf {
-    documentos
+/// `<Documents>/CodeArena` (on macOS, `~/Documents/CodeArena`). Each
+/// exercise, with its solution, is a subfolder of it.
+pub fn default_folder(home: &Path, documents: Option<&Path>) -> PathBuf {
+    documents
         .map(Path::to_path_buf)
         .unwrap_or_else(|| home.join("Documents"))
         .join("CodeArena")
@@ -74,84 +74,84 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn crea_config_por_defecto_si_no_existe() {
+    fn creates_default_config_if_missing() {
         let dir = tempfile::tempdir().unwrap();
-        let dir_config = dir.path().join("cfg");
-        let c = cargar_o_crear(&dir_config, PathBuf::from("/e")).unwrap();
-        assert_eq!(c, Config { carpeta_ejercicios: PathBuf::from("/e") });
-        let guardada: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(dir_config.join(ARCHIVO_CONFIG)).unwrap())
+        let config_dir = dir.path().join("cfg");
+        let c = load_or_create(&config_dir, PathBuf::from("/e")).unwrap();
+        assert_eq!(c, Config { exercises_folder: PathBuf::from("/e") });
+        let saved: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(config_dir.join(CONFIG_FILE)).unwrap())
                 .unwrap();
-        assert_eq!(guardada["exercisesFolder"], "/e");
+        assert_eq!(saved["exercisesFolder"], "/e");
     }
 
     #[test]
-    fn lee_config_existente() {
+    fn reads_existing_config() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
-            dir.path().join(ARCHIVO_CONFIG),
+            dir.path().join(CONFIG_FILE),
             r#"{"exercisesFolder":"/mis/ejercicios"}"#,
         )
         .unwrap();
-        let c = cargar_o_crear(dir.path(), PathBuf::from("/e")).unwrap();
-        assert_eq!(c.carpeta_ejercicios, PathBuf::from("/mis/ejercicios"));
+        let c = load_or_create(dir.path(), PathBuf::from("/e")).unwrap();
+        assert_eq!(c.exercises_folder, PathBuf::from("/mis/ejercicios"));
     }
 
     #[test]
-    fn config_corrupta_se_aparta_y_se_recrea() {
+    fn corrupt_config_is_set_aside_and_recreated() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join(ARCHIVO_CONFIG), "{ roto").unwrap();
-        let c = cargar_o_crear(dir.path(), PathBuf::from("/e")).unwrap();
-        assert_eq!(c.carpeta_ejercicios, PathBuf::from("/e"));
+        fs::write(dir.path().join(CONFIG_FILE), "{ roto").unwrap();
+        let c = load_or_create(dir.path(), PathBuf::from("/e")).unwrap();
+        assert_eq!(c.exercises_folder, PathBuf::from("/e"));
         assert_eq!(
             fs::read_to_string(dir.path().join("config.json.invalido")).unwrap(),
             "{ roto"
         );
-        assert!(dir.path().join(ARCHIVO_CONFIG).is_file());
+        assert!(dir.path().join(CONFIG_FILE).is_file());
     }
 
     #[test]
-    fn config_no_utf8_se_aparta_y_se_recrea() {
+    fn non_utf8_config_is_set_aside_and_recreated() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(dir.path().join(ARCHIVO_CONFIG), [0xff, 0xfe]).unwrap();
-        let c = cargar_o_crear(dir.path(), PathBuf::from("/e")).unwrap();
-        assert_eq!(c.carpeta_ejercicios, PathBuf::from("/e"));
+        fs::write(dir.path().join(CONFIG_FILE), [0xff, 0xfe]).unwrap();
+        let c = load_or_create(dir.path(), PathBuf::from("/e")).unwrap();
+        assert_eq!(c.exercises_folder, PathBuf::from("/e"));
         assert!(dir.path().join("config.json.invalido").is_file());
     }
 
     #[test]
-    fn config_inicial_usa_el_defecto_si_no_se_puede_escribir() {
+    fn initial_config_uses_default_if_it_cannot_write() {
         let dir = tempfile::tempdir().unwrap();
-        // El directorio de configuración es un archivo: no se puede crear ni escribir.
-        let dir_config = dir.path().join("cfg");
-        fs::write(&dir_config, "x").unwrap();
+        // The configuration directory is a file: it can be neither created nor written.
+        let config_dir = dir.path().join("cfg");
+        fs::write(&config_dir, "x").unwrap();
         assert_eq!(
-            config_inicial(&dir_config, PathBuf::from("/e")),
-            Config { carpeta_ejercicios: PathBuf::from("/e") }
+            initial_config(&config_dir, PathBuf::from("/e")),
+            Config { exercises_folder: PathBuf::from("/e") }
         );
     }
 
     #[test]
-    fn guardar_y_volver_a_cargar_es_identico() {
+    fn save_and_reload_is_identical() {
         let dir = tempfile::tempdir().unwrap();
-        let c = Config { carpeta_ejercicios: PathBuf::from("/a/b c/ñ") };
-        guardar(dir.path(), &c).unwrap();
-        assert_eq!(cargar_o_crear(dir.path(), PathBuf::from("/otra")).unwrap(), c);
+        let c = Config { exercises_folder: PathBuf::from("/a/b c/ñ") };
+        save(dir.path(), &c).unwrap();
+        assert_eq!(load_or_create(dir.path(), PathBuf::from("/otra")).unwrap(), c);
         assert!(!dir.path().join("config.json.tmp").exists());
     }
 
     #[test]
-    fn carpeta_por_defecto_en_documentos() {
+    fn default_folder_in_documents() {
         assert_eq!(
-            carpeta_por_defecto(Path::new("/h"), Some(Path::new("/h/Documentos"))),
+            default_folder(Path::new("/h"), Some(Path::new("/h/Documentos"))),
             PathBuf::from("/h/Documentos/CodeArena")
         );
     }
 
     #[test]
-    fn carpeta_por_defecto_sin_documentos_usa_home_documents() {
+    fn default_folder_without_documents_uses_home_documents() {
         assert_eq!(
-            carpeta_por_defecto(Path::new("/h"), None),
+            default_folder(Path::new("/h"), None),
             PathBuf::from("/h/Documents/CodeArena")
         );
     }

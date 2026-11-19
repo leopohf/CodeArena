@@ -1,0 +1,98 @@
+//! Structure of `exercise.yaml`. File keys and Rust fields are both in English.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use serde_saphyr::{MessageFormatter, UserMessageFormatter};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExerciseFile {
+    pub version: u32,
+    pub title: String,
+    pub topic: String,
+    pub difficulty: Difficulty,
+    pub statement: String,
+    pub function: FunctionSpec,
+    #[serde(default)]
+    pub time_limit_ms: Option<u64>,
+    #[serde(default)]
+    pub templates: Option<Templates>,
+    #[serde(default)]
+    pub cases: Vec<TestCase>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Difficulty {
+    Easy,
+    Medium,
+    Hard,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FunctionSpec {
+    pub name: String,
+    pub parameters: Vec<Parameter>,
+    pub returns: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parameter {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub type_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Templates {
+    #[serde(default)]
+    pub java: Option<String>,
+    #[serde(default)]
+    pub typescript: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TestCase {
+    pub input: Vec<Value>,
+    pub expected: Value,
+    #[serde(default)]
+    pub visible: bool,
+}
+
+/// Reads an `exercise.yaml`. The error is a single line: `línea L, columna C: <reason>`.
+pub fn parse(text: &str) -> Result<ExerciseFile, String> {
+    serde_saphyr::from_str(text).map_err(|e| describe_error(&e))
+}
+
+fn describe_error(e: &serde_saphyr::Error) -> String {
+    // The renderer's code snippet does not look good in the UI; the reason
+    // comes from the parser (in English) and we add the location here.
+    // No control characters: the text partly comes from the YAML itself.
+    let reason: String = UserMessageFormatter
+        .format_message(e.without_snippet())
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    match e.location() {
+        Some(l) => format!("línea {}, columna {}: {reason}", l.line(), l.column()),
+        None => reason,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_error_reports_line_and_column_without_snippet() {
+        let e = parse("version: 1\ntitle: x\ntopic Pilas\n").unwrap_err();
+        assert!(e.starts_with("línea 3, columna 1: "), "{e}");
+        assert!(!e.contains('\n') && !e.contains("-->"), "{e}");
+        assert!(!e.contains(" at line "), "{e}");
+        assert!(!e.contains('\\'), "quotes must not be escaped: {e}");
+    }
+}

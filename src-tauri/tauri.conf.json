@@ -34,7 +34,7 @@
     "active": true,
     "targets": "all",
     "resources": {
-      "ejemplos/": "ejemplos/"
+      "samples/": "samples/"
     },
     "icon": [
       "icons/32x32.png",

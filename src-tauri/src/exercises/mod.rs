@@ -1,15 +1,15 @@
-//! Ejercicios: formato `exercise.yaml`, validación y carga desde disco.
+//! Exercises: `exercise.yaml` format, validation and loading from disk.
 
-pub mod carga;
-pub mod comandos;
-pub mod ejemplos;
-pub mod modelo;
-pub mod tipos;
-pub mod validacion;
+pub mod commands;
+pub mod loading;
+pub mod model;
+pub mod samples;
+pub mod types;
+pub mod validation;
 
 #[cfg(test)]
 pub(crate) mod fixtures {
-    /// `exercise.yaml` válido usado como base en los tests.
+    /// Valid `exercise.yaml` used as a base in tests.
     pub fn base() -> String {
         r#"version: 1
 title: Paréntesis balanceados

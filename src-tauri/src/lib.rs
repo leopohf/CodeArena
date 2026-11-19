@@ -1,47 +1,47 @@
 mod config;
-mod ejercicios;
 mod error;
-mod estado;
+mod exercises;
+mod state;
 
 use std::sync::Mutex;
 
 use tauri::path::BaseDirectory;
 use tauri::{App, Manager};
 
-use crate::config::{carpeta_por_defecto, config_inicial};
-use crate::ejercicios::ejemplos::preparar_carpeta;
-use crate::estado::EstadoApp;
+use crate::config::{default_folder, initial_config};
+use crate::exercises::samples::prepare_folder;
+use crate::state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            preparar(app)?;
+            setup_app(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            config::comandos::config_obtener,
-            ejercicios::comandos::ejercicios_listar,
+            config::commands::config_get,
+            exercises::commands::exercises_list,
         ])
         .run(tauri::generate_context!())
-        .expect("error al iniciar CodeArena");
+        .expect("error while starting CodeArena");
 }
 
-/// Carga la configuración y, en el primer arranque, copia los ejemplos.
-fn preparar(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
-    let rutas = app.path();
-    let home = rutas.home_dir()?;
-    let documentos = rutas.document_dir().ok();
-    let config = config_inicial(
-        &rutas.app_config_dir()?,
-        carpeta_por_defecto(&home, documentos.as_deref()),
+/// Loads the configuration and, on first launch, copies the samples.
+fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    let paths = app.path();
+    let home = paths.home_dir()?;
+    let documents = paths.document_dir().ok();
+    let config = initial_config(
+        &paths.app_config_dir()?,
+        default_folder(&home, documents.as_deref()),
     );
-    let ejemplos = rutas.resolve("ejemplos", BaseDirectory::Resource)?;
-    // Si falla, la app arranca igual: el listado mostrará el error de la carpeta.
-    if let Err(e) = preparar_carpeta(&config.carpeta_ejercicios, &ejemplos) {
-        eprintln!("No se pudo preparar la carpeta de ejercicios: {e}");
+    let samples = paths.resolve("samples", BaseDirectory::Resource)?;
+    // If this fails the app still starts: the list will show the folder error.
+    if let Err(e) = prepare_folder(&config.exercises_folder, &samples) {
+        eprintln!("Could not prepare the exercises folder: {e}");
     }
-    app.manage(EstadoApp {
+    app.manage(AppState {
         config: Mutex::new(config),
     });
     Ok(())
