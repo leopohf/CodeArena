@@ -14,8 +14,8 @@ pub const ARCHIVO_CONFIG: &str = "config.json";
 /// Ajustes persistentes. Los campos que se añadan llevarán `#[serde(default)]`
 /// para seguir leyendo archivos antiguos.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Config {
+    #[serde(rename = "exercisesFolder")]
     pub carpeta_ejercicios: PathBuf,
 }
 
@@ -82,7 +82,7 @@ mod tests {
         let guardada: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(dir_config.join(ARCHIVO_CONFIG)).unwrap())
                 .unwrap();
-        assert_eq!(guardada["carpetaEjercicios"], "/e");
+        assert_eq!(guardada["exercisesFolder"], "/e");
     }
 
     #[test]
@@ -90,7 +90,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
             dir.path().join(ARCHIVO_CONFIG),
-            r#"{"carpetaEjercicios":"/mis/ejercicios"}"#,
+            r#"{"exercisesFolder":"/mis/ejercicios"}"#,
         )
         .unwrap();
         let c = cargar_o_crear(dir.path(), PathBuf::from("/e")).unwrap();
