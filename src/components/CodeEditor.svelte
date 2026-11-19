@@ -13,6 +13,7 @@
   } from '@codemirror/language'
   import { Annotation, Compartment, EditorState } from '@codemirror/state'
   import {
+    drawSelection,
     EditorView,
     highlightActiveLine,
     highlightActiveLineGutter,
@@ -74,6 +75,7 @@
           lineNumbers(),
           highlightActiveLineGutter(),
           highlightActiveLine(),
+          drawSelection(),
           history(),
           indentOnInput(),
           indentUnit.of(language === 'java' ? '    ' : '  '),
