@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_saphyr::{MessageFormatter, UserMessageFormatter};
 
+/// Per-case time limit when `exercise.yaml` does not set `time_limit_ms`.
+pub const DEFAULT_TIME_LIMIT_MS: u64 = 2000;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExerciseFile {
