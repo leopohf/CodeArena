@@ -11,7 +11,8 @@ pub const PACKAGE_JSON: &str = r#"{"type":"module"}"#;
 /// ES module that runs every case against `solution.ts` and appends one JSON
 /// line per case (or a single `load_error` line) to the results file.
 pub fn runner_source(function_name: &str) -> String {
-    let name = serde_json::to_string(function_name).expect("a string always serializes");
+    // `Value`'s Display is infallible JSON: the name comes out quoted and escaped.
+    let name = serde_json::Value::from(function_name).to_string();
     RUNNER_TEMPLATE.replace("__NAME__", &name)
 }
 
@@ -57,8 +58,13 @@ for (let i = 0; i < cases.length; i++) {
 
 /// Compact JSON array holding each case's argument list.
 pub fn cases_json(cases: &[TestCase]) -> String {
-    let inputs: Vec<&Vec<serde_json::Value>> = cases.iter().map(|c| &c.input).collect();
-    serde_json::to_string(&inputs).expect("JSON values always serialize")
+    serde_json::Value::Array(
+        cases
+            .iter()
+            .map(|c| serde_json::Value::Array(c.input.clone()))
+            .collect(),
+    )
+    .to_string()
 }
 
 #[cfg(test)]
