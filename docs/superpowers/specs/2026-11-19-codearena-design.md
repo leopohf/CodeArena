@@ -1,7 +1,7 @@
 # CodeArena — Design
 
 Date: 2026-11-19
-Status: draft for approval
+Status: approved (2026-11-19); updated as decisions change
 
 ## 1. Intent
 
