@@ -43,6 +43,10 @@ larga a un archivo (scratchpad o `.superpowers/`) y lee solo la cola.
      `osascript -e 'tell application "System Events" to tell (first process whose name is "codearena") to set frontmost to true'`.
      Para escribir: `osascript -e 'tell application "System Events" to keystroke "texto"'`.
      Los `<select>` nativos no se pueden manejar así: cúbrelos con tests.
+   - Si se renombraron o borraron archivos de `src-tauri/ejemplos/`, Tauri no
+     limpia las copias viejas de `src-tauri/target/{debug,release}/ejemplos/`
+     (y el `.app` las incluiría): borra esas dos carpetas y haz
+     `touch src-tauri/tauri.conf.json` para que el build script las regenere.
    - Datos temporales de prueba (p. ej. un ejercicio roto en
      `~/CodeArena/ejercicios/`) se borran al terminar, archivo a archivo.
    - Editar un archivo con la app abierta prueba también la recarga en
