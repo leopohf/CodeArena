@@ -27,6 +27,12 @@
   --err-bg: #3d1a18;
   --err-text: #ff9c8f;
   --terminal-bg: #0a0c0f;
+  --syntax-keyword: #c792ea;
+  --syntax-function: #82aaff;
+  --syntax-type: #ffcb6b;
+  --syntax-string: #c3e88d;
+  --syntax-literal: #f78c6c;
+  --syntax-comment: #6b7385;
 
   --font-ui: 'Inter Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
@@ -61,6 +67,12 @@
   --err-bg: #fbe0dc;
   --err-text: #9a2a20;
   --terminal-bg: #ffffff;
+  --syntax-keyword: #8b3fbf;
+  --syntax-function: #1f5fbf;
+  --syntax-type: #9a6400;
+  --syntax-string: #2f7a1f;
+  --syntax-literal: #b5461f;
+  --syntax-comment: #737b8c;
 
   color-scheme: light;
 }
