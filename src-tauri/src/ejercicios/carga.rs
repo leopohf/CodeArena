@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::modelo::{parsear, Dificultad};
 use super::validacion::validar;
-use crate::error::Resultado;
+use crate::error::{AppError, Resultado};
 
 pub const ARCHIVO_EJERCICIO: &str = "ejercicio.yaml";
 /// Tamaño máximo de `ejercicio.yaml`; protege contra archivos accidentales.
@@ -29,6 +29,18 @@ pub struct ResumenEjercicio {
 /// por id. Los problemas de un ejercicio van en su `errores`; solo falla si
 /// no se puede leer `carpeta`.
 pub fn listar(carpeta: &Path) -> Resultado<Vec<ResumenEjercicio>> {
+    if !carpeta.exists() {
+        return Err(AppError::Config(format!(
+            "la carpeta de ejercicios «{}» no existe",
+            carpeta.display()
+        )));
+    }
+    if !carpeta.is_dir() {
+        return Err(AppError::Config(format!(
+            "la carpeta de ejercicios «{}» no es un directorio",
+            carpeta.display()
+        )));
+    }
     let mut resumenes = Vec::new();
     for entrada in fs::read_dir(carpeta)? {
         let entrada = entrada?;
@@ -80,7 +92,6 @@ mod tests {
     use super::*;
     use crate::ejercicios::fixtures::base;
     use crate::ejercicios::modelo::Dificultad;
-    use crate::error::AppError;
     use std::fs;
 
     fn escribir(dir: &Path, id: &str, contenido: &[u8]) {
@@ -164,9 +175,27 @@ mod tests {
     }
 
     #[test]
-    fn listar_carpeta_inexistente_es_error_io() {
+    fn listar_carpeta_inexistente_nombra_la_ruta() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(matches!(listar(&dir.path().join("no")), Err(AppError::Io(_))));
+        let ruta = dir.path().join("no");
+        let Err(AppError::Config(m)) = listar(&ruta) else {
+            panic!("se esperaba AppError::Config");
+        };
+        assert_eq!(m, format!("la carpeta de ejercicios «{}» no existe", ruta.display()));
+    }
+
+    #[test]
+    fn listar_carpeta_que_es_archivo_nombra_la_ruta() {
+        let dir = tempfile::tempdir().unwrap();
+        let ruta = dir.path().join("archivo");
+        fs::write(&ruta, "x").unwrap();
+        let Err(AppError::Config(m)) = listar(&ruta) else {
+            panic!("se esperaba AppError::Config");
+        };
+        assert_eq!(
+            m,
+            format!("la carpeta de ejercicios «{}» no es un directorio", ruta.display())
+        );
     }
 
     #[test]
