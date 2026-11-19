@@ -80,7 +80,7 @@
                     <td class="mono">{c.actual ?? '—'}</td>
                   {/if}
                   <td class="status {c.status}">
-                    {#if STATUS_ICON[c.status]}<span aria-hidden="true">{STATUS_ICON[c.status]} </span>{/if}{STATUS_LABEL[c.status]}
+                    {#if STATUS_ICON[c.status]}<span class="icon" aria-hidden="true">{STATUS_ICON[c.status]}</span>{/if}{STATUS_LABEL[c.status]}
                   </td>
                 </tr>
                 {#if c.message}
@@ -243,6 +243,11 @@
     margin: 0;
     font-size: 14px;
     color: var(--text-soft);
+    /* "3 de 3 casos superados · 1,6 s" reads badly when the time wraps alone. */
+    white-space: nowrap;
+  }
+  .icon {
+    margin-right: 6px;
   }
   .table-wrap {
     flex: 1 1 420px;
