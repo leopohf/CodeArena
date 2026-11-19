@@ -8,16 +8,23 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 | Date | Phase | Platform | Binary | `.app` | Idle RAM | Startup |
 |---|---|---|---|---|---|---|
 | 2026-11-19 | 1 — scaffold | macOS x86_64 | 3.5 MB | 3.8 MB | ≈ 98 MB | 0.79–0.88 s |
-| 2026-11-19 | 3 — exercise screen | macOS x86_64 | 4.4 MB | 4.7 MB | ≈ 97 MB | 0.72–0.73 s (first launch after build: 1.40 s) |
+| 2026-11-19 | 3 — exercise screen | macOS x86_64 | 4.4 MB | 4.7 MB | ≈ 97 MB RSS · 78–80 MB footprint | 0.72–0.73 s (first launch after build: 1.40 s) |
+| 2026-11-19 | 4 — test execution | macOS x86_64 | 4.5 MB | 4.8 MB | ≈ 102–110 MB RSS · 78–80 MB footprint | 0.71–0.72 s (first launch after build: 1.49 s) |
 
 ### How it is measured
 
 - **Binary and `.app`:** `ls -lh` / `du -sh` after `npm run tauri build -- --bundles app`.
-- **RAM:** sum of the RSS of `codearena` and its WebKit processes (WebContent,
-  GPU, Networking) 10 s after opening the app on the exercise list. It is an
-  upper bound: RSS counts system library pages shared with other processes.
-  Phase 3: codearena 50.2 + WebContent 24.3 + GPU 13.2 + Networking 9.5 MB.
-  There is no terminal yet (phase 5), so the margin to 100 MB is tight.
+- **RAM (from phase 4):** physical footprint (`footprint`, the figure Activity
+  Monitor shows) of `codearena` and the WebKit processes that start with it,
+  12 s after opening the app on the exercise list:
+  `.claude/skills/verify/measure-ram.sh <CodeArena.app>`. Phase 4:
+  codearena 32 + GPU 28–30 + WebContent 14 + Networking 3.6 MB.
+- **RAM (phases 1–3, RSS):** sum of the RSS of the same processes. RSS counts
+  system library pages shared with other processes, so it over-states usage
+  and fluctuates: building phase 3 and phase 4 side by side gave RSS 97 vs
+  102 MB but identical footprints (78–80 MB). The target is judged on
+  footprint from now on.
+  Phase 3 RSS: codearena 50.2 + WebContent 24.3 + GPU 13.2 + Networking 9.5 MB.
 - **Startup:** from `open -n` until the window exists (polled through
   AppleScript, which adds some latency). The first launch after a fresh build
   is slower (1.4 s in phase 3) because macOS verifies and caches the new
