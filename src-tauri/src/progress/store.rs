@@ -110,6 +110,14 @@ impl ProgressStore {
     pub fn record(&self, submission: Submission) -> AppResult<()> {
         let _guard = self.guard();
         let mut progress = self.read()?;
+        // Rewriting a newer format would drop the fields this version does
+        // not know about.
+        if progress.version > FORMAT_VERSION {
+            return Err(AppError::Validation(
+                "Tu historial es de una versión más nueva de CodeArena; actualiza la aplicación para seguir guardando envíos."
+                    .to_string(),
+            ));
+        }
         progress.submissions.push(submission);
         if let Some(dir) = self.path.parent() {
             fs::create_dir_all(dir)?;
@@ -207,6 +215,21 @@ mod tests {
         // Recording after a corruption starts a fresh, valid history.
         store.record(sub("a", 10)).unwrap();
         assert_eq!(store.load().unwrap().submissions.len(), 1);
+    }
+
+    #[test]
+    fn newer_progress_version_is_not_rewritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ProgressStore::new(dir.path());
+        let future = r#"{"version":2,"submissions":[],"badges":["x"]}"#;
+        fs::write(dir.path().join(PROGRESS_FILE), future).unwrap();
+        let err = store.record(sub("a", 10)).unwrap_err().to_string();
+        assert!(err.contains("versión más nueva"), "{err}");
+        assert_eq!(
+            fs::read_to_string(dir.path().join(PROGRESS_FILE)).unwrap(),
+            future,
+            "unknown fields survive"
+        );
     }
 
     #[test]
