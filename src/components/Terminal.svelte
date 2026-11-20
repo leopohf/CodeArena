@@ -120,6 +120,8 @@
     } catch (e) {
       if (destroyed) return
       spawnError = (e as AppErrorPayload)?.message ?? String(e)
+      // Nothing is running: whoever waits for the end must not wait forever.
+      onexit?.(null)
     }
   }
 
