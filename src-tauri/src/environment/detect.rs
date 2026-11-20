@@ -55,6 +55,12 @@ pub fn parse_javac_version(output: &str) -> Option<u32> {
 /// `found` is the tool's path and its version output, or why it is missing.
 pub fn tool_status_java(found: Result<(PathBuf, String), String>) -> ToolStatus {
     let required = JAVA_REQUIRED.to_string();
+    // macOS ships a `/usr/bin/javac` stub that only says "Unable to locate a
+    // Java Runtime": no readable version means there is no JDK.
+    let found = found.and_then(|(path, output)| match parse_javac_version(&output) {
+        Some(_) => Ok((path, output)),
+        None => Err("no version".to_string()),
+    });
     let Ok((path, output)) = found else {
         return ToolStatus {
             state: ToolState::Missing,
@@ -73,10 +79,8 @@ pub fn tool_status_java(found: Result<(PathBuf, String), String>) -> ToolStatus 
             ToolState::Outdated,
             format!("Java {v} es antiguo: se necesita {JAVA_REQUIRED} o superior."),
         ),
-        None => (
-            ToolState::Outdated,
-            format!("No se pudo leer la versión de Java: se necesita {JAVA_REQUIRED} o superior."),
-        ),
+        // Unparseable output was turned into "missing" above.
+        None => (ToolState::Missing, String::new()),
     };
     ToolStatus {
         state,
@@ -131,6 +135,9 @@ fn version_of(
     let result = run_process(command, VERSION_TIMEOUT).map_err(|e| e.to_string())?;
     if result.timed_out {
         return Err(format!("{} no respondió", tool.command()));
+    }
+    if result.exit_code != Some(0) {
+        return Err(format!("{} no se pudo ejecutar", tool.command()));
     }
     Ok((path, result.output))
 }
@@ -193,6 +200,36 @@ mod tests {
         assert_eq!(s.state, ToolState::Missing);
         assert!(s.message.contains("JDK"), "{}", s.message);
         assert_eq!(s.path, None);
+    }
+
+    #[test]
+    fn macos_javac_stub_without_jdk_is_missing() {
+        let s = tool_status_java(Ok((
+            PathBuf::from("/usr/bin/javac"),
+            "The operation couldn’t be completed. Unable to locate a Java Runtime.".into(),
+        )));
+        assert_eq!(s.state, ToolState::Missing);
+        assert!(s.message.contains("JDK"), "{}", s.message);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn javac_failing_to_run_is_missing() {
+        let jdk = tempfile::tempdir().unwrap();
+        let bin = jdk.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        stub(&bin, "java", "");
+        let javac = bin.join("javac");
+        fs::write(&javac, "#!/bin/sh\necho 'javac 21.0.2' >&2\nexit 1\n").unwrap();
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&javac, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let status = detect(&ToolOverrides {
+            java_home: Some(jdk.path().to_path_buf()),
+            node_path: None,
+        });
+        assert_eq!(status.java.state, ToolState::Missing);
     }
 
     #[test]
