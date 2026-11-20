@@ -1,0 +1,123 @@
+//! Tauri commands for the integrated terminal. They are async so they run
+//! off the main thread; each PTY call is short.
+
+use std::path::Path;
+
+use serde::Serialize;
+use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::{AppHandle, Manager, State};
+
+use super::manager::PtyManager;
+use super::shell::default_shell;
+use crate::error::{AppError, AppResult};
+use crate::exercises::detail::exercise_dir;
+use crate::state::AppState;
+
+/// Largest single write from the frontend (a paste, typically).
+const MAX_WRITE: usize = 64 * 1024;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PtySessionInfo {
+    pub session: u32,
+    /// Shell program name, e.g. "zsh".
+    pub shell: String,
+    /// Working directory as shown to the student ("~/…" under home).
+    pub cwd: String,
+}
+
+pub fn display_path(path: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|h| path.strip_prefix(h).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
+}
+
+/// Opens a shell in exercise `id`'s folder. Output arrives as raw bytes
+/// (an `ArrayBuffer` in JavaScript); `on_exit` receives the exit code.
+#[tauri::command]
+// A command's parameters are its IPC payload plus injected state.
+#[allow(clippy::too_many_arguments)]
+pub async fn pty_spawn(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    ptys: State<'_, PtyManager>,
+    id: String,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<InvokeResponseBody>,
+    on_exit: Channel<Option<u32>>,
+) -> AppResult<PtySessionInfo> {
+    let cwd = exercise_dir(&state.config().exercises_folder, &id)?;
+    let shell = default_shell();
+    let session = ptys.spawn(
+        &shell,
+        &cwd,
+        cols,
+        rows,
+        // A closed page makes sends fail; the session is killed separately.
+        move |bytes| {
+            let _ = on_output.send(InvokeResponseBody::Raw(bytes));
+        },
+        move |code| {
+            let _ = on_exit.send(code);
+        },
+    )?;
+    let home = app.path().home_dir().ok();
+    Ok(PtySessionInfo {
+        session,
+        shell: shell
+            .program
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        cwd: display_path(&cwd, home.as_deref()),
+    })
+}
+
+#[tauri::command]
+pub async fn pty_write(ptys: State<'_, PtyManager>, session: u32, data: String) -> AppResult<()> {
+    if data.len() > MAX_WRITE {
+        return Err(AppError::Validation(
+            "el texto pegado es demasiado largo".to_string(),
+        ));
+    }
+    ptys.write(session, data.as_bytes())
+}
+
+#[tauri::command]
+pub async fn pty_resize(
+    ptys: State<'_, PtyManager>,
+    session: u32,
+    cols: u16,
+    rows: u16,
+) -> AppResult<()> {
+    ptys.resize(session, cols, rows)
+}
+
+#[tauri::command]
+pub async fn pty_kill(ptys: State<'_, PtyManager>, session: u32) -> AppResult<()> {
+    ptys.kill(session);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_path_abbreviates_home() {
+        let home = Path::new("/Users/a");
+        assert_eq!(
+            display_path(Path::new("/Users/a/Documents/CodeArena/x"), Some(home)),
+            "~/Documents/CodeArena/x"
+        );
+        assert_eq!(display_path(Path::new("/Users/a"), Some(home)), "~");
+        assert_eq!(
+            display_path(Path::new("/Users/ab/x"), Some(home)),
+            "/Users/ab/x"
+        );
+        assert_eq!(display_path(Path::new("/tmp/x"), None), "/tmp/x");
+    }
+}
