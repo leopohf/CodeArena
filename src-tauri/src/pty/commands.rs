@@ -8,7 +8,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 
 use super::manager::PtyManager;
-use super::shell::{default_shell, ShellCommand};
+use super::shell::{default_shell, terminal_shell, ShellCommand};
 use crate::environment::commands::scripts_dir;
 use crate::environment::scripts::{in_login_shell, script_command, Script, Target};
 use crate::error::{AppError, AppResult};
@@ -55,7 +55,7 @@ pub async fn pty_spawn(
     start(
         &app,
         &ptys,
-        &default_shell(),
+        &terminal_shell(state.config().appearance.shell.as_deref()),
         &cwd,
         cols,
         rows,
