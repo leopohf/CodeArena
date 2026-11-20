@@ -3,6 +3,8 @@ name = "codearena"
 version = "0.1.0"
 description = "CodeArena: practice programming by solving exercises"
 authors = ["Jorge L Hernandez F"]
+license = "MIT"
+repository = "https://github.com/leopohf/CodeArena"
 edition = "2021"
 rust-version = "1.90"
 
