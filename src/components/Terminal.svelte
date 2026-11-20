@@ -219,7 +219,8 @@
     {#if spawnError}
       <span class="error" role="alert">No se pudo abrir la terminal: {spawnError}</span>
     {/if}
-    {#if exited || spawnError}
+    <!-- A script runs again only through its confirmation, never from here. -->
+    {#if (exited || spawnError) && target.kind === 'exercise'}
       <button type="button" class="restart" onclick={restart}>Reiniciar terminal</button>
     {/if}
   </div>
