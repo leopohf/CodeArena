@@ -1,12 +1,13 @@
 //! Detecting `javac`/`java` and `node`, with their versions.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
 use serde::Serialize;
 
-use crate::execution::runner::run_process;
+use crate::error::{AppError, AppResult};
+use crate::execution::runner::{run_process, ProcessResult};
 use crate::execution::tools::{
     node_runs_typescript, parse_node_version, resolve, Tool, ToolOverrides,
 };
@@ -123,6 +124,25 @@ pub fn tool_status_node(found: Result<(PathBuf, String), String>) -> ToolStatus 
     }
 }
 
+/// `ETXTBSY`: the file is still open for writing somewhere (a tool being
+/// installed, or a forked process that has not exec'd yet). It passes.
+const TEXT_FILE_BUSY: i32 = 26;
+
+fn run_version(path: &Path, flag: &str) -> AppResult<ProcessResult> {
+    let mut attempt = 0;
+    loop {
+        let mut command = Command::new(path);
+        command.arg(flag);
+        match run_process(command, VERSION_TIMEOUT) {
+            Err(AppError::Io(e)) if e.raw_os_error() == Some(TEXT_FILE_BUSY) && attempt < 3 => {
+                attempt += 1;
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            other => return other,
+        }
+    }
+}
+
 /// Path of `tool` and the output of `tool <flag>`.
 fn version_of(
     tool: Tool,
@@ -130,9 +150,7 @@ fn version_of(
     overrides: &ToolOverrides,
 ) -> Result<(PathBuf, String), String> {
     let path = resolve(tool, overrides).map_err(|e| e.to_string())?;
-    let mut command = Command::new(&path);
-    command.arg(flag);
-    let result = run_process(command, VERSION_TIMEOUT).map_err(|e| e.to_string())?;
+    let result = run_version(&path, flag).map_err(|e| e.to_string())?;
     if result.timed_out {
         return Err(format!("{} no respondió", tool.command()));
     }
