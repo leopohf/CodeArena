@@ -80,6 +80,26 @@ export interface RunReport {
   outputTruncated: boolean
 }
 
+// Mirror of the progress log (progress/store.rs). Same shape as on disk,
+// so `duration_ms` stays in snake_case.
+export interface Submission {
+  exercise: string
+  title: string
+  /** RFC 3339, UTC. */
+  date: string
+  language: Language
+  passed: number
+  total: number
+  score: number
+  duration_ms: number
+}
+
+export interface Progress {
+  version: number
+  /** Oldest first. */
+  submissions: Submission[]
+}
+
 // Mirror of PtySessionInfo (pty/commands.rs).
 export interface PtySessionInfo {
   session: number
