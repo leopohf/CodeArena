@@ -20,129 +20,90 @@
   }
 </script>
 
-<section class="panel" aria-label="Panel de resultados">
-  <div class="toolbar">
-    <button type="button" class="tab active" aria-pressed="true">Casos de prueba</button>
-  </div>
-
-  <div class="content" aria-live="polite">
-    {#if running}
-      <p class="message">Ejecutando…</p>
-    {:else if error}
-      <p class="message error" role="alert">{error}</p>
-    {:else if !report}
-      <p class="message">Pulsa Ejecutar para probar tu solución con los casos visibles.</p>
-    {:else if report.outcome === 'compile_error'}
-      <div class="compile">
-        <h3 class="error-title">No compila</h3>
-        <pre class="mono-block">{report.compileOutput ?? ''}</pre>
+<div class="content" aria-live="polite">
+  {#if running}
+    <p class="message">Ejecutando…</p>
+  {:else if error}
+    <p class="message error" role="alert">{error}</p>
+  {:else if !report}
+    <p class="message">Pulsa Ejecutar para probar tu solución con los casos visibles.</p>
+  {:else if report.outcome === 'compile_error'}
+    <div class="compile">
+      <h3 class="error-title">No compila</h3>
+      <pre class="mono-block">{report.compileOutput ?? ''}</pre>
+    </div>
+  {:else}
+    <div class="results">
+      <div class="score">
+        {#if report.mode === 'submit'}
+          <span class="label">Puntuación</span>
+          <p class="big">{report.score ?? 0}<span class="of"> / 100</span></p>
+        {:else}
+          <span class="label">Casos visibles</span>
+          <p class="big">{report.passed}<span class="of"> / {report.total}</span></p>
+        {/if}
+        <div class="segments" aria-hidden="true">
+          {#each report.cases as c (c.number)}
+            <span class={segment(c)}></span>
+          {/each}
+        </div>
+        <p class="summary">{summary(report)}</p>
       </div>
-    {:else}
-      <div class="results">
-        <div class="score">
-          {#if report.mode === 'submit'}
-            <span class="label">Puntuación</span>
-            <p class="big">{report.score ?? 0}<span class="of"> / 100</span></p>
-          {:else}
-            <span class="label">Casos visibles</span>
-            <p class="big">{report.passed}<span class="of"> / {report.total}</span></p>
-          {/if}
-          <div class="segments" aria-hidden="true">
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Caso</th>
+              <th scope="col">Entrada</th>
+              <th scope="col">Esperado</th>
+              <th scope="col">Obtenido</th>
+              <th scope="col">Resultado</th>
+            </tr>
+          </thead>
+          <tbody>
             {#each report.cases as c (c.number)}
-              <span class={segment(c)}></span>
-            {/each}
-          </div>
-          <p class="summary">{summary(report)}</p>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Caso</th>
-                <th scope="col">Entrada</th>
-                <th scope="col">Esperado</th>
-                <th scope="col">Obtenido</th>
-                <th scope="col">Resultado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each report.cases as c (c.number)}
-                <tr class:has-message={!!c.message}>
-                  <td class="mono">{c.number}</td>
-                  {#if c.hidden}
-                    <td class="hidden-case">Caso oculto</td>
-                    <td class="mono faint">—</td>
-                    <td class="mono faint">—</td>
-                  {:else}
-                    <td class="mono">{c.input ?? '—'}</td>
-                    <td class="mono">{c.expected ?? '—'}</td>
-                    <td class="mono">{c.actual ?? '—'}</td>
-                  {/if}
-                  <td class="status {c.status}">
-                    {#if STATUS_ICON[c.status]}<span class="icon" aria-hidden="true">{STATUS_ICON[c.status]}</span>{/if}{STATUS_LABEL[c.status]}
-                  </td>
-                </tr>
-                {#if c.message}
-                  <tr class="message-row">
-                    <td></td>
-                    <td colspan="4" class="mono case-message">{c.message}</td>
-                  </tr>
+              <tr class:has-message={!!c.message}>
+                <td class="mono">{c.number}</td>
+                {#if c.hidden}
+                  <td class="hidden-case">Caso oculto</td>
+                  <td class="mono faint">—</td>
+                  <td class="mono faint">—</td>
+                {:else}
+                  <td class="mono">{c.input ?? '—'}</td>
+                  <td class="mono">{c.expected ?? '—'}</td>
+                  <td class="mono">{c.actual ?? '—'}</td>
                 {/if}
-              {/each}
-            </tbody>
-          </table>
-        </div>
+                <td class="status {c.status}">
+                  {#if STATUS_ICON[c.status]}<span class="icon" aria-hidden="true">{STATUS_ICON[c.status]}</span>{/if}{STATUS_LABEL[c.status]}
+                </td>
+              </tr>
+              {#if c.message}
+                <tr class="message-row">
+                  <td></td>
+                  <td colspan="4" class="mono case-message">{c.message}</td>
+                </tr>
+              {/if}
+            {/each}
+          </tbody>
+        </table>
       </div>
+    </div>
 
-      {#if report.output}
-        <div class="output">
-          <h3 class="label">
-            Salida del programa{#if report.outputTruncated}<span class="truncated"> (recortada)</span>{/if}
-          </h3>
-          <pre class="mono-block">{report.output}</pre>
-        </div>
-      {/if}
+    {#if report.output}
+      <div class="output">
+        <h3 class="label">
+          Salida del programa{#if report.outputTruncated}<span class="truncated"> (recortada)</span>{/if}
+        </h3>
+        <pre class="mono-block">{report.output}</pre>
+      </div>
     {/if}
-  </div>
-</section>
+  {/if}
+</div>
 
 <style>
-  .panel {
-    height: 264px;
-    flex: 0 0 264px;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    border-top: 1px solid var(--border);
-    background: var(--bg-sidebar);
-  }
-  .toolbar {
-    display: flex;
-    align-items: stretch;
-    gap: 4px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--border);
-  }
-  .tab {
-    min-height: 44px;
-    padding: 0 12px;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .tab.active {
-    border-bottom-color: var(--accent);
-    color: var(--text);
-  }
   .content {
-    flex: 1;
-    min-height: 0;
+    height: 100%;
     overflow: auto;
   }
   .message {

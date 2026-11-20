@@ -40,6 +40,10 @@
   let running = $state(false)
   let report = $state<RunReport | null>(null)
   let runError = $state<string | null>(null)
+  // Bottom panel tab. The terminal (xterm) is loaded the first time its tab
+  // is opened and then stays mounted, so the shell survives tab switches.
+  let tab = $state<'cases' | 'terminal'>('cases')
+  let terminalLoad = $state<Promise<typeof import('../components/Terminal.svelte')> | null>(null)
 
   const statementHtml = $derived(exercise ? renderStatement(exercise.statement) : '')
 
@@ -132,6 +136,7 @@
       // visible in the editor bar and nothing is run.
       if (!(await settle(autosave))) return
       panelOpen = true
+      tab = 'cases'
       runError = null
       report = await runSolution(id, language, mode)
     } catch (e) {
@@ -142,10 +147,18 @@
     }
   }
 
+  function openTerminal() {
+    tab = 'terminal'
+    terminalLoad ??= import('../components/Terminal.svelte')
+  }
+
   // ⌘J on macOS, Ctrl+J elsewhere; only the exact combination counts.
   function onKeydown(event: KeyboardEvent) {
     if (event.key.toLowerCase() !== 'j' || event.altKey || event.shiftKey) return
     if (event.metaKey === event.ctrlKey) return
+    // Inside the terminal Ctrl+J is a newline for the shell; only ⌘J toggles.
+    const target = event.target
+    if (event.ctrlKey && target instanceof Element && target.closest('[data-terminal]')) return
     event.preventDefault()
     panelOpen = !panelOpen
   }
@@ -261,9 +274,51 @@
           <CodeEditor value={code} {language} onchange={(text) => autosave?.schedule(text)} />
         </section>
       </div>
-      {#if panelOpen}
-        <TestResults {report} {running} error={runError} />
-      {/if}
+      <section class="panel" class:closed={!panelOpen} aria-label="Panel de resultados">
+        <div class="toolbar">
+          <button
+            type="button"
+            class="tab"
+            class:active={tab === 'cases'}
+            aria-pressed={tab === 'cases'}
+            onclick={() => (tab = 'cases')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 7 2 2 4-4" />
+              <path d="m3 17 2 2 4-4" />
+              <line x1="13" y1="6" x2="21" y2="6" />
+              <line x1="13" y1="12" x2="21" y2="12" />
+              <line x1="13" y1="18" x2="21" y2="18" />
+            </svg>
+            Casos de prueba
+          </button>
+          <button
+            type="button"
+            class="tab"
+            class:active={tab === 'terminal'}
+            aria-pressed={tab === 'terminal'}
+            onclick={openTerminal}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 17 10 11 4 5" />
+              <line x1="12" y1="19" x2="20" y2="19" />
+            </svg>
+            Terminal
+          </button>
+        </div>
+        <div class="pane" class:shown={tab === 'cases'}>
+          <TestResults {report} {running} error={runError} />
+        </div>
+        {#if terminalLoad}
+          <div class="pane" class:shown={tab === 'terminal'}>
+            {#await terminalLoad then { default: Terminal }}
+              <Terminal exerciseId={id} active={panelOpen && tab === 'terminal'} />
+            {:catch}
+              <p class="pane-error" role="alert">No se pudo cargar la terminal.</p>
+            {/await}
+          </div>
+        {/if}
+      </section>
     </div>
   {/if}
 </div>
@@ -484,6 +539,61 @@
   }
   .save-state.error {
     color: var(--err-text);
+  }
+  .panel {
+    height: 264px;
+    flex: 0 0 264px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--border);
+    background: var(--bg-sidebar);
+  }
+  /* Hidden, not removed: the terminal session survives closing the panel. */
+  .panel.closed {
+    display: none;
+  }
+  .toolbar {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab.active {
+    border-bottom-color: var(--accent);
+    color: var(--text);
+  }
+  .pane {
+    display: none;
+    flex: 1;
+    min-height: 0;
+  }
+  .pane.shown {
+    display: block;
+  }
+  .pane-error {
+    margin: 16px 24px;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--err-bg);
+    color: var(--err-text);
+    font-size: 14px;
   }
   .dot {
     width: 7px;
