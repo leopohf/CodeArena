@@ -53,5 +53,5 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 - Start-up is measured until the window is visible. The window is created
   hidden, painted with the theme's background in `setup` and shown at once:
   waiting for the page load instead cost about 0.3 s (1.02–1.16 s).
-- Windows and Linux: sizes come from the release workflow's job summary once
-  it has run; RAM and start-up there are not measured yet.
+- Windows and Linux: not measured. Builds there are not packaged for now
+  (the project is built from source); CI only runs the tests.

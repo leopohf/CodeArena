@@ -122,7 +122,9 @@ Fixed after the final review:
 - "Sistema" right after switching to it;
 - three Windows CI problems (unix-only helpers, execution tests silently skipped).
 
-**Pending:** Tasks 5 and 6 (CI and release workflows) have not run yet; they need the branch pushed to GitHub.
+**CI (Task 5):** green on macOS, Windows and Linux (run 44769167527, commit 9be2f06) after fixing Windows-only problems: unix-only code left unused, a test that created `C:x` folders, and real-toolchain tests timing out when run in parallel on small runners (now serialized).
+
+**Release (Task 6): postponed** (2026-11-20, user's decision). For now the project is downloaded and built from source by each person. `release.yml` and `docs/release.md` stay in the repository for later; the workflow only runs on a `v*` tag and was never run (GitHub had not registered it for manual runs).
 
 Deferred minors:
 
