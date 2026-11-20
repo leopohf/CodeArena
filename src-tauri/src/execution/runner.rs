@@ -276,8 +276,10 @@ pub fn case_results(
 // Running a solution
 // ---------------------------------------------------------------------------
 
-/// Java start-up and the Node loader need some time besides the cases.
-const STARTUP_ALLOWANCE_MS: u64 = 3000;
+/// Java start-up and the Node loader need some time besides the cases. On
+/// Windows a fresh process on newly written files starts much slower (the
+/// antivirus scans them): 3 s there timed out correct solutions on CI.
+const STARTUP_ALLOWANCE_MS: u64 = if cfg!(windows) { 10_000 } else { 3000 };
 const COMPILE_TIMEOUT: Duration = Duration::from_secs(30);
 /// Margin over a case's limit before its process is stopped; a case that
 /// returns within it is still reported as `Timeout` by `case_results`.
