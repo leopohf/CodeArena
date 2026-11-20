@@ -10,6 +10,7 @@ mod state;
 use std::sync::Mutex;
 
 use tauri::path::BaseDirectory;
+use tauri::webview::PageLoadEvent;
 use tauri::{App, Manager, RunEvent, WindowEvent};
 
 use crate::config::{default_folder, initial_config};
@@ -32,12 +33,22 @@ pub fn run() {
             exercises::commands::exercises_list,
             exercises::commands::solution_read,
             exercises::commands::solution_write,
+            pty::commands::pty_ack,
             pty::commands::pty_kill,
             pty::commands::pty_resize,
             pty::commands::pty_spawn,
             pty::commands::pty_write,
         ])
-        // No shell may outlive its window or the app.
+        // No shell may outlive its window, its page or the app. A reload
+        // (⌘R, dev full reload) starts a new page whose code knows nothing
+        // of the old sessions.
+        .on_page_load(|webview, payload| {
+            if payload.event() == PageLoadEvent::Started {
+                if let Some(ptys) = webview.try_state::<PtyManager>() {
+                    ptys.kill_all();
+                }
+            }
+        })
         .on_window_event(|window, event| {
             if let WindowEvent::Destroyed = event {
                 window.state::<PtyManager>().kill_all();

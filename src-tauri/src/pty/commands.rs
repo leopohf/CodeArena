@@ -96,6 +96,14 @@ pub async fn pty_resize(
     ptys.resize(session, cols, rows)
 }
 
+/// The terminal has drawn `bytes` of output; reading resumes when enough
+/// output is acknowledged (flow control for runaway programs).
+#[tauri::command]
+pub async fn pty_ack(ptys: State<'_, PtyManager>, session: u32, bytes: usize) -> AppResult<()> {
+    ptys.ack(session, bytes);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn pty_kill(ptys: State<'_, PtyManager>, session: u32) -> AppResult<()> {
     ptys.kill(session);
