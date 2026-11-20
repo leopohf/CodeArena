@@ -3,7 +3,7 @@
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
   import { getConfig, getProgress, listExercises } from '../lib/api'
   import { filterExercises, sortExercises, topics, type Column } from '../lib/exercise-list'
-  import { bestScores, type ExerciseStatus } from '../lib/progress-stats'
+  import { bestScores, solvedSummary, statusFrom, type ExerciseStatus } from '../lib/progress-stats'
   import type { AppErrorPayload, Difficulty, ExerciseSummary, Submission } from '../lib/types'
 
   let {
@@ -42,7 +42,7 @@
   const all = $derived(exercises ?? [])
   const availableTopics = $derived(topics(all))
   const best = $derived(bestScores(submissions))
-  const solved = $derived(all.filter((e) => statusOf(e.id) === 'solved').length)
+  const summary = $derived(solvedSummary(submissions, all))
   const visible = $derived(
     sortExercises(filterExercises(all, { text, topic, difficulty }), column, direction, best),
   )
@@ -53,11 +53,7 @@
     new: 'Sin intentar',
   }
 
-  function statusOf(id: string): ExerciseStatus {
-    const score = best.get(id)
-    if (score === undefined) return 'new'
-    return score >= 100 ? 'solved' : 'attempted'
-  }
+  const statusOf = (id: string): ExerciseStatus => statusFrom(best, id)
 
   Promise.all([listExercises(), getConfig()])
     .then(([list, config]) => {
@@ -145,7 +141,7 @@
   {:else}
     <div class="summary">
       <span>Mostrando {visible.length} de {all.length} ejercicios</span>
-      <span>{solved} de {all.length} resueltos</span>
+      <span>{summary.solved} de {summary.total} resueltos</span>
     </div>
     {#if progressError}
       <p class="notice error" role="alert">No se pudo cargar tu progreso: {progressError}</p>

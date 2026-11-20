@@ -40,6 +40,19 @@ export function exerciseStatus(subs: Submission[], id: string): ExerciseStatus {
   return best >= 100 ? 'solved' : 'attempted'
 }
 
+/** Status from precomputed best scores (see bestScores), for long lists. */
+export function statusFrom(best: Map<string, number>, id: string): ExerciseStatus {
+  const score = best.get(id)
+  if (score === undefined) return 'new'
+  return score >= 100 ? 'solved' : 'attempted'
+}
+
+/** "N de M resueltos": the same rule as Mi progreso (exercises without errors). */
+export function solvedSummary(subs: Submission[], exercises: ExerciseSummary[]): { solved: number; total: number } {
+  const list = valid(exercises)
+  return { solved: countSolved(list, bestScores(subs)), total: list.length }
+}
+
 /** Best score of every attempted exercise, by id. */
 export function bestScores(subs: Submission[]): Map<string, number> {
   const best = new Map<string, number>()

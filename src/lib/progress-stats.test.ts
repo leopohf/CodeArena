@@ -8,6 +8,8 @@ import {
   formatDay,
   history,
   overview,
+  solvedSummary,
+  statusFrom,
 } from './progress-stats'
 import type { Difficulty, ExerciseSummary, Language, Submission } from './types'
 
@@ -162,5 +164,22 @@ describe('progress-stats', () => {
     expect(formatDay(new Date(2026, 10, 19, 1, 0).toISOString(), now)).toBe('hoy')
     expect(formatDay(new Date(2026, 10, 18, 23, 59).toISOString(), now)).toBe('ayer')
     expect(formatDay(new Date(2026, 9, 31, 12, 0).toISOString(), now)).toBe('31 oct')
+  })
+})
+
+describe('list summary', () => {
+  it('status_from_best_scores', () => {
+    const best = new Map([['a', 100], ['b', 40]])
+    expect(statusFrom(best, 'a')).toBe('solved')
+    expect(statusFrom(best, 'b')).toBe('attempted')
+    expect(statusFrom(best, 'c')).toBe('new')
+  })
+
+  it('solved_summary_ignores_invalid_exercises_like_mi_progreso', () => {
+    const subs = [sub('a', 100, '2026-11-19T10:00:00Z'), sub('broken', 100, '2026-11-19T10:00:00Z')]
+    const list = [ex('a', 'T', 'easy'), ex('b', 'T', 'easy'), ex('broken', 'T', null, ['x'])]
+    expect(solvedSummary(subs, list)).toEqual({ solved: 1, total: 2 })
+    const o = overview(subs, list)
+    expect([o.solved, o.total]).toEqual([1, 2])
   })
 })
