@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use super::export::{export_document, render, ExportFormat};
@@ -50,10 +50,12 @@ pub async fn progress_export(
     let store = progress.inner().clone();
     run_blocking(move || {
         let extension = format.extension();
-        let picked = app
-            .dialog()
-            .file()
-            .set_title("Exportar progreso")
+        let mut dialog = app.dialog().file().set_title("Exportar progreso");
+        // Without a starting folder macOS shows an empty "Where" and no Save.
+        if let Ok(documents) = app.path().document_dir() {
+            dialog = dialog.set_directory(documents);
+        }
+        let picked = dialog
             .set_file_name(format!("codearena-progress.{extension}"))
             .add_filter(extension.to_uppercase(), &[extension])
             .blocking_save_file();
