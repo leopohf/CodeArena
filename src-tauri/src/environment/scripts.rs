@@ -115,6 +115,7 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::{Path, PathBuf};
+    #[cfg(unix)]
     use std::process::Command;
 
     fn scripts_dir() -> PathBuf {

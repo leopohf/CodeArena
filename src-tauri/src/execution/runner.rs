@@ -591,6 +591,7 @@ pub fn run(
 mod tests {
     use super::*;
     use serde_json::json;
+    #[cfg(unix)]
     use std::time::Duration;
 
     #[cfg(unix)]

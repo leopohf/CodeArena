@@ -266,7 +266,7 @@ impl PtyManager {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn len(&self) -> usize {
         lock(&self.sessions).len()
     }

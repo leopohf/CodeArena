@@ -7,17 +7,22 @@
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
+#[cfg(unix)]
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use crate::error::{AppError, AppResult};
 
+#[cfg(unix)]
 const SHELL_MARKER: &str = "__CODEARENA__";
+#[cfg(unix)]
 const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Time to collect the shell's output after it exits.
+#[cfg(unix)]
 const SHELL_GRACE: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -54,6 +59,7 @@ pub fn find_in_path(name: &str, path: &OsStr) -> Option<PathBuf> {
 }
 
 /// The path printed after the last marker; shell start-up noise is ignored.
+#[cfg(unix)]
 pub fn parse_login_shell_output(out: &str) -> Option<PathBuf> {
     let (_, after) = out.rsplit_once(SHELL_MARKER)?;
     let path = after.lines().next().unwrap_or("").trim();
@@ -221,6 +227,7 @@ pub fn stable_path(path: &Path) -> Option<PathBuf> {
 /// directory is resolved inside the shell because version managers (fnm)
 /// expose tools through per-shell symlinks that vanish when the shell exits.
 /// `name` is one of [`Tool::command`], never user input.
+#[cfg(unix)]
 pub fn shell_script(name: &str) -> String {
     // Parameter expansion instead of dirname/basename: no external commands.
     format!(
@@ -228,11 +235,13 @@ pub fn shell_script(name: &str) -> String {
     )
 }
 
+#[cfg(unix)]
 const LOOKUP_VAR: &str = "CODEARENA_LOOKUP";
 
 /// Arguments (and an environment variable) for asking `shell` where `name`
 /// is. fish does not speak POSIX sh: it loads its configuration (and with it
 /// the PATH of fnm, nvm…) and then runs the script with `/bin/sh`.
+#[cfg(unix)]
 pub fn login_shell_command(
     shell: &Path,
     name: &str,
@@ -433,6 +442,7 @@ mod tests {
         assert_eq!(merge_windows_path("", ""), "");
     }
 
+    #[cfg(unix)]
     #[test]
     fn fish_runs_the_lookup_through_sh() {
         let posix = login_shell_command(Path::new("/bin/zsh"), "node");
@@ -480,6 +490,7 @@ mod tests {
         assert_eq!(find_in_path("node", &path_of(&[empty.path()])), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn parses_marker_after_shell_noise() {
         assert_eq!(

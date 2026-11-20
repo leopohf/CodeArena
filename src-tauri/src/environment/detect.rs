@@ -178,9 +178,11 @@ pub fn detect(overrides: &ToolOverrides) -> EnvironmentStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
+    #[cfg(unix)]
+    use std::{fs, path::Path};
 
+    #[cfg(unix)]
     use crate::execution::tools::ToolOverrides;
 
     #[test]
