@@ -15,6 +15,7 @@
   } from '../lib/api'
   import { createAutosave, settle, type Autosave, type SaveStatus } from '../lib/autosave'
   import { renderStatement } from '../lib/markdown'
+  import { PANEL_MIN, clampPanelHeight, loadPanelHeight, savePanelHeight } from '../lib/panel-size'
   import { actionFor, shortcutContext, shortcutLabel } from '../lib/shortcuts'
   import {
     LANGUAGE_LABEL,
@@ -38,8 +39,7 @@
   let notice = $state<string | null>(null)
   let busy = $state(false)
   let languageSelect = $state<HTMLSelectElement>()
-  // Results panel and the last run.
-  let panelOpen = $state(false)
+  // The last run.
   let running = $state(false)
   let report = $state<RunReport | null>(null)
   let runError = $state<string | null>(null)
@@ -47,6 +47,11 @@
   // is opened and then stays mounted, so the shell survives tab switches.
   let tab = $state<'cases' | 'terminal'>('cases')
   let terminalLoad = $state<Promise<typeof import('../components/Terminal.svelte')> | null>(null)
+  // The panel is always shown; dragging its top edge sets its height.
+  let panelHeight = $state(loadPanelHeight(localStorage))
+  // Height shared by the editor and the panel, measured from the layout.
+  let bodyHeight = $state(0)
+  const shownHeight = $derived(bodyHeight > 0 ? clampPanelHeight(panelHeight, bodyHeight) : panelHeight)
 
   const statementHtml = $derived(exercise ? renderStatement(exercise.statement) : '')
 
@@ -141,7 +146,6 @@
       // The run uses the file on disk; if saving fails, the save error stays
       // visible in the editor bar and nothing is run.
       if (!(await settle(autosave))) return
-      panelOpen = true
       tab = 'cases'
       runError = null
       currentRun = nextRunId()
@@ -168,14 +172,50 @@
     terminalLoad ??= import('../components/Terminal.svelte')
   }
 
+  function resizePanel(height: number) {
+    panelHeight = clampPanelHeight(height, bodyHeight)
+  }
+
+  let drag = $state<{ y: number; height: number } | null>(null)
+
+  function startDrag(event: PointerEvent) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    drag = { y: event.clientY, height: shownHeight }
+  }
+
+  function moveDrag(event: PointerEvent) {
+    if (drag) resizePanel(drag.height + drag.y - event.clientY)
+  }
+
+  function endDrag() {
+    if (!drag) return
+    drag = null
+    savePanelHeight(localStorage, panelHeight)
+  }
+
+  // Up and Down move the edge, Home and End take it to either limit.
+  function onSplitterKeydown(event: KeyboardEvent) {
+    const steps: Record<string, number> = {
+      ArrowUp: shownHeight + 24,
+      ArrowDown: shownHeight - 24,
+      Home: bodyHeight,
+      End: PANEL_MIN,
+    }
+    if (!(event.key in steps)) return
+    event.preventDefault()
+    resizePanel(steps[event.key])
+    savePanelHeight(localStorage, panelHeight)
+  }
+
   // Captured before the editor sees it: CodeMirror binds Mod-Enter itself.
   function onKeydown(event: KeyboardEvent) {
     const action = actionFor(event, shortcutContext(event))
     if (action === null || action === 'settings') return
     event.preventDefault()
     event.stopPropagation()
-    if (action === 'togglePanel') panelOpen = !panelOpen
-    else void run(action)
+    void run(action)
   }
 
   onMount(() => {
@@ -219,20 +259,6 @@
       <div class="actions">
         <button
           type="button"
-          class="button toggle"
-          aria-pressed={panelOpen}
-          aria-keyshortcuts="Meta+J Control+J"
-          title="Mostrar u ocultar resultados (⌘J / Ctrl+J)"
-          onclick={() => (panelOpen = !panelOpen)}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <line x1="3" y1="15" x2="21" y2="15" />
-          </svg>
-          Resultados
-        </button>
-        <button
-          type="button"
           class="button secondary"
           disabled={running || busy}
           onclick={() => run('run')}
@@ -268,7 +294,7 @@
     {#if notice}
       <p class="banner" role="alert">{notice}</p>
     {/if}
-    <div class="body">
+    <div class="body" bind:clientHeight={bodyHeight}>
       <div class="workspace">
         <section class="statement" aria-label="Enunciado">
           <h2>{exercise.title}</h2>
@@ -292,7 +318,26 @@
           <CodeEditor value={code} {language} onchange={(text) => autosave?.schedule(text)} />
         </section>
       </div>
-      <section class="panel" class:closed={!panelOpen} aria-label="Panel de resultados">
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div
+        class="splitter"
+        class:dragging={drag !== null}
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Altura del panel de resultados y terminal"
+        aria-controls="panel"
+        aria-valuemin={PANEL_MIN}
+        aria-valuemax={Math.max(PANEL_MIN, bodyHeight)}
+        aria-valuenow={shownHeight}
+        tabindex="0"
+        title="Arrastra para cambiar la altura"
+        onpointerdown={startDrag}
+        onpointermove={moveDrag}
+        onpointerup={endDrag}
+        onpointercancel={endDrag}
+        onkeydown={onSplitterKeydown}
+      ></div>
+      <section class="panel" id="panel" style:height="{shownHeight}px" aria-label="Panel de resultados">
         <!-- svelte-ignore a11y_interactive_supports_focus -->
         <div class="toolbar" role="tablist" aria-label="Paneles" onkeydown={onTabKeydown}>
           <button
@@ -351,7 +396,7 @@
             aria-labelledby="tab-terminal"
           >
             {#await terminalLoad then { default: Terminal }}
-              <Terminal target={{ kind: 'exercise', id }} active={panelOpen && tab === 'terminal'} />
+              <Terminal target={{ kind: 'exercise', id }} active={tab === 'terminal'} />
             {:catch}
               <p class="pane-error" role="alert">No se pudo cargar la terminal.</p>
             {/await}
@@ -444,14 +489,6 @@
   .button:disabled {
     opacity: 0.55;
     cursor: default;
-  }
-  .toggle {
-    background: transparent;
-    color: var(--text-muted);
-  }
-  .toggle[aria-pressed='true'] {
-    background: var(--selected);
-    color: var(--text);
   }
   .secondary {
     border-color: var(--border-strong);
@@ -579,18 +616,34 @@
   .save-state.error {
     color: var(--err-text);
   }
+  /* The panel's top edge; its hit area is taller than the 1 px line. */
+  .splitter {
+    flex: none;
+    position: relative;
+    height: 1px;
+    background: var(--border);
+    cursor: row-resize;
+    touch-action: none;
+    z-index: 1;
+  }
+  .splitter::before {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .splitter:hover,
+  .splitter.dragging,
+  .splitter:focus-visible {
+    outline: none;
+    background: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
   .panel {
-    height: 264px;
-    flex: 0 0 264px;
+    flex: none;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    border-top: 1px solid var(--border);
     background: var(--bg-sidebar);
-  }
-  /* Hidden, not removed: the terminal session survives closing the panel. */
-  .panel.closed {
-    display: none;
   }
   .toolbar {
     display: flex;

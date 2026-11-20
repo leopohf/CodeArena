@@ -22,24 +22,22 @@ describe('actionFor', () => {
     expect(actionFor(key({ key: 'Enter', ctrlKey: true, shiftKey: true }), linux)).toBe('submit')
   })
 
-  it('mod_comma_and_mod_j', () => {
+  it('mod_comma_opens_settings', () => {
     expect(actionFor(key({ key: ',', metaKey: true }), mac)).toBe('settings')
-    expect(actionFor(key({ key: 'j', metaKey: true }), mac)).toBe('togglePanel')
-    expect(actionFor(key({ key: 'J', ctrlKey: true }), linux)).toBe('togglePanel')
-    expect(actionFor(key({ key: 'j', metaKey: true, altKey: true }), mac)).toBeNull()
+    expect(actionFor(key({ key: ',', metaKey: true, altKey: true }), mac)).toBeNull()
+    // The panel is always visible: Mod+J no longer toggles it.
+    expect(actionFor(key({ key: 'j', metaKey: true }), mac)).toBeNull()
   })
 
   it('ctrl_enter_in_terminal_on_linux_goes_to_the_shell', () => {
     const ctx = { ...linux, inTerminal: true }
     expect(actionFor(key({ key: 'Enter', ctrlKey: true }), ctx)).toBeNull()
-    expect(actionFor(key({ key: 'j', ctrlKey: true }), ctx)).toBeNull()
     expect(actionFor(key({ key: ',', ctrlKey: true }), ctx)).toBe('settings')
   })
 
   it('cmd_enter_in_terminal_on_mac_runs', () => {
     const ctx = { ...mac, inTerminal: true }
     expect(actionFor(key({ key: 'Enter', metaKey: true }), ctx)).toBe('run')
-    expect(actionFor(key({ key: 'j', metaKey: true }), ctx)).toBe('togglePanel')
   })
 
   it('nothing_while_a_modal_is_open', () => {
