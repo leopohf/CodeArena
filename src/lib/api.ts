@@ -61,6 +61,11 @@ export function resizePty(session: number, cols: number, rows: number): Promise<
   return invoke('pty_resize', { session, cols, rows })
 }
 
+/** The terminal has drawn `bytes` of output; the backend pauses reading otherwise. */
+export function ackPty(session: number, bytes: number): Promise<void> {
+  return invoke('pty_ack', { session, bytes })
+}
+
 export function killPty(session: number): Promise<void> {
   return invoke('pty_kill', { session })
 }

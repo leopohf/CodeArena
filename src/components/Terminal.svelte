@@ -4,7 +4,7 @@
   import { FitAddon } from '@xterm/addon-fit'
   import { WebglAddon } from '@xterm/addon-webgl'
   import '@xterm/xterm/css/xterm.css'
-  import { killPty, resizePty, spawnPty, writePty } from '../lib/api'
+  import { ackPty, killPty, resizePty, spawnPty, writePty } from '../lib/api'
   import { terminalTheme } from '../lib/terminal-theme'
   import type { AppErrorPayload } from '../lib/types'
 
@@ -57,8 +57,20 @@
     }
   }
 
+  // Output drawn before spawnPty resolved, acknowledged once the id is known.
+  let unacked = 0
+
+  function acknowledge(bytes: number) {
+    if (session === null) {
+      unacked += bytes
+      return
+    }
+    void ackPty(session, bytes).catch(() => {})
+  }
+
   async function start() {
     if (!term) return
+    unacked = 0
     exited = false
     spawnError = null
     const opened = term
@@ -69,7 +81,9 @@
         cols,
         rows,
         (bytes) => {
-          if (!destroyed) opened.write(bytes)
+          // Acknowledge once xterm has parsed it: the backend stops reading
+          // while too much output is in flight, which slows a runaway program.
+          if (!destroyed) opened.write(bytes, () => acknowledge(bytes.length))
         },
         () => {
           if (destroyed) return
@@ -82,7 +96,12 @@
         void killPty(info.session).catch(() => {})
         return
       }
-      session = info.session
+      // The shell may already have exited while it was starting.
+      if (!exited) session = info.session
+      if (session !== null && unacked > 0) {
+        void ackPty(session, unacked).catch(() => {})
+        unacked = 0
+      }
       shell = info.shell
       cwd = info.cwd
       // The panel may have changed size while the shell was starting.
