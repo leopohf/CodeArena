@@ -4,6 +4,7 @@ mod error;
 mod execution;
 mod exercises;
 mod files;
+mod progress;
 mod pty;
 mod state;
 
@@ -15,6 +16,7 @@ use tauri::{App, Manager, RunEvent, WindowEvent};
 
 use crate::config::{default_folder, initial_config};
 use crate::exercises::samples::prepare_folder;
+use crate::progress::store::ProgressStore;
 use crate::pty::manager::PtyManager;
 use crate::state::AppState;
 
@@ -75,6 +77,7 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = prepare_folder(&config.exercises_folder, &samples) {
         eprintln!("Could not prepare the exercises folder: {e}");
     }
+    app.manage(ProgressStore::new(&paths.app_data_dir()?));
     app.manage(PtyManager::default());
     app.manage(AppState {
         config: Mutex::new(config),
