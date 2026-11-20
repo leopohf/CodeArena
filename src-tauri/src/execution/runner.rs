@@ -532,12 +532,13 @@ pub fn run(
         mode,
         reveal_hidden,
     );
-    // The program died on its own (out of memory, System.exit…): say so on
-    // the first case it never finished.
-    if !process.timed_out && process.exit_code != Some(0) {
+    // The program ended on its own before every case ran (out of memory,
+    // System.exit, process.exit…): say so on the first case it never finished.
+    if !process.timed_out {
         if let Some(case) = results.iter_mut().find(|c| c.status == CaseStatus::NotRun) {
             case.status = CaseStatus::Error;
             case.message = Some(match process.exit_code {
+                Some(0) => "El programa terminó antes de completar los casos. ¿Llamas a System.exit o process.exit?".to_string(),
                 Some(code) => format!("El programa terminó inesperadamente (código {code})"),
                 None => "El programa terminó inesperadamente".to_string(),
             });
@@ -1093,6 +1094,28 @@ cases:
         let r = submit(d.path(), Language::Java);
         assert_eq!(r.outcome, Outcome::Completed, "{:?}", r.compile_output);
         assert_eq!(r.cases[0].status, CaseStatus::Passed, "{:?}", r.cases[0]);
+    }
+
+    #[test]
+    fn exit_zero_mid_run_is_explained() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("solution.ts", &ts_f("process.exit(0)"))]);
+        let r = run(
+            d.path(),
+            "e",
+            Language::Typescript,
+            RunMode::Run,
+            false,
+            &ToolOverrides::default(),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        let first = &r.cases[0];
+        assert_eq!(first.status, CaseStatus::Error, "{first:?}");
+        let message = first.message.as_deref().unwrap_or("");
+        assert!(message.contains("process.exit"), "{message}");
     }
 
     #[test]
