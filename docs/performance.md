@@ -11,6 +11,7 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 | 2026-11-19 | 3 — exercise screen | macOS x86_64 | 4.4 MB | 4.7 MB | ≈ 97 MB RSS · 78–80 MB footprint | 0.72–0.73 s (first launch after build: 1.40 s) |
 | 2026-11-19 | 4 — test execution | macOS x86_64 | 4.5 MB | 4.8 MB | ≈ 102–110 MB RSS · 78–80 MB footprint | 0.71–0.72 s (first launch after build: 1.49 s) |
 | 2026-11-19 | 5 — terminal | macOS x86_64 | 4.7 MB | 5.0 MB | 81–85 MB on the exercise screen · 98–105 MB with one terminal open | — |
+| 2026-11-20 | 7 — environment | macOS x86_64 | 5.0 MB | 5.3 MB | 69–74 MB on the list (environment detection runs after the first paint) | — |
 
 ### How it is measured
 
