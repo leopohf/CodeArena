@@ -78,7 +78,9 @@ fn copy_dir(source: &Path, target: &Path) -> AppResult<()> {
         let file_type = entry.file_type()?;
         if file_type.is_dir() {
             copy_dir(&path, &target.join(entry.file_name()))?;
-        } else if file_type.is_file() {
+        } else if file_type.is_file() || (file_type.is_symlink() && path.is_file()) {
+            // A link to a file is copied as that file (fs::copy follows it);
+            // links to folders are skipped, so a loop cannot recurse forever.
             fs::copy(&path, target.join(entry.file_name()))?;
         }
     }
@@ -129,6 +131,22 @@ mod tests {
         assert!(folder.join("a").join(EXERCISE_FILE).is_file());
         assert!(!folder.join("junk").exists());
         assert!(!staging.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinked_sample_files_are_copied_as_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let samples = dir.path().join("samples");
+        let shared = dir.path().join("shared.yaml");
+        fs::write(&shared, "contenido").unwrap();
+        fs::create_dir_all(samples.join("a")).unwrap();
+        std::os::unix::fs::symlink(&shared, samples.join("a").join(EXERCISE_FILE)).unwrap();
+        let folder = dir.path().join("CodeArena");
+        prepare_folder(&folder, &samples).unwrap();
+        let copied = folder.join("a").join(EXERCISE_FILE);
+        assert!(!copied.symlink_metadata().unwrap().file_type().is_symlink());
+        assert_eq!(fs::read_to_string(copied).unwrap(), "contenido");
     }
 
     #[test]
