@@ -30,7 +30,12 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             config::commands::config_get,
+            config::commands::config_clear_tool_path,
+            config::commands::config_pick_exercises_folder,
+            config::commands::config_pick_java_home,
+            config::commands::config_pick_node,
             config::commands::config_set_language,
+            config::commands::config_set_name,
             execution::commands::solution_run,
             exercises::commands::exercise_get,
             exercises::commands::exercises_list,
