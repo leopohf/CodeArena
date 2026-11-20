@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
+  import {
+    autocompletion,
+    closeBrackets,
+    closeBracketsKeymap,
+    completionKeymap,
+  } from '@codemirror/autocomplete'
   import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
   import { java } from '@codemirror/lang-java'
   import { javascript } from '@codemirror/lang-javascript'
@@ -21,6 +26,7 @@
     lineNumbers,
   } from '@codemirror/view'
   import { tags as t } from '@lezer/highlight'
+  import { javaCompletion } from '../lib/java-completion'
   import type { Language } from '../lib/types'
 
   let {
@@ -60,10 +66,24 @@
     '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--text-muted)' },
     '.cm-matchingBracket': { backgroundColor: 'var(--selected)', outline: '1px solid var(--border-strong)' },
     '&.cm-focused': { outline: 'none' },
+    '.cm-tooltip.cm-tooltip-autocomplete': {
+      backgroundColor: 'var(--surface-raised)',
+      border: '1px solid var(--border)',
+      borderRadius: 'var(--radius)',
+      overflow: 'hidden',
+    },
+    '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)', maxHeight: '14em' },
+    '.cm-tooltip-autocomplete > ul > li': { padding: '2px 10px', color: 'var(--text)' },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+      backgroundColor: 'var(--selected)',
+      color: 'var(--text)',
+    },
+    '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--accent)', fontWeight: '600' },
+    '.cm-completionDetail': { color: 'var(--text-muted)', fontStyle: 'normal' },
   })
 
   function languageSupport(lang: Language) {
-    return lang === 'java' ? java() : javascript({ typescript: true })
+    return lang === 'java' ? [java(), javaCompletion] : javascript({ typescript: true })
   }
 
   onMount(() => {
@@ -81,9 +101,10 @@
           indentUnit.of(language === 'java' ? '    ' : '  '),
           bracketMatching(),
           closeBrackets(),
+          autocompletion(),
           syntaxHighlighting(highlight),
           languageSlot.of(languageSupport(language)),
-          keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+          keymap.of([...closeBracketsKeymap, ...completionKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           theme,
           EditorView.contentAttributes.of({ 'aria-label': 'Código de la solución' }),
           EditorView.updateListener.of((update) => {
