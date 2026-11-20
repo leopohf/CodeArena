@@ -2,6 +2,7 @@
 
 use std::io::Read;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -79,9 +80,20 @@ pub fn run_process(command: Command, timeout: Duration) -> AppResult<ProcessResu
 
 /// [`run_process`] that also stops a process whose `watch` file stops growing.
 pub fn run_watched(
+    command: Command,
+    timeout: Duration,
+    watch: Option<Watch<'_>>,
+) -> AppResult<ProcessResult> {
+    run_cancellable(command, timeout, watch, &AtomicBool::new(false))
+}
+
+/// [`run_watched`] that kills the process group as soon as `cancel` is set
+/// and returns [`AppError::Cancelled`].
+pub fn run_cancellable(
     mut command: Command,
     timeout: Duration,
     watch: Option<Watch<'_>>,
+    cancel: &AtomicBool,
 ) -> AppResult<ProcessResult> {
     command
         .stdin(Stdio::null())
@@ -121,6 +133,11 @@ pub fn run_watched(
                 watched_len = len;
                 stall_deadline = Some(Instant::now() + w.per_case);
             }
+        }
+        if cancel.load(Ordering::Relaxed) {
+            kill_tree(&mut child);
+            let _ = child.wait();
+            return Err(AppError::Cancelled);
         }
         let now = Instant::now();
         if now >= deadline || stall_deadline.is_some_and(|d| now >= d) {
@@ -376,6 +393,7 @@ pub fn run(
     mode: RunMode,
     reveal_hidden: bool,
     overrides: &ToolOverrides,
+    cancel: &AtomicBool,
 ) -> AppResult<RunReport> {
     let started = Instant::now();
     let exercise = load(folder, id)?;
@@ -488,7 +506,7 @@ pub fn run(
         startup: Duration::from_millis(STARTUP_ALLOWANCE_MS),
         per_case: Duration::from_millis(limit_ms + CASE_SLACK_MS),
     };
-    let process = run_watched(command, run_timeout, Some(watch))?;
+    let process = run_cancellable(command, run_timeout, Some(watch), cancel)?;
     let lines = fs::read_to_string(&results).unwrap_or_default();
 
     let load_error = lines
@@ -600,6 +618,29 @@ mod tests {
         assert!(!r.timed_out);
         assert!(r.truncated);
         assert!(r.output.len() <= OUTPUT_CAP);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cancelled_run_stops_at_once() {
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = cancel.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        });
+        let start = std::time::Instant::now();
+        let r = run_cancellable(sh("sleep 30"), Duration::from_secs(60), None, &cancel);
+        assert!(
+            matches!(r, Err(AppError::Cancelled)),
+            "{:?}",
+            r.map(|p| p.output)
+        );
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            start.elapsed()
+        );
     }
 
     #[cfg(unix)]
@@ -814,6 +855,7 @@ cases:
             RunMode::Submit,
             false,
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         )
         .unwrap()
     }
@@ -969,6 +1011,7 @@ cases:
             RunMode::Run,
             false,
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         )
         .unwrap();
         assert_eq!(r.total, 2);
@@ -1065,6 +1108,7 @@ cases:
             RunMode::Submit,
             false,
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         )
         .unwrap();
         assert!(!r.revealed);
@@ -1084,6 +1128,7 @@ cases:
             RunMode::Submit,
             true,
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         )
         .unwrap();
         assert!(r.revealed);
@@ -1104,6 +1149,7 @@ cases:
             RunMode::Run,
             false,
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         ) else {
             panic!("expected Validation");
         };
@@ -1117,6 +1163,7 @@ cases:
             RunMode::Submit,
             false,
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         ) else {
             panic!("expected Validation");
         };

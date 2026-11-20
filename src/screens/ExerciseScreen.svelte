@@ -7,6 +7,8 @@
     getConfig,
     getExercise,
     readSolution,
+    cancelRun,
+    nextRunId,
     runSolution,
     setLanguage,
     writeSolution,
@@ -128,6 +130,9 @@
     if (await savedBeforeLeaving()) onback()
   }
 
+  // The run in progress, cancelled if the student leaves the exercise.
+  let currentRun: number | null = null
+
   async function run(mode: RunMode) {
     if (running || busy || !exercise) return
     notice = null
@@ -139,7 +144,8 @@
       panelOpen = true
       tab = 'cases'
       runError = null
-      report = await runSolution(id, language, mode)
+      currentRun = nextRunId()
+      report = await runSolution(currentRun, id, language, mode)
     } catch (e) {
       report = null
       runError = message(e)
@@ -178,6 +184,7 @@
   })
 
   onDestroy(() => {
+    if (running && currentRun !== null) void cancelRun(currentRun).catch(() => {})
     void autosave?.flush()
   })
 </script>

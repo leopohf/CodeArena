@@ -42,8 +42,21 @@ export function setLanguage(language: Language): Promise<void> {
   return invoke('config_set_language', { language })
 }
 
-export function runSolution(id: string, language: Language, mode: RunMode): Promise<RunReport> {
-  return invoke('solution_run', { id, language, mode })
+let lastRun = 0
+
+/** A new id for runSolution, to cancel that run later. */
+export function nextRunId(): number {
+  lastRun = (lastRun + 1) % 0xffffffff
+  return lastRun
+}
+
+export function runSolution(run: number, id: string, language: Language, mode: RunMode): Promise<RunReport> {
+  return invoke('solution_run', { run, id, language, mode })
+}
+
+/** Stops a run in progress; its promise rejects with kind "cancelled". */
+export function cancelRun(run: number): Promise<void> {
+  return invoke('solution_cancel', { run })
 }
 
 // Progress (progress/commands.rs).

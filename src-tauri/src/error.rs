@@ -14,6 +14,9 @@ pub enum AppError {
     },
     #[error("{0}")]
     Config(String),
+    /// The student stopped it (for example, by leaving the exercise).
+    #[error("Ejecución cancelada")]
+    Cancelled,
     /// A problem with an exercise or with data sent by the frontend.
     #[error("{0}")]
     Validation(String),
@@ -67,6 +70,7 @@ impl AppError {
             AppError::Io(_) | AppError::IoContext { .. } => "io",
             AppError::Config(_) => "config",
             AppError::Validation(_) => "validation",
+            AppError::Cancelled => "cancelled",
         }
     }
 }

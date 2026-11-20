@@ -43,6 +43,7 @@ pub fn run() {
             config::commands::config_set_name,
             environment::commands::environment_install_command,
             environment::commands::environment_status,
+            execution::commands::solution_cancel,
             execution::commands::solution_run,
             exercises::commands::exercise_get,
             exercises::commands::exercises_list,
@@ -104,6 +105,9 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         &paths.app_data_dir()?,
     )));
     app.manage(PtyManager::default());
+    app.manage(std::sync::Arc::new(
+        crate::execution::commands::RunRegistry::default(),
+    ));
     if let Some(window) = app.get_webview_window("main") {
         apply_to_window(&window, config.appearance.theme);
         // If the page never finishes loading, show the window anyway.

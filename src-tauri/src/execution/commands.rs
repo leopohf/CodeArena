@@ -1,11 +1,13 @@
 //! Tauri command to run a solution against its test cases.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use tauri::State;
 
 use super::report::{CaseResult, Outcome, RunMode, RunReport};
-use super::runner::run;
+use super::runner::run as run_exercise;
 use super::tools::ToolOverrides;
 use crate::blocking::run_blocking;
 use crate::error::{AppResult, Context};
@@ -73,10 +75,41 @@ pub fn record_submission(
     }
 }
 
+/// Cancel flags of the runs in progress, by the id the frontend chose.
+#[derive(Default)]
+pub struct RunRegistry(Mutex<HashMap<u32, Arc<AtomicBool>>>);
+
+impl RunRegistry {
+    fn runs(&self) -> std::sync::MutexGuard<'_, HashMap<u32, Arc<AtomicBool>>> {
+        self.0.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub fn start(&self, run: u32) -> Arc<AtomicBool> {
+        let flag = Arc::new(AtomicBool::new(false));
+        self.runs().insert(run, flag.clone());
+        flag
+    }
+
+    pub fn cancel(&self, run: u32) {
+        if let Some(flag) = self.runs().get(&run) {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub fn finish(&self, run: u32) {
+        self.runs().remove(&run);
+    }
+}
+
+/// `run` identifies this execution for [`solution_cancel`]. A cancelled run
+/// is not recorded as a submission.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn solution_run(
     state: State<'_, AppState>,
     progress: State<'_, Arc<ProgressStore>>,
+    runs: State<'_, Arc<RunRegistry>>,
+    run: u32,
     id: String,
     language: Language,
     mode: RunMode,
@@ -85,9 +118,11 @@ pub async fn solution_run(
     let overrides = ToolOverrides::from(&config);
     let folder = config.exercises_folder;
     let store = progress.inner().clone();
-    run_blocking(move || {
+    let registry = runs.inner().clone();
+    let cancel = registry.start(run);
+    let result = run_blocking(move || {
         let reveal = should_reveal(&store, &id, mode);
-        let mut report = run(&folder, &id, language, mode, reveal, &overrides)?;
+        let mut report = run_exercise(&folder, &id, language, mode, reveal, &overrides, &cancel)?;
         finalize_reveal(&mut report);
         // A compile error is not a submission: nothing ran.
         let ran = matches!(report.outcome, Outcome::Completed | Outcome::TimedOut);
@@ -99,7 +134,9 @@ pub async fn solution_run(
         }
         Ok(report)
     })
-    .await
+    .await;
+    registry.finish(run);
+    result
 }
 
 #[cfg(test)]
@@ -173,13 +210,31 @@ mod tests {
     }
 
     #[test]
+    fn cancel_sets_the_flag_of_that_run_only() {
+        let runs = RunRegistry::default();
+        let first = runs.start(1);
+        let second = runs.start(2);
+        runs.cancel(2);
+        assert!(!first.load(Ordering::Relaxed));
+        assert!(second.load(Ordering::Relaxed));
+        runs.finish(2);
+        // Cancelling a finished or unknown run is harmless.
+        runs.cancel(2);
+        runs.cancel(99);
+        assert!(!first.load(Ordering::Relaxed));
+    }
+
+    #[test]
     fn progress_failure_is_explained_in_spanish() {
         let (_dir, store) = broken_store();
         let mut r = report(50);
         record_submission(&store, &mut r, "two-sum", "Suma".into(), Language::Java);
         let message = r.progress_error.unwrap();
         assert!(!message.contains("os error"), "{message}");
-        assert!(message.ends_with("ya existe un archivo con ese nombre."), "{message}");
+        assert!(
+            message.ends_with("ya existe un archivo con ese nombre."),
+            "{message}"
+        );
     }
 
     #[test]
@@ -208,4 +263,9 @@ mod tests {
         finalize_reveal(&mut r);
         assert!(r.revealed && r.cases[1].input.is_some());
     }
+}
+
+#[tauri::command]
+pub fn solution_cancel(runs: State<'_, Arc<RunRegistry>>, run: u32) {
+    runs.cancel(run);
 }
