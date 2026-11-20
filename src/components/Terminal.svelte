@@ -2,7 +2,6 @@
   import { onMount } from 'svelte'
   import { Terminal } from '@xterm/xterm'
   import { FitAddon } from '@xterm/addon-fit'
-  import { WebglAddon } from '@xterm/addon-webgl'
   import '@xterm/xterm/css/xterm.css'
   import { ackPty, killPty, resizePty, spawnPty, writePty } from '../lib/api'
   import { terminalTheme } from '../lib/terminal-theme'
@@ -153,16 +152,22 @@
     document.fonts
       .load('13px "JetBrains Mono Variable"')
       .catch(() => {})
-      .then(() => {
+      .then(async () => {
         if (destroyed) return
         opened.open(element)
+        // Loaded separately so that any failure (no WebGL, a module that does
+        // not evaluate) leaves xterm on its DOM renderer instead of breaking
+        // the whole terminal.
         try {
+          const { WebglAddon } = await import('@xterm/addon-webgl')
+          if (destroyed) return
           const webgl = new WebglAddon()
           webgl.onContextLoss(() => webgl.dispose())
           opened.loadAddon(webgl)
         } catch {
-          // No WebGL: xterm keeps its DOM renderer.
+          // xterm keeps its DOM renderer.
         }
+        if (destroyed) return
         refit()
         observer.observe(element)
         void start()
