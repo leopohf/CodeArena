@@ -6,6 +6,7 @@ use tauri::State;
 
 use super::report::{CaseResult, Outcome, RunMode, RunReport};
 use super::runner::run;
+use super::tools::ToolOverrides;
 use crate::blocking::run_blocking;
 use crate::error::AppResult;
 use crate::exercises::detail::load;
@@ -80,11 +81,13 @@ pub async fn solution_run(
     language: Language,
     mode: RunMode,
 ) -> AppResult<RunReport> {
-    let folder = state.config().exercises_folder;
+    let config = state.config();
+    let overrides = ToolOverrides::from(&config);
+    let folder = config.exercises_folder;
     let store = progress.inner().clone();
     run_blocking(move || {
         let reveal = should_reveal(&store, &id, mode);
-        let mut report = run(&folder, &id, language, mode, reveal)?;
+        let mut report = run(&folder, &id, language, mode, reveal, &overrides)?;
         finalize_reveal(&mut report);
         // A compile error is not a submission: nothing ran.
         let ran = matches!(report.outcome, Outcome::Completed | Outcome::TimedOut);

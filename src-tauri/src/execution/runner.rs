@@ -13,7 +13,7 @@ use std::path::Path;
 
 use super::compare::{score, values_match};
 use super::report::{CaseResult, CaseStatus, Outcome, RunMode, RunReport};
-use super::tools::{check_node, missing_message, resolve, Tool};
+use super::tools::{check_node, missing_message, resolve, Tool, ToolOverrides};
 use super::{cases_json, java, typescript, CASES_FILE};
 use crate::error::{AppError, AppResult};
 use crate::exercises::detail::{exercise_dir, load};
@@ -375,6 +375,7 @@ pub fn run(
     lang: Language,
     mode: RunMode,
     reveal_hidden: bool,
+    overrides: &ToolOverrides,
 ) -> AppResult<RunReport> {
     let started = Instant::now();
     let exercise = load(folder, id)?;
@@ -421,8 +422,8 @@ pub fn run(
 
     let mut command = match lang {
         Language::Java => {
-            let javac = resolve(Tool::Javac)?;
-            let java_bin = resolve(Tool::Java)?;
+            let javac = resolve(Tool::Javac, overrides)?;
+            let java_bin = resolve(Tool::Java, overrides)?;
             fs::write(
                 dir.join(java::RUNNER_FILE),
                 java::runner_source(&exercise.function)?,
@@ -463,7 +464,7 @@ pub fn run(
             command
         }
         Language::Typescript => {
-            let node = resolve(Tool::Node)?;
+            let node = resolve(Tool::Node, overrides)?;
             check_node(&node)?;
             fs::write(
                 dir.join(typescript::RUNNER_FILE),
@@ -806,7 +807,15 @@ cases:
     }
 
     fn submit(dir: &Path, lang: Language) -> RunReport {
-        run(dir, "e", lang, RunMode::Submit, false).unwrap()
+        run(
+            dir,
+            "e",
+            lang,
+            RunMode::Submit,
+            false,
+            &ToolOverrides::default(),
+        )
+        .unwrap()
     }
 
     #[test]
@@ -953,7 +962,15 @@ cases:
             return;
         }
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return n * 2"))]);
-        let r = run(d.path(), "e", Language::Typescript, RunMode::Run, false).unwrap();
+        let r = run(
+            d.path(),
+            "e",
+            Language::Typescript,
+            RunMode::Run,
+            false,
+            &ToolOverrides::default(),
+        )
+        .unwrap();
         assert_eq!(r.total, 2);
         assert_eq!(r.score, None);
         assert_eq!(r.cases.iter().map(|c| c.number).collect::<Vec<_>>(), [1, 2]);
@@ -1041,7 +1058,15 @@ cases:
             return;
         }
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
-        let r = run(d.path(), "e", Language::Typescript, RunMode::Submit, false).unwrap();
+        let r = run(
+            d.path(),
+            "e",
+            Language::Typescript,
+            RunMode::Submit,
+            false,
+            &ToolOverrides::default(),
+        )
+        .unwrap();
         assert!(!r.revealed);
         assert!(r.cases[2].hidden && r.cases[2].input.is_none());
     }
@@ -1052,7 +1077,15 @@ cases:
             return;
         }
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
-        let r = run(d.path(), "e", Language::Typescript, RunMode::Submit, true).unwrap();
+        let r = run(
+            d.path(),
+            "e",
+            Language::Typescript,
+            RunMode::Submit,
+            true,
+            &ToolOverrides::default(),
+        )
+        .unwrap();
         assert!(r.revealed);
         let hidden = &r.cases[2];
         assert!(hidden.hidden, "still marked as a hidden case");
@@ -1064,17 +1097,27 @@ cases:
     #[test]
     fn missing_solution_and_cases_are_reported() {
         let d = exercise(DOUBLE, &[]);
-        let Err(crate::error::AppError::Validation(m)) =
-            run(d.path(), "e", Language::Java, RunMode::Run, false)
-        else {
+        let Err(crate::error::AppError::Validation(m)) = run(
+            d.path(),
+            "e",
+            Language::Java,
+            RunMode::Run,
+            false,
+            &ToolOverrides::default(),
+        ) else {
             panic!("expected Validation");
         };
         assert_eq!(m, "Todavía no hay solución en Solution.java");
         let no_cases = DOUBLE.split("cases:").next().unwrap().to_string();
         let d = exercise(&no_cases, &[("solution.ts", "")]);
-        let Err(crate::error::AppError::Validation(m)) =
-            run(d.path(), "e", Language::Typescript, RunMode::Submit, false)
-        else {
+        let Err(crate::error::AppError::Validation(m)) = run(
+            d.path(),
+            "e",
+            Language::Typescript,
+            RunMode::Submit,
+            false,
+            &ToolOverrides::default(),
+        ) else {
             panic!("expected Validation");
         };
         assert_eq!(m, "Este ejercicio no tiene casos de prueba");

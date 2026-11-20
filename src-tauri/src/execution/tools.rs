@@ -87,14 +87,107 @@ pub fn missing_message(tool: Tool) -> String {
     }
 }
 
+/// Paths the student forced in Settings; they win over any lookup.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ToolOverrides {
+    pub java_home: Option<PathBuf>,
+    pub node_path: Option<PathBuf>,
+}
+
+impl From<&crate::config::Config> for ToolOverrides {
+    fn from(c: &crate::config::Config) -> Self {
+        Self {
+            java_home: c.java_home.clone(),
+            node_path: c.node_path.clone(),
+        }
+    }
+}
+
+fn executable_name(name: &str) -> String {
+    if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    }
+}
+
+fn overridden(tool: Tool, overrides: &ToolOverrides) -> Option<PathBuf> {
+    match tool {
+        Tool::Javac | Tool::Java => overrides
+            .java_home
+            .as_ref()
+            .map(|home| home.join("bin").join(executable_name(tool.command()))),
+        Tool::Node => overrides.node_path.clone(),
+    }
+}
+
+/// A JDK root: it must contain `bin/javac` and `bin/java`.
+pub fn validate_java_home(dir: &Path) -> AppResult<()> {
+    let bin = dir.join("bin");
+    if bin.join(executable_name("javac")).is_file() && bin.join(executable_name("java")).is_file() {
+        Ok(())
+    } else {
+        Err(AppError::Validation(
+            "La carpeta elegida no contiene bin/javac: elige la carpeta raíz del JDK.".to_string(),
+        ))
+    }
+}
+
+pub fn validate_node(path: &Path) -> AppResult<()> {
+    let is_node = path
+        .file_name()
+        .and_then(OsStr::to_str)
+        .is_some_and(|n| n == "node" || n.eq_ignore_ascii_case("node.exe"));
+    if is_node && path.is_file() {
+        Ok(())
+    } else {
+        Err(AppError::Validation(
+            "El archivo elegido no es el ejecutable de Node.js.".to_string(),
+        ))
+    }
+}
+
+/// Machine PATH followed by user PATH, without empty or repeated entries.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn merge_windows_path(machine: &str, user: &str) -> String {
+    let mut seen: Vec<&str> = Vec::new();
+    for part in machine.split(';').chain(user.split(';')) {
+        let part = part.trim();
+        if !part.is_empty() && !seen.iter().any(|s| s.eq_ignore_ascii_case(part)) {
+            seen.push(part);
+        }
+    }
+    seen.join(";")
+}
+
+/// Forgets every cached path, so the next lookup sees newly installed tools.
+pub fn forget_all() {
+    cache()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clear();
+}
+
 fn cache() -> &'static Mutex<HashMap<Tool, PathBuf>> {
     static CACHE: OnceLock<Mutex<HashMap<Tool, PathBuf>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Absolute path of `tool`. Only successful lookups are cached, so installing
-/// a tool while the app runs is picked up on the next attempt.
-pub fn resolve(tool: Tool) -> AppResult<PathBuf> {
+/// Absolute path of `tool`. A forced path wins and is never cached. Only
+/// successful lookups are cached, so installing a tool while the app runs is
+/// picked up on the next attempt.
+pub fn resolve(tool: Tool, overrides: &ToolOverrides) -> AppResult<PathBuf> {
+    if let Some(path) = overridden(tool, overrides) {
+        return if path.is_file() {
+            Ok(path)
+        } else {
+            Err(AppError::Validation(format!(
+                "No se encontró {} en la ruta elegida en Ajustes: {}",
+                tool.command(),
+                path.display()
+            )))
+        };
+    }
     if let Some(path) = cache()
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -188,7 +281,24 @@ fn shell_output(shell: &OsStr, args: &[&str], timeout: Duration) -> Option<Strin
     Some(String::from_utf8_lossy(&out).into_owned())
 }
 
-#[cfg(not(unix))]
+/// On Windows the app keeps the PATH it started with; an installer updates
+/// the registry, so the current Machine and User PATH are read from there.
+#[cfg(windows)]
+fn from_login_shell(name: &str) -> Option<PathBuf> {
+    let script = "[Environment]::GetEnvironmentVariable('Path','Machine'); [Environment]::GetEnvironmentVariable('Path','User')";
+    let out = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut lines = text.lines();
+    let merged = merge_windows_path(lines.next().unwrap_or(""), lines.next().unwrap_or(""));
+    find_in_path(name, OsStr::new(&merged))
+}
+
+#[cfg(not(any(unix, windows)))]
 fn from_login_shell(_name: &str) -> Option<PathBuf> {
     None
 }
@@ -228,6 +338,66 @@ mod tests {
             fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
         }
         file
+    }
+
+    fn fake_jdk(root: &Path) {
+        let bin = root.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        fake_executable(&bin, if cfg!(windows) { "javac.exe" } else { "javac" });
+        fake_executable(&bin, if cfg!(windows) { "java.exe" } else { "java" });
+    }
+
+    #[test]
+    fn override_wins_over_lookup() {
+        let jdk = tempfile::tempdir().unwrap();
+        fake_jdk(jdk.path());
+        let n = tempfile::tempdir().unwrap();
+        let node = fake_executable(n.path(), "node");
+        let overrides = ToolOverrides {
+            java_home: Some(jdk.path().to_path_buf()),
+            node_path: Some(node.clone()),
+        };
+        let javac = resolve(Tool::Javac, &overrides).unwrap();
+        assert!(javac.starts_with(jdk.path().join("bin")), "{javac:?}");
+        assert_eq!(resolve(Tool::Node, &overrides).unwrap(), node);
+    }
+
+    #[test]
+    fn java_home_without_javac_is_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = validate_java_home(dir.path()).unwrap_err().to_string();
+        assert!(err.contains("bin/javac"), "{err}");
+        fake_jdk(dir.path());
+        validate_java_home(dir.path()).unwrap();
+    }
+
+    #[test]
+    fn node_override_must_be_node() {
+        let dir = tempfile::tempdir().unwrap();
+        let other = fake_executable(dir.path(), "python3");
+        let err = validate_node(&other).unwrap_err().to_string();
+        assert!(err.contains("Node.js"), "{err}");
+        validate_node(&fake_executable(dir.path(), "node")).unwrap();
+        assert!(validate_node(dir.path()).is_err(), "a folder is not node");
+    }
+
+    #[test]
+    fn forget_all_clears_cached_paths() {
+        cache()
+            .lock()
+            .unwrap()
+            .insert(Tool::Node, PathBuf::from("/stale/node"));
+        forget_all();
+        assert!(!cache().lock().unwrap().contains_key(&Tool::Node));
+    }
+
+    #[test]
+    fn windows_path_merges_machine_and_user() {
+        assert_eq!(
+            merge_windows_path("C:\\a;C:\\b;", "C:\\b;;C:\\u"),
+            "C:\\a;C:\\b;C:\\u"
+        );
+        assert_eq!(merge_windows_path("", ""), "");
     }
 
     #[test]
@@ -367,7 +537,11 @@ mod tests {
     #[ignore]
     fn resolves_real_tools() {
         for tool in [Tool::Node, Tool::Javac, Tool::Java] {
-            println!("{:?} -> {:?}", tool, resolve(tool));
+            println!(
+                "{:?} -> {:?}",
+                tool,
+                resolve(tool, &ToolOverrides::default())
+            );
         }
     }
 }
