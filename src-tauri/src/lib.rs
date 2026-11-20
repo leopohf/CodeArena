@@ -37,6 +37,7 @@ pub fn run() {
             config::commands::config_pick_node,
             config::commands::config_set_language,
             config::commands::config_set_name,
+            environment::commands::environment_install_command,
             environment::commands::environment_status,
             execution::commands::solution_run,
             exercises::commands::exercise_get,
@@ -49,6 +50,7 @@ pub fn run() {
             pty::commands::pty_kill,
             pty::commands::pty_resize,
             pty::commands::pty_spawn,
+            pty::commands::pty_spawn_script,
             pty::commands::pty_write,
         ])
         // No shell may outlive its window, its page or the app. A reload

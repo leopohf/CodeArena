@@ -8,7 +8,9 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Manager, State};
 
 use super::manager::PtyManager;
-use super::shell::default_shell;
+use super::shell::{default_shell, ShellCommand};
+use crate::environment::commands::scripts_dir;
+use crate::environment::scripts::{in_login_shell, script_command, Script, Target};
 use crate::error::{AppError, AppResult};
 use crate::exercises::detail::exercise_dir;
 use crate::state::AppState;
@@ -50,10 +52,55 @@ pub async fn pty_spawn(
     on_exit: Channel<Option<u32>>,
 ) -> AppResult<PtySessionInfo> {
     let cwd = exercise_dir(&state.config().exercises_folder, &id)?;
-    let shell = default_shell();
-    let session = ptys.spawn(
-        &shell,
+    start(
+        &app,
+        &ptys,
+        &default_shell(),
         &cwd,
+        cols,
+        rows,
+        on_output,
+        on_exit,
+    )
+}
+
+/// Runs a bundled environment script (never an arbitrary command) in the
+/// home folder. It is the command `environment_install_command` showed.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn pty_spawn_script(
+    app: AppHandle,
+    ptys: State<'_, PtyManager>,
+    script: Script,
+    tool: Target,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<InvokeResponseBody>,
+    on_exit: Channel<Option<u32>>,
+) -> AppResult<PtySessionInfo> {
+    let command = script_command(&scripts_dir(&app)?, script, tool);
+    let shell = in_login_shell(&default_shell(), &command);
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|e| AppError::Config(format!("no se encontró la carpeta personal: {e}")))?;
+    start(&app, &ptys, &shell, &home, cols, rows, on_output, on_exit)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn start(
+    app: &AppHandle,
+    ptys: &PtyManager,
+    shell: &ShellCommand,
+    cwd: &Path,
+    cols: u16,
+    rows: u16,
+    on_output: Channel<InvokeResponseBody>,
+    on_exit: Channel<Option<u32>>,
+) -> AppResult<PtySessionInfo> {
+    let session = ptys.spawn(
+        shell,
+        cwd,
         cols,
         rows,
         // A closed page makes sends fail; the session is killed separately.
@@ -72,7 +119,7 @@ pub async fn pty_spawn(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        cwd: display_path(&cwd, home.as_deref()),
+        cwd: display_path(cwd, home.as_deref()),
     })
 }
 

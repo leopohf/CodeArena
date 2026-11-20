@@ -46,7 +46,10 @@ pub fn script_command(scripts_dir: &Path, script: Script, target: Target) -> She
                 "-ExecutionPolicy".into(),
                 "Bypass".into(),
                 "-File".into(),
-                scripts_dir.join(format!("{name}.ps1")).display().to_string(),
+                scripts_dir
+                    .join(format!("{name}.ps1"))
+                    .display()
+                    .to_string(),
                 "-Tool".into(),
                 target.arg().into(),
             ],
@@ -73,6 +76,28 @@ fn quoted(arg: &str) -> String {
         format!("\"{arg}\"")
     } else {
         format!("'{}'", arg.replace('\'', "'\\''"))
+    }
+}
+
+/// Runs `command` inside the student's interactive login shell, so it sees
+/// the PATH their version managers set up (a GUI app starts with a minimal
+/// one). What runs inside is exactly [`display_command`]. On Windows the
+/// script refreshes its PATH itself.
+pub fn in_login_shell(shell: &ShellCommand, command: &ShellCommand) -> ShellCommand {
+    if cfg!(windows) {
+        return ShellCommand {
+            program: command.program.clone(),
+            args: command.args.clone(),
+        };
+    }
+    ShellCommand {
+        program: shell.program.clone(),
+        args: vec![
+            "-i".into(),
+            "-l".into(),
+            "-c".into(),
+            display_command(command),
+        ],
     }
 }
 
@@ -176,7 +201,10 @@ mod tests {
         let env = [("CODEARENA_OS", "Darwin"), ("CODEARENA_DRY_RUN", "1")];
         let (_, out) = run_script("install.sh", &["all"], t.path(), &env);
         assert!(out.contains("+ brew install node"), "{out}");
-        assert!(!out.contains("temurin"), "Java is ready, not reinstalled: {out}");
+        assert!(
+            !out.contains("temurin"),
+            "Java is ready, not reinstalled: {out}"
+        );
     }
 
     #[cfg(unix)]
@@ -187,7 +215,10 @@ mod tests {
         let (code, out) = run_script("install.sh", &["java"], t.path(), &env);
         assert_eq!(code, 2, "{out}");
         assert!(out.contains("Homebrew/install"), "{out}");
-        assert!(out.contains("adoptium.net") && out.contains("nodejs.org"), "{out}");
+        assert!(
+            out.contains("adoptium.net") && out.contains("nodejs.org"),
+            "{out}"
+        );
         assert!(!out.contains("+ "), "nothing runs: {out}");
     }
 
@@ -197,7 +228,10 @@ mod tests {
         let t = tools(None, None, &["apt-get"]);
         let env = [("CODEARENA_OS", "Linux"), ("CODEARENA_DRY_RUN", "1")];
         let (_, out) = run_script("install.sh", &["all"], t.path(), &env);
-        assert!(out.contains("+ sudo apt-get update && sudo apt-get install -y default-jdk"), "{out}");
+        assert!(
+            out.contains("+ sudo apt-get update && sudo apt-get install -y default-jdk"),
+            "{out}"
+        );
         assert!(out.contains("deb.nodesource.com/setup_lts.x"), "{out}");
     }
 
@@ -213,6 +247,58 @@ mod tests {
                 .success();
             assert!(ok, "{script} has a syntax error");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn login_wrapper_runs_the_shown_command() {
+        let command = script_command(Path::new("/s"), Script::Check, Target::All);
+        let shell = ShellCommand {
+            program: "/bin/zsh".into(),
+            args: vec!["-l".into()],
+        };
+        let wrapped = in_login_shell(&shell, &command);
+        assert_eq!(wrapped.program, PathBuf::from("/bin/zsh"));
+        assert_eq!(
+            wrapped.args,
+            vec!["-i", "-l", "-c", "/bin/sh /s/check.sh all"]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn script_session_runs_in_a_terminal() {
+        use crate::pty::manager::PtyManager;
+        use std::sync::{Arc, Mutex};
+        use std::time::{Duration, Instant};
+
+        let home = tempfile::tempdir().unwrap();
+        let manager = PtyManager::default();
+        let output = Arc::new(Mutex::new(Vec::new()));
+        let sink = output.clone();
+        let (tx, exit) = std::sync::mpsc::channel();
+        manager
+            .spawn(
+                &script_command(&scripts_dir(), Script::Check, Target::Java),
+                home.path(),
+                80,
+                24,
+                move |bytes| sink.lock().unwrap().extend(bytes),
+                move |code| {
+                    let _ = tx.send(code);
+                },
+            )
+            .unwrap();
+        let code = exit.recv_timeout(Duration::from_secs(10)).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !String::from_utf8_lossy(&output.lock().unwrap()).contains("Java")
+            && Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let text = String::from_utf8_lossy(&output.lock().unwrap()).into_owned();
+        assert!(text.contains("Java"), "{text}");
+        assert!(code.is_some(), "the exit code reaches the frontend");
     }
 
     #[test]
