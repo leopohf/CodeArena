@@ -20,6 +20,7 @@ tauri = { version = "2.12.7", features = [] }
 serde-saphyr = { version = "2.2", default-features = false, features = ["deserialize", "serialize"] }
 tempfile = "3"
 thiserror = "2"
+portable-pty = "0.9"
 
 [profile.release]
 lto = true
