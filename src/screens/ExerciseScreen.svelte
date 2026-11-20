@@ -312,7 +312,7 @@
         {#if terminalLoad}
           <div class="pane" class:shown={tab === 'terminal'}>
             {#await terminalLoad then { default: Terminal }}
-              <Terminal exerciseId={id} active={panelOpen && tab === 'terminal'} />
+              <Terminal target={{ kind: 'exercise', id }} active={panelOpen && tab === 'terminal'} />
             {:catch}
               <p class="pane-error" role="alert">No se pudo cargar la terminal.</p>
             {/await}

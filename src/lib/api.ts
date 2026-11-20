@@ -9,6 +9,7 @@ import type {
   PtySessionInfo,
   RunMode,
   RunReport,
+  TerminalTarget,
 } from './types'
 
 // Commands reject with an AppErrorPayload ({ kind, message }) serialized by Rust.
@@ -54,8 +55,9 @@ export function exportProgress(format: ExportFormat): Promise<string | null> {
 
 // Terminal (pty/commands.rs). Output arrives as raw bytes (an ArrayBuffer).
 
+/** Opens a shell in an exercise folder, or runs a bundled environment script. */
 export function spawnPty(
-  id: string,
+  target: TerminalTarget,
   cols: number,
   rows: number,
   onOutput: (bytes: Uint8Array) => void,
@@ -63,7 +65,10 @@ export function spawnPty(
 ): Promise<PtySessionInfo> {
   const output = new Channel<ArrayBuffer>((buffer) => onOutput(new Uint8Array(buffer)))
   const exit = new Channel<number | null>(onExit)
-  return invoke('pty_spawn', { id, cols, rows, onOutput: output, onExit: exit })
+  const channels = { cols, rows, onOutput: output, onExit: exit }
+  return target.kind === 'exercise'
+    ? invoke('pty_spawn', { id: target.id, ...channels })
+    : invoke('pty_spawn_script', { script: target.script, tool: target.tool, ...channels })
 }
 
 export function writePty(session: number, data: string): Promise<void> {

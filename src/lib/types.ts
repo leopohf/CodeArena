@@ -108,6 +108,13 @@ export interface Progress {
 
 export type ExportFormat = 'json' | 'yaml'
 
+export type EnvironmentTool = 'java' | 'node' | 'all'
+
+/** What a terminal runs: a shell in an exercise folder, or a bundled script. */
+export type TerminalTarget =
+  | { kind: 'exercise'; id: string }
+  | { kind: 'script'; script: 'check' | 'install'; tool: EnvironmentTool }
+
 // Mirror of PtySessionInfo (pty/commands.rs).
 export interface PtySessionInfo {
   session: number

@@ -5,9 +5,13 @@
   import '@xterm/xterm/css/xterm.css'
   import { ackPty, killPty, resizePty, spawnPty, writePty } from '../lib/api'
   import { terminalTheme } from '../lib/terminal-theme'
-  import type { AppErrorPayload } from '../lib/types'
+  import type { AppErrorPayload, TerminalTarget } from '../lib/types'
 
-  let { exerciseId, active }: { exerciseId: string; active: boolean } = $props()
+  let {
+    target,
+    active,
+    onexit,
+  }: { target: TerminalTarget; active: boolean; onexit?: (code: number | null) => void } = $props()
 
   let host = $state<HTMLDivElement>()
   let shell = $state('')
@@ -76,7 +80,7 @@
     const { cols, rows } = opened
     try {
       const info = await spawnPty(
-        exerciseId,
+        target,
         cols,
         rows,
         (bytes) => {
@@ -84,11 +88,16 @@
           // while too much output is in flight, which slows a runaway program.
           if (!destroyed) opened.write(bytes, () => acknowledge(bytes.length))
         },
-        () => {
+        (code) => {
           if (destroyed) return
           session = null
           exited = true
-          opened.write('\r\n\x1b[2m[El proceso terminó]\x1b[0m\r\n')
+          const ending =
+            target.kind === 'script' && code !== null
+              ? `[El proceso terminó con código ${code}]`
+              : '[El proceso terminó]'
+          opened.write(`\r\n\x1b[2m${ending}\x1b[0m\r\n`)
+          onexit?.(code)
         },
       )
       if (destroyed) {
