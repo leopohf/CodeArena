@@ -4,6 +4,7 @@ mod error;
 mod execution;
 mod exercises;
 mod files;
+mod pty;
 mod state;
 
 use std::sync::Mutex;
