@@ -23,6 +23,7 @@ use crate::state::AppState;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             setup_app(app)?;
             Ok(())
@@ -35,6 +36,8 @@ pub fn run() {
             exercises::commands::exercises_list,
             exercises::commands::solution_read,
             exercises::commands::solution_write,
+            progress::commands::progress_export,
+            progress::commands::progress_get,
             pty::commands::pty_ack,
             pty::commands::pty_kill,
             pty::commands::pty_resize,
