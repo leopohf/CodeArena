@@ -6,7 +6,8 @@
 param([ValidateSet('java', 'node', 'all')][string]$Tool = 'all')
 
 # The app keeps the PATH it started with; installers update the registry.
-$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+# The session's own entries stay first, the registry's are added after.
+$env:Path = $env:Path + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 
 function Test-Java {
     $javac = Get-Command javac -ErrorAction SilentlyContinue

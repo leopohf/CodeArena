@@ -317,9 +317,10 @@ mod tests {
     fn powershell_scripts_refresh_the_path_first() {
         for script in ["check.ps1", "install.ps1"] {
             let text = fs::read_to_string(scripts_dir().join(script)).unwrap();
+            // Extended, not replaced: what this session added stays first.
             let refresh = text
-                .find("$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine')")
-                .unwrap_or_else(|| panic!("{script} does not refresh PATH"));
+                .find("$env:Path = $env:Path + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')")
+                .unwrap_or_else(|| panic!("{script} does not extend PATH"));
             let first_use = text.find("Get-Command").unwrap();
             assert!(refresh < first_use, "{script} refreshes PATH too late");
         }
