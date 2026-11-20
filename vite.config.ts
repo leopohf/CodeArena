@@ -10,6 +10,11 @@ export default defineConfig({
     strictPort: true,
   },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
+  // Dev only: pre-bundle the lazily imported terminal so its first import
+  // does not trigger a dependency re-optimization that fails that import.
+  optimizeDeps: {
+    include: ['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-webgl'],
+  },
   build: {
     target: 'es2022',
     // The exercise screen chunk (CodeMirror, marked, DOMPurify) is ~540 kB but
