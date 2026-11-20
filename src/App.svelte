@@ -1,11 +1,37 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import Sidebar from './components/Sidebar.svelte'
+  import type { SettingsSection } from './components/SettingsModal.svelte'
+  import { environmentStatus } from './lib/api'
+  import { bannerMessage } from './lib/environment'
   import ExerciseList from './screens/ExerciseList.svelte'
   import ProgressScreen from './screens/ProgressScreen.svelte'
 
   type View = { name: 'list' } | { name: 'progress' } | { name: 'exercise'; id: string }
 
   let view = $state<View>({ name: 'list' })
+  let settings = $state<SettingsSection | null>(null)
+  // Bumped when the exercises folder changes, to load the list again.
+  let listVersion = $state(0)
+  let banner = $state<string | null>(null)
+  let bannerDismissed = $state(false)
+
+  // Loaded on demand: the modal is not needed for the first paint.
+  const loadSettings = () => import('./components/SettingsModal.svelte')
+
+  function checkEnvironment() {
+    environmentStatus()
+      .then((s) => (banner = bannerMessage(s)))
+      .catch(() => {})
+  }
+
+  function closeSettings() {
+    settings = null
+    checkEnvironment()
+  }
+
+  // After the first paint: detection can take seconds (login shell).
+  onMount(checkEnvironment)
 
   // Loaded on demand: CodeMirror, marked and DOMPurify stay out of the startup bundle.
   const loadExerciseScreen = () => import('./screens/ExerciseScreen.svelte')
@@ -13,9 +39,20 @@
 
 <div class="app">
   {#if view.name === 'list' || view.name === 'progress'}
-    <Sidebar current={view.name} onnavigate={(to) => (view = { name: to })} />
+    <Sidebar
+      current={view.name}
+      onnavigate={(to) => (view = { name: to })}
+      onsettings={() => (settings = 'general')}
+    />
     {#if view.name === 'list'}
-      <ExerciseList onopen={(id) => (view = { name: 'exercise', id })} />
+      {#key listVersion}
+        <ExerciseList
+          onopen={(id) => (view = { name: 'exercise', id })}
+          banner={bannerDismissed ? null : banner}
+          onconfigure={() => (settings = 'environment')}
+          ondismiss={() => (bannerDismissed = true)}
+        />
+      {/key}
     {:else}
       <ProgressScreen onopen={(id) => (view = { name: 'exercise', id })} />
     {/if}
@@ -32,6 +69,16 @@
     {/await}
   {/if}
 </div>
+
+{#if settings}
+  {#await loadSettings() then { default: SettingsModal }}
+    <SettingsModal
+      section={settings}
+      onclose={closeSettings}
+      onconfigchange={() => (listVersion += 1)}
+    />
+  {/await}
+{/if}
 
 <style>
   .app {

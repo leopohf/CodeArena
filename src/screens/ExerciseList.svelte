@@ -6,7 +6,18 @@
   import { bestScores, type ExerciseStatus } from '../lib/progress-stats'
   import type { AppErrorPayload, Difficulty, ExerciseSummary, Submission } from '../lib/types'
 
-  let { onopen }: { onopen: (id: string) => void } = $props()
+  let {
+    onopen,
+    banner = null,
+    onconfigure,
+    ondismiss,
+  }: {
+    onopen: (id: string) => void
+    /** Missing-environment notice, if any. */
+    banner?: string | null
+    onconfigure?: () => void
+    ondismiss?: () => void
+  } = $props()
 
   const COLUMNS: { key: Column; label: string; right?: boolean }[] = [
     { key: 'title', label: 'Ejercicio' },
@@ -112,6 +123,18 @@
       </label>
     </div>
   </header>
+
+  {#if banner}
+    <div class="banner" role="status">
+      <p>{banner}</p>
+      <button type="button" class="banner-action" onclick={onconfigure}>Configurar entorno</button>
+      <button type="button" class="banner-close" onclick={ondismiss} aria-label="Cerrar aviso">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+    </div>
+  {/if}
 
   {#if error}
     <p class="notice error" role="alert">No se pudieron cargar los ejercicios: {error}</p>
@@ -327,6 +350,44 @@
     border-radius: var(--radius-lg);
     background: var(--surface);
     color: var(--text-muted);
+  }
+  .banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px 12px 12px 16px;
+    border-radius: var(--radius-lg);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    font-size: 14px;
+  }
+  .banner p {
+    flex: 1;
+    margin: 0;
+  }
+  .banner button {
+    border: none;
+    font: inherit;
+    cursor: pointer;
+  }
+  .banner-action {
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius);
+    background: var(--warn);
+    color: var(--on-accent);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .banner-close {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
   }
   .notice.error {
     background: var(--err-bg);
