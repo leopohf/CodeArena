@@ -15,6 +15,7 @@ use tauri::path::BaseDirectory;
 use tauri::webview::PageLoadEvent;
 use tauri::{App, Manager, RunEvent, WindowEvent};
 
+use crate::config::appearance::apply_to_window;
 use crate::config::{default_folder, initial_config};
 use crate::exercises::samples::prepare_folder;
 use crate::progress::store::ProgressStore;
@@ -31,10 +32,13 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             config::commands::config_get,
+            config::commands::config_clear_shell,
             config::commands::config_clear_tool_path,
             config::commands::config_pick_exercises_folder,
             config::commands::config_pick_java_home,
             config::commands::config_pick_node,
+            config::commands::config_pick_shell,
+            config::commands::config_set_appearance,
             config::commands::config_set_language,
             config::commands::config_set_name,
             environment::commands::environment_install_command,
@@ -57,9 +61,16 @@ pub fn run() {
         // (⌘R, dev full reload) starts a new page whose code knows nothing
         // of the old sessions.
         .on_page_load(|webview, payload| {
-            if payload.event() == PageLoadEvent::Started {
-                if let Some(ptys) = webview.try_state::<PtyManager>() {
-                    ptys.kill_all();
+            match payload.event() {
+                PageLoadEvent::Started => {
+                    if let Some(ptys) = webview.try_state::<PtyManager>() {
+                        ptys.kill_all();
+                    }
+                }
+                // The window starts hidden and painted for the theme: it
+                // appears once the page has drawn, without a flash.
+                PageLoadEvent::Finished => {
+                    let _ = webview.window().show();
                 }
             }
         })
@@ -93,6 +104,14 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         &paths.app_data_dir()?,
     )));
     app.manage(PtyManager::default());
+    if let Some(window) = app.get_webview_window("main") {
+        apply_to_window(&window, config.appearance.theme);
+        // If the page never finishes loading, show the window anyway.
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let _ = window.show();
+        });
+    }
     app.manage(AppState {
         config: Mutex::new(config),
         config_dir,
