@@ -80,6 +80,8 @@ export interface RunReport {
   outputTruncated: boolean
   /** Hidden cases are shown because of five failed submissions. */
   revealed: boolean
+  /** The submission ran but could not be saved in the history. */
+  progressError: string | null
 }
 
 // Mirror of the progress log (progress/store.rs). Same shape as on disk,
@@ -100,6 +102,8 @@ export interface Progress {
   version: number
   /** Oldest first. */
   submissions: Submission[]
+  /** Where an unreadable history was set aside, if that happened. */
+  recovered_from: string | null
 }
 
 export type ExportFormat = 'json' | 'yaml'

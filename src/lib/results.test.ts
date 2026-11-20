@@ -16,6 +16,7 @@ function report(passed: number, total: number, durationMs: number): RunReport {
     output: '',
     outputTruncated: false,
     revealed: false,
+    progressError: null,
   }
 }
 

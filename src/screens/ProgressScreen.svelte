@@ -21,6 +21,7 @@
   let { onopen }: { onopen: (id: string) => void } = $props()
 
   let submissions = $state<Submission[] | null>(null)
+  let recoveredFrom = $state<string | null>(null)
   let exercises = $state<ExerciseSummary[]>([])
   let error = $state<string | null>(null)
   const now = new Date()
@@ -42,6 +43,7 @@
     .then(([progress, list]) => {
       exercises = list
       submissions = progress.submissions
+      recoveredFrom = progress.recovered_from
     })
     .catch((e: AppErrorPayload) => {
       error = e.message ?? String(e)
@@ -165,6 +167,12 @@
   {#if exportResult}
     <p class="export-result" class:error={!exportResult.ok} role={exportResult.ok ? 'status' : 'alert'}>
       {exportResult.text}
+    </p>
+  {/if}
+
+  {#if recoveredFrom}
+    <p class="notice error" role="alert">
+      Tu historial anterior estaba dañado y no se pudo leer. Se guardó una copia en {recoveredFrom}.
     </p>
   {/if}
 

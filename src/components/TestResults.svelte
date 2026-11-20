@@ -33,6 +33,9 @@
       <pre class="mono-block">{report.compileOutput ?? ''}</pre>
     </div>
   {:else}
+    {#if report.progressError}
+      <p class="revealed" role="alert">{report.progressError}</p>
+    {/if}
     {#if report.revealed}
       <p class="revealed" role="status">
         Se muestran los casos ocultos porque llevas 5 envíos fallidos en este ejercicio.
