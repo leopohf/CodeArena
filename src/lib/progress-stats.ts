@@ -141,8 +141,10 @@ function daysAgo(date: Date, now: Date): number {
   return Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000)
 }
 
-function dayMonth(d: Date): string {
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`
+/** "16 nov", with the year when it is not the current one: "16 dic 2025". */
+function dayMonth(d: Date, now: Date): string {
+  const text = `${d.getDate()} ${MONTHS[d.getMonth()]}`
+  return d.getFullYear() === now.getFullYear() ? text : `${text} ${d.getFullYear()}`
 }
 
 /** "Hoy, 10:42", "Ayer, 19:15" or "16 nov" (local time). */
@@ -152,7 +154,7 @@ export function formatDate(iso: string, now: Date = new Date()): string {
   const days = daysAgo(d, now)
   if (days === 0) return `Hoy, ${time}`
   if (days === 1) return `Ayer, ${time}`
-  return dayMonth(d)
+  return dayMonth(d, now)
 }
 
 /** "hoy", "ayer" or "16 nov" (local time), for "Último envío: …". */
@@ -161,5 +163,5 @@ export function formatDay(iso: string, now: Date = new Date()): string {
   const days = daysAgo(d, now)
   if (days === 0) return 'hoy'
   if (days === 1) return 'ayer'
-  return dayMonth(d)
+  return dayMonth(d, now)
 }

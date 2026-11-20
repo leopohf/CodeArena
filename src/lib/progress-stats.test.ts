@@ -154,6 +154,13 @@ describe('progress-stats', () => {
     expect(formatDate(new Date(2026, 0, 3, 9, 5).toISOString(), now)).toBe('3 ene')
   })
 
+  it('older_years_show_the_year', () => {
+    const now = new Date(2026, 0, 2, 8, 0)
+    expect(formatDate(new Date(2025, 11, 16, 9, 5).toISOString(), now)).toBe('16 dic 2025')
+    expect(formatDay(new Date(2025, 11, 16, 9, 5).toISOString(), now)).toBe('16 dic 2025')
+    expect(formatDate(new Date(2026, 0, 1, 9, 5).toISOString(), now)).toBe('Ayer, 09:05')
+  })
+
   it('format_date_yesterday_across_a_month_boundary', () => {
     const now = new Date(2026, 11, 1, 8, 0)
     expect(formatDate(new Date(2026, 10, 30, 22, 0).toISOString(), now)).toBe('Ayer, 22:00')

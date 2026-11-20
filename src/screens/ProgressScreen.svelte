@@ -32,6 +32,10 @@
   const difficultyRows = $derived(byDifficulty(subs, exercises))
   const topicRows = $derived(byTopic(subs, exercises))
   const rows = $derived(history(subs))
+  // Thousands of submissions would make a slow table: newest first, in pages.
+  const PAGE = 50
+  let shown = $state(PAGE)
+  const visibleRows = $derived(rows.slice(0, shown))
   const openable = $derived(new Set(exercises.filter((e) => e.errors.length === 0).map((e) => e.id)))
 
   const DIFFICULTY_FILL: Record<string, string> = {
@@ -162,6 +166,11 @@
           role="menu"
           aria-label="Formato de exportación"
           onkeydown={onMenuKeydown}
+          onfocusout={(e) => {
+            // Tab out of the menu closes it, like Escape or a click outside.
+            const next = e.relatedTarget as Node | null
+            if (next && !menu?.contains(next) && !menuButton?.contains(next)) menuOpen = false
+          }}
         >
           <button type="button" role="menuitem" onclick={() => exportAs('json')}>JSON</button>
           <button type="button" role="menuitem" onclick={() => exportAs('yaml')}>YAML</button>
@@ -253,7 +262,7 @@
           <thead>
             <tr>
               <th scope="col">Ejercicio</th>
-              <th scope="col">Último envío</th>
+              <th scope="col">Fecha</th>
               <th scope="col">Lenguaje</th>
               <th scope="col">Casos</th>
               <th scope="col" class="right">Puntuación</th>
@@ -261,7 +270,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each rows as r, i (i)}
+            {#each visibleRows as r, i (i)}
               <tr>
                 <td>
                   {#if openable.has(r.exercise)}
@@ -282,11 +291,29 @@
           </tbody>
         </table>
       </div>
+      {#if rows.length > shown}
+        <button type="button" class="more" onclick={() => (shown += PAGE)}>
+          Ver más ({rows.length - shown} restantes)
+        </button>
+      {/if}
     </section>
   {/if}
 </main>
 
 <style>
+  .more {
+    display: block;
+    margin: 12px auto 0;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
   main {
     flex: 1;
     min-width: 0;
