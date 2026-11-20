@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { STATUS_LABEL, summary } from '../lib/results'
+  import { STATUS_LABEL, errorTitle, summary } from '../lib/results'
   import type { CaseResult, CaseStatus, RunReport } from '../lib/types'
 
   let {
@@ -19,7 +19,7 @@
       : error
         ? error
         : report?.outcome === 'compile_error'
-          ? 'No compila'
+          ? errorTitle(report)
           : report
             ? summary(report)
             : '',
@@ -45,7 +45,7 @@
     <p class="message">Pulsa Ejecutar para probar tu solución con los casos visibles.</p>
   {:else if report.outcome === 'compile_error'}
     <div class="compile">
-      <h3 class="error-title">No compila</h3>
+      <h3 class="error-title">{errorTitle(report)}</h3>
       <pre class="mono-block">{report.compileOutput ?? ''}</pre>
     </div>
   {:else}

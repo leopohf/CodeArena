@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STATUS_LABEL, formatMs, summary } from './results'
+import { STATUS_LABEL, errorTitle, formatMs, summary } from './results'
 import type { RunReport } from './types'
 
 function report(passed: number, total: number, durationMs: number): RunReport {
@@ -48,5 +48,13 @@ describe('results', () => {
       timeout: 'Tiempo excedido',
       not_run: 'No ejecutado',
     })
+  })
+})
+
+describe('errorTitle', () => {
+  it('java_does_not_compile_typescript_does_not_load', () => {
+    const r = report(0, 3, 10)
+    expect(errorTitle({ ...r, language: 'java' })).toBe('No compila')
+    expect(errorTitle({ ...r, language: 'typescript' })).toBe('No se pudo cargar tu solución')
   })
 })

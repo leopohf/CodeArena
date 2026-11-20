@@ -21,3 +21,12 @@ export function summary(r: RunReport): string {
   const cases = r.total === 1 ? 'caso superado' : 'casos superados'
   return `${r.passed} de ${r.total} ${cases} · ${formatMs(r.durationMs)}`
 }
+
+/**
+ * Title when nothing ran. Java failed to compile; TypeScript is not compiled
+ * (Node strips the types), so the module failed to load: a syntax error or
+ * something thrown at the top level.
+ */
+export function errorTitle(r: RunReport): string {
+  return r.language === 'java' ? 'No compila' : 'No se pudo cargar tu solución'
+}
