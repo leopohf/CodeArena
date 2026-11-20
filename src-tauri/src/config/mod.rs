@@ -15,13 +15,35 @@ pub const CONFIG_FILE: &str = "config.json";
 
 /// Persistent settings. Fields added later will carry `#[serde(default)]`
 /// so older files can still be read.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Config {
     #[serde(rename = "exercisesFolder")]
     pub exercises_folder: PathBuf,
     /// Language the exercise screen opens with.
     #[serde(default)]
     pub language: Language,
+    /// The student's name, shown on "Mi progreso".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// JDK root forced by the student (it contains `bin/javac`).
+    #[serde(rename = "javaHome", default, skip_serializing_if = "Option::is_none")]
+    pub java_home: Option<PathBuf>,
+    /// `node` executable forced by the student.
+    #[serde(rename = "nodePath", default, skip_serializing_if = "Option::is_none")]
+    pub node_path: Option<PathBuf>,
+}
+
+pub const MAX_NAME_CHARS: usize = 60;
+
+/// Trimmed name; empty means "no name".
+pub fn validate_name(name: &str) -> AppResult<Option<String>> {
+    let name = name.trim();
+    if name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
+        return Err(AppError::Validation(format!(
+            "El nombre puede tener como máximo {MAX_NAME_CHARS} caracteres."
+        )));
+    }
+    Ok((!name.is_empty()).then(|| name.to_string()))
 }
 
 /// Reads the configuration or creates one with `default_folder`. An
@@ -37,7 +59,7 @@ pub fn load_or_create(config_dir: &Path, default_folder: PathBuf) -> AppResult<C
     }
     let config = Config {
         exercises_folder: default_folder,
-        language: Language::default(),
+        ..Config::default()
     };
     save(config_dir, &config)?;
     Ok(config)
@@ -59,7 +81,7 @@ pub fn initial_config(config_dir: &Path, default_folder: PathBuf) -> Config {
         eprintln!("Could not load or save the configuration: {e}");
         Config {
             exercises_folder: default_folder,
-            language: Language::default(),
+            ..Config::default()
         }
     })
 }
@@ -79,6 +101,51 @@ mod tests {
     use std::fs;
 
     #[test]
+    fn old_config_without_new_fields_loads() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(CONFIG_FILE),
+            r#"{"exercisesFolder":"/e","language":"typescript"}"#,
+        )
+        .unwrap();
+        let c = load_or_create(dir.path(), PathBuf::from("/other")).unwrap();
+        assert_eq!(c.name, None);
+        assert_eq!(c.java_home, None);
+        assert_eq!(c.node_path, None);
+    }
+
+    #[test]
+    fn tool_paths_are_saved_with_english_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = Config {
+            exercises_folder: PathBuf::from("/e"),
+            java_home: Some(PathBuf::from("/jdk")),
+            node_path: Some(PathBuf::from("/n/node")),
+            name: Some("Ana".into()),
+            ..Config::default()
+        };
+        save(dir.path(), &c).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(dir.path().join(CONFIG_FILE)).unwrap())
+                .unwrap();
+        assert_eq!(v["javaHome"], "/jdk");
+        assert_eq!(v["nodePath"], "/n/node");
+        assert_eq!(v["name"], "Ana");
+    }
+
+    #[test]
+    fn name_is_trimmed_and_limited() {
+        assert_eq!(validate_name("  Ana  ").unwrap(), Some("Ana".to_string()));
+        assert_eq!(validate_name("   ").unwrap(), None);
+        assert_eq!(
+            validate_name(&"ñ".repeat(60)).unwrap(),
+            Some("ñ".repeat(60))
+        );
+        assert!(validate_name(&"a".repeat(61)).is_err());
+        assert!(validate_name("Ana\u{7}").is_err());
+    }
+
+    #[test]
     fn old_config_without_language_defaults_to_java() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(CONFIG_FILE), r#"{"exercisesFolder":"/e"}"#).unwrap();
@@ -93,6 +160,7 @@ mod tests {
         let c = Config {
             exercises_folder: PathBuf::from("/e"),
             language: Language::Typescript,
+            ..Config::default()
         };
         save(dir.path(), &c).unwrap();
         let v: serde_json::Value =
@@ -110,7 +178,8 @@ mod tests {
             c,
             Config {
                 exercises_folder: PathBuf::from("/e"),
-                language: Language::Java
+                language: Language::Java,
+                ..Config::default()
             }
         );
         let saved: serde_json::Value =
@@ -163,7 +232,8 @@ mod tests {
             initial_config(&config_dir, PathBuf::from("/e")),
             Config {
                 exercises_folder: PathBuf::from("/e"),
-                language: Language::Java
+                language: Language::Java,
+                ..Config::default()
             }
         );
     }
@@ -174,6 +244,7 @@ mod tests {
         let c = Config {
             exercises_folder: PathBuf::from("/a/b c/ñ"),
             language: Language::Java,
+            ..Config::default()
         };
         save(dir.path(), &c).unwrap();
         assert_eq!(
