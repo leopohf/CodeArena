@@ -28,8 +28,6 @@ pub fn cases_json(cases: &[TestCase]) -> String {
 /// real toolchain skip themselves (with a note) when it returns `None`.
 #[cfg(test)]
 pub(crate) fn tool_for_tests(name: &str) -> Option<std::path::PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path)
-        .map(|dir| dir.join(name))
-        .find(|candidate| candidate.is_file())
+    // find_in_path also tries `.exe` / `.cmd` on Windows.
+    tools::find_in_path(name, &std::env::var_os("PATH")?)
 }

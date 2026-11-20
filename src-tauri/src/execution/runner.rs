@@ -593,6 +593,7 @@ mod tests {
     use serde_json::json;
     use std::time::Duration;
 
+    #[cfg(unix)]
     fn sh(script: &str) -> Command {
         let mut c = Command::new("/bin/sh");
         c.args(["-c", script]);
@@ -838,6 +839,12 @@ cases:
         let ok = ["javac", "java", "node"]
             .iter()
             .all(|t| crate::execution::tool_for_tests(t).is_some());
+        // On CI the toolchains are installed: a skip would hide every
+        // execution test, so it fails instead.
+        assert!(
+            ok || std::env::var_os("CI").is_none(),
+            "javac/java/node must be on PATH on CI"
+        );
         if !ok {
             eprintln!("javac/java/node not found, skipping");
         }

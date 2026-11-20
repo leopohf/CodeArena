@@ -514,6 +514,7 @@ mod tests {
         assert_eq!(printed, real_bin.canonicalize().unwrap().join("node"));
     }
 
+    #[cfg(unix)]
     #[test]
     fn shell_script_prints_nothing_for_missing_tools() {
         let empty = tempfile::tempdir().unwrap();
