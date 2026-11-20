@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { exportProgress, getProgress, listExercises } from '../lib/api'
+  import { exportProgress, getConfig, getProgress, listExercises } from '../lib/api'
   import {
     byDifficulty,
     byTopic,
@@ -22,6 +22,7 @@
 
   let submissions = $state<Submission[] | null>(null)
   let recoveredFrom = $state<string | null>(null)
+  let name = $state<string | null>(null)
   let exercises = $state<ExerciseSummary[]>([])
   let error = $state<string | null>(null)
   const now = new Date()
@@ -39,8 +40,9 @@
     Difícil: 'var(--err)',
   }
 
-  Promise.all([getProgress(), listExercises()])
-    .then(([progress, list]) => {
+  Promise.all([getProgress(), listExercises(), getConfig()])
+    .then(([progress, list, config]) => {
+      name = config.name ?? null
       exercises = list
       submissions = progress.submissions
       recoveredFrom = progress.recovered_from
@@ -118,12 +120,16 @@
   <header>
     <div class="identity">
       <div class="avatar" aria-hidden="true">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
-        </svg>
+        {#if name}
+          <span class="initial">{name.charAt(0).toLocaleUpperCase('es')}</span>
+        {:else}
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+        {/if}
       </div>
       <div class="headings">
-        <h1>Mi progreso</h1>
+        <h1>{name ?? 'Mi progreso'}</h1>
         {#if stats.mainLanguage && stats.lastDate}
           <p>
             Lenguaje principal: {LANGUAGE_LABEL[stats.mainLanguage]} · Último envío: {formatDay(stats.lastDate, now)}
@@ -313,6 +319,11 @@
     color: var(--accent);
     font-size: 28px;
     font-weight: 700;
+  }
+  .initial {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
   }
   .headings {
     display: flex;

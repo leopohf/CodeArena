@@ -23,6 +23,9 @@ export interface ExerciseDetail {
 export interface Config {
   exercisesFolder: string
   language: Language
+  name?: string
+  javaHome?: string
+  nodePath?: string
 }
 
 export interface AppErrorPayload {
@@ -107,6 +110,22 @@ export interface Progress {
 }
 
 export type ExportFormat = 'json' | 'yaml'
+
+// Mirror of environment/detect.rs.
+export interface ToolStatus {
+  state: 'ok' | 'missing' | 'outdated'
+  path: string | null
+  version: string | null
+  /** "17" or "22.18". */
+  required: string
+  /** Spanish, ready to show. */
+  message: string
+}
+
+export interface EnvironmentStatus {
+  java: ToolStatus
+  node: ToolStatus
+}
 
 export type EnvironmentTool = 'java' | 'node' | 'all'
 

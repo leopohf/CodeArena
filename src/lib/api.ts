@@ -1,6 +1,8 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import type {
   Config,
+  EnvironmentStatus,
+  EnvironmentTool,
   ExerciseDetail,
   ExerciseSummary,
   ExportFormat,
@@ -51,6 +53,41 @@ export function getProgress(): Promise<Progress> {
 /** Opens a native save dialog; resolves to the written path, or null when cancelled. */
 export function exportProgress(format: ExportFormat): Promise<string | null> {
   return invoke('progress_export', { format })
+}
+
+// Settings (config/commands.rs). Paths are picked in native dialogs opened
+// by Rust; each picker resolves to the new configuration, or null if cancelled.
+
+export function setName(name: string): Promise<Config> {
+  return invoke('config_set_name', { name })
+}
+
+export function pickExercisesFolder(): Promise<Config | null> {
+  return invoke('config_pick_exercises_folder')
+}
+
+export function pickJavaHome(): Promise<Config | null> {
+  return invoke('config_pick_java_home')
+}
+
+export function pickNode(): Promise<Config | null> {
+  return invoke('config_pick_node')
+}
+
+export function clearToolPath(tool: 'java' | 'node'): Promise<Config> {
+  return invoke('config_clear_tool_path', { tool })
+}
+
+// Environment (environment/commands.rs).
+
+/** Looks JDK and Node up again and reports their status (can take seconds). */
+export function environmentStatus(): Promise<EnvironmentStatus> {
+  return invoke('environment_status')
+}
+
+/** The exact command the install confirmation shows and then runs. */
+export function environmentInstallCommand(tool: EnvironmentTool): Promise<string> {
+  return invoke('environment_install_command', { tool })
 }
 
 // Terminal (pty/commands.rs). Output arrives as raw bytes (an ArrayBuffer).
