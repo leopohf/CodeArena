@@ -124,7 +124,10 @@
     if (!element) return
     const styles = getComputedStyle(document.documentElement)
     const opened = new Terminal({
-      fontFamily: 'JetBrains Mono Variable',
+      // Nerd Fonts, when installed, draw the symbols of prompts like Starship
+      // or powerlevel10k that JetBrains Mono lacks.
+      fontFamily:
+        "'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', 'Symbols Nerd Font Mono', 'MesloLGS NF', 'Hack Nerd Font', ui-monospace, monospace",
       fontSize: 13,
       lineHeight: 1.2,
       cursorBlink: true,
