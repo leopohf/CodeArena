@@ -4,14 +4,16 @@
 use std::path::PathBuf;
 
 use serde::Deserialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+use super::appearance::{apply_to_window, validate_font_size, MonoFont, Theme};
 use super::{save, validate_name, Config};
 use crate::blocking::run_blocking;
 use crate::error::{AppError, AppResult};
 use crate::execution::tools::{forget_all, validate_java_home, validate_node};
 use crate::exercises::templates::Language;
+use crate::pty::shell::validate_shell;
 use crate::state::AppState;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -145,4 +147,56 @@ pub async fn config_clear_tool_path(
     .await?;
     forget_all();
     Ok(config)
+}
+
+#[tauri::command]
+pub async fn config_set_appearance(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    theme: Theme,
+    mono_font: MonoFont,
+    font_size: u8,
+) -> AppResult<Config> {
+    let font_size = validate_font_size(font_size)?;
+    let config = update(&state, |c| {
+        c.appearance.theme = theme;
+        c.appearance.mono_font = mono_font;
+        c.appearance.font_size = font_size;
+    })
+    .await?;
+    if let Some(window) = app.get_webview_window("main") {
+        apply_to_window(&window, theme);
+    }
+    Ok(config)
+}
+
+#[tauri::command]
+pub async fn config_pick_shell(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<Option<Config>> {
+    let picked = run_blocking(move || {
+        let picked = picked_path(
+            app.dialog()
+                .file()
+                .set_title("Shell del terminal")
+                .blocking_pick_file(),
+        )?;
+        if let Some(file) = &picked {
+            validate_shell(file)?;
+        }
+        Ok(picked)
+    })
+    .await?;
+    match picked {
+        Some(shell) => Ok(Some(
+            update(&state, |c| c.appearance.shell = Some(shell)).await?,
+        )),
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+pub async fn config_clear_shell(state: State<'_, AppState>) -> AppResult<Config> {
+    update(&state, |c| c.appearance.shell = None).await
 }

@@ -1,5 +1,6 @@
 //! App settings in `config.json` (the app's configuration directory).
 
+pub mod appearance;
 pub mod commands;
 
 use std::fs;
@@ -31,6 +32,8 @@ pub struct Config {
     /// `node` executable forced by the student.
     #[serde(rename = "nodePath", default, skip_serializing_if = "Option::is_none")]
     pub node_path: Option<PathBuf>,
+    #[serde(default)]
+    pub appearance: appearance::Appearance,
 }
 
 pub const MAX_NAME_CHARS: usize = 60;
@@ -99,6 +102,19 @@ pub fn default_folder(home: &Path, documents: Option<&Path>) -> PathBuf {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn old_config_gets_default_appearance() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(CONFIG_FILE),
+            r#"{"exercisesFolder":"/e","name":"Ana"}"#,
+        )
+        .unwrap();
+        let c = load_or_create(dir.path(), PathBuf::from("/other")).unwrap();
+        assert_eq!(c.appearance, appearance::Appearance::default());
+        assert_eq!(c.name.as_deref(), Some("Ana"));
+    }
 
     #[test]
     fn old_config_without_new_fields_loads() {
