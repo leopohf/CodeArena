@@ -70,6 +70,19 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
+      # A manual run has no tag, so tauri-action uploads nothing: keep the
+      # installers as workflow artifacts to download and try.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodeArena-${{ matrix.name }}
+          path: |
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+            src-tauri/target/**/release/bundle/msi/*.msi
+            src-tauri/target/**/release/bundle/nsis/*.exe
+            src-tauri/target/**/release/bundle/deb/*.deb
+            src-tauri/target/**/release/bundle/appimage/*.AppImage
+          if-no-files-found: warn
+
       - name: Sizes
         shell: bash
         run: |
@@ -79,7 +92,7 @@ jobs:
             find src-tauri/target -path '*/release/bundle/*' -type f \
               \( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' \) \
               -exec ls -lh {} \; | awk '{print $5, $9}'
-            find src-tauri/target -path '*/release/*' -maxdepth 3 -type f \
+            find src-tauri/target -maxdepth 3 -path '*/release/*' -type f \
               \( -name 'codearena' -o -name 'codearena.exe' \) -exec ls -lh {} \; | awk '{print "binary", $5, $9}'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
