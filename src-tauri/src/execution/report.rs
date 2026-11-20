@@ -61,6 +61,8 @@ pub struct RunReport {
     /// The student's stdout and stderr, capped.
     pub output: String,
     pub output_truncated: bool,
+    /// Hidden cases carry their details because of the 5-failure rule.
+    pub revealed: bool,
 }
 
 #[cfg(test)]
@@ -91,6 +93,7 @@ mod tests {
             duration_ms: 5,
             output: String::new(),
             output_truncated: false,
+            revealed: false,
         };
         let v = serde_json::to_value(report).unwrap();
         assert_eq!(v["mode"], "submit");

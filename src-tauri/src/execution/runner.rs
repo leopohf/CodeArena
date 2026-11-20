@@ -188,6 +188,7 @@ pub fn case_results(
     killed: bool,
     limit_ms: u64,
     mode: RunMode,
+    reveal_hidden: bool,
 ) -> Vec<CaseResult> {
     let mut outcomes: Vec<Option<Value>> = vec![None; selected.len()];
     for line in lines.lines() {
@@ -207,6 +208,8 @@ pub fn case_results(
         .enumerate()
         .map(|(i, ((position, case), outcome))| {
             let hidden = mode == RunMode::Submit && !case.visible;
+            // Hidden cases keep their details only when revealed (5 failures).
+            let conceal = hidden && !reveal_hidden;
             let ms = outcome
                 .as_ref()
                 .and_then(|o| o.get("ms"))
@@ -236,10 +239,10 @@ pub fn case_results(
             CaseResult {
                 number: position + 1,
                 hidden,
-                input: (!hidden)
+                input: (!conceal)
                     .then(|| case.input.iter().map(shown).collect::<Vec<_>>().join(", ")),
-                expected: (!hidden).then(|| shown(&case.expected)),
-                actual: if hidden {
+                expected: (!conceal).then(|| shown(&case.expected)),
+                actual: if conceal {
                     None
                 } else {
                     returned.as_ref().map(shown)
@@ -346,7 +349,7 @@ fn not_run_report(
     compile_output: String,
     started: Instant,
 ) -> RunReport {
-    let cases = case_results(selected, returns, "", false, 0, mode);
+    let cases = case_results(selected, returns, "", false, 0, mode, false);
     RunReport {
         mode,
         language: lang,
@@ -359,11 +362,19 @@ fn not_run_report(
         duration_ms: started.elapsed().as_millis() as u64,
         output: String::new(),
         output_truncated: false,
+        revealed: false,
     }
 }
 
 /// Compiles (Java) and runs the solution of exercise `id` against its cases.
-pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<RunReport> {
+/// With `reveal_hidden`, hidden cases of a submission include their details.
+pub fn run(
+    folder: &Path,
+    id: &str,
+    lang: Language,
+    mode: RunMode,
+    reveal_hidden: bool,
+) -> AppResult<RunReport> {
     let started = Instant::now();
     let exercise = load(folder, id)?;
     if exercise.cases.is_empty() {
@@ -499,6 +510,7 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
         process.timed_out,
         limit_ms,
         mode,
+        reveal_hidden,
     );
     // The program died on its own (out of memory, System.exit…): say so on
     // the first case it never finished.
@@ -532,6 +544,9 @@ pub fn run(folder: &Path, id: &str, lang: Language, mode: RunMode) -> AppResult<
         duration_ms: started.elapsed().as_millis() as u64,
         output: process.output,
         output_truncated: process.truncated,
+        revealed: reveal_hidden
+            && mode == RunMode::Submit
+            && selected.iter().any(|(_, c)| !c.visible),
     })
 }
 
@@ -665,6 +680,7 @@ mod tests {
             false,
             2000,
             RunMode::Submit,
+            false,
         );
         assert_eq!(r[0].status, CaseStatus::Passed);
         assert_eq!(r[0].input.as_deref(), Some("0"));
@@ -690,6 +706,7 @@ mod tests {
             true,
             300,
             RunMode::Submit,
+            false,
         );
         assert_eq!(r[0].status, CaseStatus::Passed);
         assert_eq!(r[1].status, CaseStatus::Timeout);
@@ -708,6 +725,7 @@ mod tests {
             false,
             2000,
             RunMode::Run,
+            false,
         );
         assert_eq!(r[0].status, CaseStatus::Timeout);
     }
@@ -723,6 +741,7 @@ mod tests {
             false,
             2000,
             RunMode::Run,
+            false,
         );
         assert!(r.iter().all(|c| !c.hidden && c.input.is_some()));
         assert!(r.iter().all(|c| c.status == CaseStatus::NotRun));
@@ -785,7 +804,7 @@ cases:
     }
 
     fn submit(dir: &Path, lang: Language) -> RunReport {
-        run(dir, "e", lang, RunMode::Submit).unwrap()
+        run(dir, "e", lang, RunMode::Submit, false).unwrap()
     }
 
     #[test]
@@ -932,7 +951,7 @@ cases:
             return;
         }
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return n * 2"))]);
-        let r = run(d.path(), "e", Language::Typescript, RunMode::Run).unwrap();
+        let r = run(d.path(), "e", Language::Typescript, RunMode::Run, false).unwrap();
         assert_eq!(r.total, 2);
         assert_eq!(r.score, None);
         assert_eq!(r.cases.iter().map(|c| c.number).collect::<Vec<_>>(), [1, 2]);
@@ -1015,10 +1034,36 @@ cases:
     }
 
     #[test]
+    fn hidden_cases_stay_hidden_before_five_failures() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
+        let r = run(d.path(), "e", Language::Typescript, RunMode::Submit, false).unwrap();
+        assert!(!r.revealed);
+        assert!(r.cases[2].hidden && r.cases[2].input.is_none());
+    }
+
+    #[test]
+    fn hidden_cases_are_revealed_when_asked() {
+        if !tools_available() {
+            return;
+        }
+        let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
+        let r = run(d.path(), "e", Language::Typescript, RunMode::Submit, true).unwrap();
+        assert!(r.revealed);
+        let hidden = &r.cases[2];
+        assert!(hidden.hidden, "still marked as a hidden case");
+        assert_eq!(hidden.input.as_deref(), Some("3"));
+        assert_eq!(hidden.expected.as_deref(), Some("6"));
+        assert_eq!(hidden.actual.as_deref(), Some("0"));
+    }
+
+    #[test]
     fn missing_solution_and_cases_are_reported() {
         let d = exercise(DOUBLE, &[]);
         let Err(crate::error::AppError::Validation(m)) =
-            run(d.path(), "e", Language::Java, RunMode::Run)
+            run(d.path(), "e", Language::Java, RunMode::Run, false)
         else {
             panic!("expected Validation");
         };
@@ -1026,7 +1071,7 @@ cases:
         let no_cases = DOUBLE.split("cases:").next().unwrap().to_string();
         let d = exercise(&no_cases, &[("solution.ts", "")]);
         let Err(crate::error::AppError::Validation(m)) =
-            run(d.path(), "e", Language::Typescript, RunMode::Submit)
+            run(d.path(), "e", Language::Typescript, RunMode::Submit, false)
         else {
             panic!("expected Validation");
         };
