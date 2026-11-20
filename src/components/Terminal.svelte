@@ -310,4 +310,8 @@
     height: 100%;
     padding: 6px 0 0 12px;
   }
+  /* xterm paints its viewport black; it shows through the padding above. */
+  .host :global(.xterm .xterm-viewport) {
+    background-color: var(--terminal-bg) !important;
+  }
 </style>
