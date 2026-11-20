@@ -228,11 +228,35 @@ pub fn shell_script(name: &str) -> String {
     )
 }
 
+const LOOKUP_VAR: &str = "CODEARENA_LOOKUP";
+
+/// Arguments (and an environment variable) for asking `shell` where `name`
+/// is. fish does not speak POSIX sh: it loads its configuration (and with it
+/// the PATH of fnm, nvm…) and then runs the script with `/bin/sh`.
+pub fn login_shell_command(
+    shell: &Path,
+    name: &str,
+) -> (Vec<String>, Option<(&'static str, String)>) {
+    let is_fish = shell.file_name().is_some_and(|n| n == "fish");
+    if is_fish {
+        (
+            vec![
+                "-ilc".to_string(),
+                format!("exec /bin/sh -c \"${LOOKUP_VAR}\""),
+            ],
+            Some((LOOKUP_VAR, shell_script(name))),
+        )
+    } else {
+        (vec!["-ilc".to_string(), shell_script(name)], None)
+    }
+}
+
 /// Asks the user's interactive login shell, which loads version managers.
 #[cfg(unix)]
 fn from_login_shell(name: &str) -> Option<PathBuf> {
-    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
-    let out = shell_output(&shell, &["-ilc", &shell_script(name)], SHELL_TIMEOUT)?;
+    let shell = PathBuf::from(std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into()));
+    let (args, env) = login_shell_command(&shell, name);
+    let out = shell_output(shell.as_os_str(), &args, env, SHELL_TIMEOUT)?;
     parse_login_shell_output(&out)
 }
 
@@ -240,8 +264,17 @@ fn from_login_shell(name: &str) -> Option<PathBuf> {
 /// Once the shell exits, output is collected for a short grace period only:
 /// a background process started by a start-up file may keep the pipe open.
 #[cfg(unix)]
-fn shell_output(shell: &OsStr, args: &[&str], timeout: Duration) -> Option<String> {
-    let mut child = Command::new(shell)
+fn shell_output(
+    shell: &OsStr,
+    args: &[String],
+    env: Option<(&str, String)>,
+    timeout: Duration,
+) -> Option<String> {
+    let mut command = Command::new(shell);
+    if let Some((key, value)) = env {
+        command.env(key, value);
+    }
+    let mut child = command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -401,6 +434,36 @@ mod tests {
     }
 
     #[test]
+    fn fish_runs_the_lookup_through_sh() {
+        let posix = login_shell_command(Path::new("/bin/zsh"), "node");
+        assert_eq!(posix.0[0], "-ilc");
+        assert_eq!(posix.0[1], shell_script("node"));
+        assert_eq!(posix.1, None);
+        // fish loads its configuration, then hands the POSIX script to sh.
+        let (args, env) = login_shell_command(Path::new("/opt/homebrew/bin/fish"), "node");
+        assert_eq!(args, ["-ilc", "exec /bin/sh -c \"$CODEARENA_LOOKUP\""]);
+        assert_eq!(env, Some(("CODEARENA_LOOKUP", shell_script("node"))));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lookup_through_sh_finds_the_tool() {
+        // The fish form, run by sh itself: the script arrives intact.
+        let bin = tempfile::tempdir().unwrap();
+        fake_executable(bin.path(), "node");
+        let (args, env) = login_shell_command(Path::new("/opt/homebrew/bin/fish"), "node");
+        let (key, value) = env.unwrap();
+        let out = std::process::Command::new("/bin/sh")
+            .args(["-c", &args[1]])
+            .env(key, value)
+            .env("PATH", bin.path())
+            .output()
+            .unwrap();
+        let found = parse_login_shell_output(&String::from_utf8_lossy(&out.stdout)).unwrap();
+        assert_eq!(found.file_name().unwrap(), "node");
+    }
+
+    #[test]
     fn finds_executable_in_path_list() {
         let empty = tempfile::tempdir().unwrap();
         let bin = tempfile::tempdir().unwrap();
@@ -492,7 +555,11 @@ mod tests {
         let start = std::time::Instant::now();
         let out = shell_output(
             OsStr::new("/bin/sh"),
-            &["-c", "(sleep 30 &); printf '__CODEARENA__/x/node'"],
+            &[
+                "-c".to_string(),
+                "(sleep 30 &); printf '__CODEARENA__/x/node'".to_string(),
+            ],
+            None,
             Duration::from_secs(5),
         );
         assert_eq!(
