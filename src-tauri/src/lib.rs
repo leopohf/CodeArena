@@ -77,7 +77,9 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = prepare_folder(&config.exercises_folder, &samples) {
         eprintln!("Could not prepare the exercises folder: {e}");
     }
-    app.manage(ProgressStore::new(&paths.app_data_dir()?));
+    app.manage(std::sync::Arc::new(ProgressStore::new(
+        &paths.app_data_dir()?,
+    )));
     app.manage(PtyManager::default());
     app.manage(AppState {
         config: Mutex::new(config),
