@@ -301,6 +301,30 @@ mod tests {
         assert!(code.is_some(), "the exit code reaches the frontend");
     }
 
+    /// In PowerShell, `Write-Output` inside a function becomes part of its
+    /// return value: `Write-Output 'x'; return $false` returns a truthy array.
+    #[test]
+    fn powershell_scripts_print_with_write_host_only() {
+        for script in ["check.ps1", "install.ps1"] {
+            let text = fs::read_to_string(scripts_dir().join(script)).unwrap();
+            assert!(!text.contains("Write-Output"), "{script} uses Write-Output");
+        }
+    }
+
+    /// The app's PATH is the one it started with; installers change the
+    /// registry, so both scripts read the current one first.
+    #[test]
+    fn powershell_scripts_refresh_the_path_first() {
+        for script in ["check.ps1", "install.ps1"] {
+            let text = fs::read_to_string(scripts_dir().join(script)).unwrap();
+            let refresh = text
+                .find("$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine')")
+                .unwrap_or_else(|| panic!("{script} does not refresh PATH"));
+            let first_use = text.find("Get-Command").unwrap();
+            assert!(refresh < first_use, "{script} refreshes PATH too late");
+        }
+    }
+
     #[test]
     fn display_command_quotes_paths_with_spaces() {
         let command = script_command(
