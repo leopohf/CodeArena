@@ -10,10 +10,11 @@ mod state;
 use std::sync::Mutex;
 
 use tauri::path::BaseDirectory;
-use tauri::{App, Manager};
+use tauri::{App, Manager, RunEvent, WindowEvent};
 
 use crate::config::{default_folder, initial_config};
 use crate::exercises::samples::prepare_folder;
+use crate::pty::manager::PtyManager;
 use crate::state::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -31,9 +32,24 @@ pub fn run() {
             exercises::commands::exercises_list,
             exercises::commands::solution_read,
             exercises::commands::solution_write,
+            pty::commands::pty_kill,
+            pty::commands::pty_resize,
+            pty::commands::pty_spawn,
+            pty::commands::pty_write,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while starting CodeArena");
+        // No shell may outlive its window or the app.
+        .on_window_event(|window, event| {
+            if let WindowEvent::Destroyed = event {
+                window.state::<PtyManager>().kill_all();
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("error while starting CodeArena")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<PtyManager>().kill_all();
+            }
+        });
 }
 
 /// Loads the configuration and, on first launch, copies the samples.
@@ -48,6 +64,7 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = prepare_folder(&config.exercises_folder, &samples) {
         eprintln!("Could not prepare the exercises folder: {e}");
     }
+    app.manage(PtyManager::default());
     app.manage(AppState {
         config: Mutex::new(config),
         config_dir,
