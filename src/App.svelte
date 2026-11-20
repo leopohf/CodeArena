@@ -1,8 +1,9 @@
 <script lang="ts">
   import Sidebar from './components/Sidebar.svelte'
   import ExerciseList from './screens/ExerciseList.svelte'
+  import ProgressScreen from './screens/ProgressScreen.svelte'
 
-  type View = { name: 'list' } | { name: 'exercise'; id: string }
+  type View = { name: 'list' } | { name: 'progress' } | { name: 'exercise'; id: string }
 
   let view = $state<View>({ name: 'list' })
 
@@ -11,9 +12,13 @@
 </script>
 
 <div class="app">
-  {#if view.name === 'list'}
-    <Sidebar />
-    <ExerciseList onopen={(id) => (view = { name: 'exercise', id })} />
+  {#if view.name === 'list' || view.name === 'progress'}
+    <Sidebar current={view.name} onnavigate={(to) => (view = { name: to })} />
+    {#if view.name === 'list'}
+      <ExerciseList onopen={(id) => (view = { name: 'exercise', id })} />
+    {:else}
+      <ProgressScreen onopen={(id) => (view = { name: 'exercise', id })} />
+    {/if}
   {:else}
     {#await loadExerciseScreen() then { default: ExerciseScreen }}
       {#key view.id}
