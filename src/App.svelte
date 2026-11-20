@@ -39,7 +39,7 @@
 
   // After the first paint: detection can take seconds (login shell).
   onMount(checkEnvironment)
-  onMount(() => followSystemTheme(() => config?.appearance ?? null))
+  onMount(() => followSystemTheme())
 
   // Settings open from the screens that show the sidebar.
   function onKeydown(event: KeyboardEvent) {

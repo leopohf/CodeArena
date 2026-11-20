@@ -14,6 +14,13 @@ body {
   font-size: 14px;
 }
 
+/* Until main.ts sets the theme, the window's own background (painted by Rust
+   for the saved theme) shows through: no dark frame before a light page. */
+html:not([data-theme]),
+html:not([data-theme]) body {
+  background: transparent;
+}
+
 #app {
   height: 100%;
 }

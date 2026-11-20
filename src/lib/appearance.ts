@@ -14,20 +14,23 @@ export function monoFamily(font: MonoFont): string {
 
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
+// The last appearance applied: an OS change re-applies it, whoever set it.
+let current: Appearance | null = null
+
 /** Sets the theme and code font on the document; the editor and terminal read them. */
 export function applyAppearance(a: Appearance) {
+  current = a
   const root = document.documentElement
   root.dataset.theme = themeAttribute(a.theme, darkQuery().matches)
   root.style.setProperty('--font-mono', monoFamily(a.monoFont))
   root.style.setProperty('--code-size', `${a.fontSize}px`)
 }
 
-/** Re-applies `current()` when the OS switches between light and dark. */
-export function followSystemTheme(current: () => Appearance | null): () => void {
+/** With "Sistema", re-applies the appearance when the OS switches light/dark. */
+export function followSystemTheme(): () => void {
   const query = darkQuery()
   const onChange = () => {
-    const a = current()
-    if (a?.theme === 'system') applyAppearance(a)
+    if (current?.theme === 'system') applyAppearance(current)
   }
   query.addEventListener('change', onChange)
   return () => query.removeEventListener('change', onChange)

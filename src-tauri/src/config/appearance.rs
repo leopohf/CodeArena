@@ -69,12 +69,15 @@ pub fn validate_font_size(size: u8) -> AppResult<u8> {
 
 /// Paints `window` for `theme` (the OS theme decides for "Sistema").
 pub fn apply_to_window(window: &tauri::WebviewWindow, theme: Theme) {
+    // The theme first: with "Sistema" the window must stop forcing the old
+    // one before it can report what the OS shows.
+    let (forced, _) = window_colors(theme, true);
+    let _ = window.set_theme(forced);
     let os_dark = window
         .theme()
         .map(|t| t == tauri::Theme::Dark)
         .unwrap_or(true);
-    let (theme, background) = window_colors(theme, os_dark);
-    let _ = window.set_theme(theme);
+    let (_, background) = window_colors(theme, os_dark);
     let _ = window.set_background_color(Some(background));
 }
 

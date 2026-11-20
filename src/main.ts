@@ -7,8 +7,8 @@ import App from './App.svelte'
 import { getConfig } from './lib/api'
 import { applyAppearance } from './lib/appearance'
 
-// The theme is applied before the first paint: the window is shown hidden
-// until the page has loaded, so a light theme never flashes dark.
+// Rust shows the window already painted for the saved theme and the page is
+// transparent until this sets data-theme (base.css), so nothing flashes.
 const config = await getConfig().catch(() => null)
 if (config) applyAppearance(config.appearance)
 
