@@ -61,19 +61,13 @@ pub fn run() {
         // No shell may outlive its window, its page or the app. A reload
         // (⌘R, dev full reload) starts a new page whose code knows nothing
         // of the old sessions.
-        .on_page_load(|webview, payload| {
-            match payload.event() {
-                PageLoadEvent::Started => {
-                    if let Some(ptys) = webview.try_state::<PtyManager>() {
-                        ptys.kill_all();
-                    }
-                }
-                // The window starts hidden and painted for the theme: it
-                // appears once the page has drawn, without a flash.
-                PageLoadEvent::Finished => {
-                    let _ = webview.window().show();
+        .on_page_load(|webview, payload| match payload.event() {
+            PageLoadEvent::Started => {
+                if let Some(ptys) = webview.try_state::<PtyManager>() {
+                    ptys.kill_all();
                 }
             }
+            PageLoadEvent::Finished => {}
         })
         .on_window_event(|window, event| {
             // Sessions belong to the main window (the only one today).
@@ -112,12 +106,10 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         crate::execution::commands::RunRegistry::default(),
     ));
     if let Some(window) = app.get_webview_window("main") {
+        // Created hidden so it appears already painted for the theme (no
+        // dark flash in light mode); the page draws over the same colour.
         apply_to_window(&window, config.appearance.theme);
-        // If the page never finishes loading, show the window anyway.
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            let _ = window.show();
-        });
+        let _ = window.show();
     }
     app.manage(AppState {
         config: Mutex::new(config),
