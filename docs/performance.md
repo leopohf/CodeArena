@@ -10,6 +10,7 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 | 2026-11-19 | 1 — scaffold | macOS x86_64 | 3.5 MB | 3.8 MB | ≈ 98 MB | 0.79–0.88 s |
 | 2026-11-19 | 3 — exercise screen | macOS x86_64 | 4.4 MB | 4.7 MB | ≈ 97 MB RSS · 78–80 MB footprint | 0.72–0.73 s (first launch after build: 1.40 s) |
 | 2026-11-19 | 4 — test execution | macOS x86_64 | 4.5 MB | 4.8 MB | ≈ 102–110 MB RSS · 78–80 MB footprint | 0.71–0.72 s (first launch after build: 1.49 s) |
+| 2026-11-19 | 5 — terminal | macOS x86_64 | 4.7 MB | 5.0 MB | 81–85 MB on the exercise screen · 98–105 MB with one terminal open | — |
 
 ### How it is measured
 
@@ -32,3 +33,13 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 - **Frontend bundle (phase 3):** startup chunk 54.9 kB (21.1 kB gzip). The
   exercise screen (CodeMirror, marked, DOMPurify) is a separate 538.8 kB
   (186.1 kB gzip) chunk loaded only when an exercise is opened.
+- **Terminal (phase 5):** measured on the exercise screen with the Terminal
+  tab open (zsh running), footprint as above. Three alternating samples:
+  WebGL renderer 98 / 105 / 100 MB; DOM renderer (experimental build)
+  100 / 97 / 93 MB — WebGL costs at most a few MB, within the noise of the
+  WebKit GPU process (it varied 23–49 MB between identical runs). The first
+  two launches after a fresh build measured ~130 MB (font and shader caches
+  being built) and are not representative. The user's shell adds ~3.4 MB
+  of its own. The < 100 MB target is met only at the low end: options are
+  a smaller scrollback (5000 lines now) or measuring the target without the
+  terminal; decision pending.
