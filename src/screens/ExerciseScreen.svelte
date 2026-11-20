@@ -2,6 +2,7 @@
   import { onDestroy, onMount, tick } from 'svelte'
   import CodeEditor from '../components/CodeEditor.svelte'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
+  import Splitter from '../components/Splitter.svelte'
   import TestResults from '../components/TestResults.svelte'
   import {
     getConfig,
@@ -15,7 +16,7 @@
   } from '../lib/api'
   import { createAutosave, settle, type Autosave, type SaveStatus } from '../lib/autosave'
   import { renderStatement } from '../lib/markdown'
-  import { PANEL_MIN, clampPanelHeight, loadPanelHeight, savePanelHeight } from '../lib/panel-size'
+  import { PANEL, STATEMENT, clampSize, loadSize, saveSize, type Split } from '../lib/panel-size'
   import { actionFor, shortcutContext, shortcutLabel } from '../lib/shortcuts'
   import {
     LANGUAGE_LABEL,
@@ -47,11 +48,17 @@
   // is opened and then stays mounted, so the shell survives tab switches.
   let tab = $state<'cases' | 'terminal'>('cases')
   let terminalLoad = $state<Promise<typeof import('../components/Terminal.svelte')> | null>(null)
-  // The panel is always shown; dragging its top edge sets its height.
-  let panelHeight = $state(loadPanelHeight(localStorage))
-  // Height shared by the editor and the panel, measured from the layout.
+  // The panel is always shown. Dragging its top edge sets its height, and
+  // dragging the statement's right edge sets the statement's width.
+  let panelHeight = $state(loadSize(PANEL, localStorage))
+  let statementWidth = $state(loadSize(STATEMENT, localStorage))
+  // Space shared with the editor, measured from the layout.
   let bodyHeight = $state(0)
-  const shownHeight = $derived(bodyHeight > 0 ? clampPanelHeight(panelHeight, bodyHeight) : panelHeight)
+  let workspaceWidth = $state(0)
+  const fitted = (split: Split, size: number, available: number) =>
+    available > 0 ? clampSize(split, size, available) : size
+  const shownHeight = $derived(fitted(PANEL, panelHeight, bodyHeight))
+  const shownWidth = $derived(fitted(STATEMENT, statementWidth, workspaceWidth))
 
   const statementHtml = $derived(exercise ? renderStatement(exercise.statement) : '')
 
@@ -172,43 +179,6 @@
     terminalLoad ??= import('../components/Terminal.svelte')
   }
 
-  function resizePanel(height: number) {
-    panelHeight = clampPanelHeight(height, bodyHeight)
-  }
-
-  let drag = $state<{ y: number; height: number } | null>(null)
-
-  function startDrag(event: PointerEvent) {
-    if (event.button !== 0) return
-    event.preventDefault()
-    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    drag = { y: event.clientY, height: shownHeight }
-  }
-
-  function moveDrag(event: PointerEvent) {
-    if (drag) resizePanel(drag.height + drag.y - event.clientY)
-  }
-
-  function endDrag() {
-    if (!drag) return
-    drag = null
-    savePanelHeight(localStorage, panelHeight)
-  }
-
-  // Up and Down move the edge, Home and End take it to either limit.
-  function onSplitterKeydown(event: KeyboardEvent) {
-    const steps: Record<string, number> = {
-      ArrowUp: shownHeight + 24,
-      ArrowDown: shownHeight - 24,
-      Home: bodyHeight,
-      End: PANEL_MIN,
-    }
-    if (!(event.key in steps)) return
-    event.preventDefault()
-    resizePanel(steps[event.key])
-    savePanelHeight(localStorage, panelHeight)
-  }
-
   // Captured before the editor sees it: CodeMirror binds Mod-Enter itself.
   function onKeydown(event: KeyboardEvent) {
     const action = actionFor(event, shortcutContext(event))
@@ -295,12 +265,23 @@
       <p class="banner" role="alert">{notice}</p>
     {/if}
     <div class="body" bind:clientHeight={bodyHeight}>
-      <div class="workspace">
-        <section class="statement" aria-label="Enunciado">
+      <div class="workspace" bind:clientWidth={workspaceWidth}>
+        <section class="statement" id="statement" style:width="{shownWidth}px" aria-label="Enunciado">
           <h2>{exercise.title}</h2>
           <!-- Sanitized by renderStatement (DOMPurify, links made inert). -->
           {@html statementHtml}
         </section>
+        <Splitter
+          orientation="vertical"
+          resizes="before"
+          size={shownWidth}
+          min={STATEMENT.min}
+          max={workspaceWidth - STATEMENT.editorMin}
+          label="Ancho del enunciado"
+          controls="statement"
+          onresize={(size) => (statementWidth = clampSize(STATEMENT, size, workspaceWidth))}
+          oncommit={() => saveSize(STATEMENT, localStorage, statementWidth)}
+        />
         <section class="editor" aria-label="Editor de código">
           <div class="bar">
             <span class="file">{SOLUTION_FILE[language]}</span>
@@ -318,25 +299,17 @@
           <CodeEditor value={code} {language} onchange={(text) => autosave?.schedule(text)} />
         </section>
       </div>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        class="splitter"
-        class:dragging={drag !== null}
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Altura del panel de resultados y terminal"
-        aria-controls="panel"
-        aria-valuemin={PANEL_MIN}
-        aria-valuemax={Math.max(PANEL_MIN, bodyHeight)}
-        aria-valuenow={shownHeight}
-        tabindex="0"
-        title="Arrastra para cambiar la altura"
-        onpointerdown={startDrag}
-        onpointermove={moveDrag}
-        onpointerup={endDrag}
-        onpointercancel={endDrag}
-        onkeydown={onSplitterKeydown}
-      ></div>
+      <Splitter
+        orientation="horizontal"
+        resizes="after"
+        size={shownHeight}
+        min={PANEL.min}
+        max={bodyHeight - PANEL.editorMin}
+        label="Altura del panel de resultados y terminal"
+        controls="panel"
+        onresize={(size) => (panelHeight = clampSize(PANEL, size, bodyHeight))}
+        oncommit={() => saveSize(PANEL, localStorage, panelHeight)}
+      />
       <section class="panel" id="panel" style:height="{shownHeight}px" aria-label="Panel de resultados">
         <!-- svelte-ignore a11y_interactive_supports_focus -->
         <div class="toolbar" role="tablist" aria-label="Paneles" onkeydown={onTabKeydown}>
@@ -530,16 +503,13 @@
     flex: 1;
     min-height: 0;
     display: flex;
-    flex-wrap: wrap;
   }
   .statement {
-    flex: 1 1 480px;
-    max-width: 100%;
+    flex: none;
     min-height: 0;
     height: 100%;
     overflow-y: auto;
     padding: 28px 32px;
-    border-right: 1px solid var(--border);
     background: var(--bg-sidebar);
     color: var(--text-soft);
     line-height: 1.6;
@@ -587,7 +557,7 @@
     color: var(--accent);
   }
   .editor {
-    flex: 999 1 560px;
+    flex: 1;
     min-width: 0;
     height: 100%;
     display: flex;
@@ -615,28 +585,6 @@
   }
   .save-state.error {
     color: var(--err-text);
-  }
-  /* The panel's top edge; its hit area is taller than the 1 px line. */
-  .splitter {
-    flex: none;
-    position: relative;
-    height: 1px;
-    background: var(--border);
-    cursor: row-resize;
-    touch-action: none;
-    z-index: 1;
-  }
-  .splitter::before {
-    content: '';
-    position: absolute;
-    inset: -4px 0;
-  }
-  .splitter:hover,
-  .splitter.dragging,
-  .splitter:focus-visible {
-    outline: none;
-    background: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
   }
   .panel {
     flex: none;
