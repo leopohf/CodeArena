@@ -28,11 +28,18 @@ function byTitle(a: ExerciseSummary, b: ExerciseSummary): number {
   return a.title.localeCompare(b.title, 'es')
 }
 
-function compare(a: ExerciseSummary, b: ExerciseSummary, col: Column): number {
+function compare(
+  a: ExerciseSummary,
+  b: ExerciseSummary,
+  col: Column,
+  scores: Map<string, number>,
+): number {
   switch (col) {
     case 'title':
-    case 'score': // no scores until phase 6: tie-break by title
       return byTitle(a, b)
+    case 'score':
+      // Both attempted here: unattempted ones are placed by sortExercises.
+      return (scores.get(a.id) ?? 0) - (scores.get(b.id) ?? 0) || byTitle(a, b)
     case 'topic':
       return a.topic.localeCompare(b.topic, 'es') || byTitle(a, b)
     case 'difficulty': {
@@ -47,13 +54,21 @@ export function sortExercises(
   list: ExerciseSummary[],
   col: Column,
   dir: 'asc' | 'desc',
+  /** Best score by exercise id; exercises without one go last when sorting by score. */
+  scores: Map<string, number> = new Map(),
 ): ExerciseSummary[] {
   const sign = dir === 'asc' ? 1 : -1
   return [...list].sort((a, b) => {
     const ea = a.errors.length > 0
     const eb = b.errors.length > 0
     if (ea !== eb) return ea ? 1 : -1
-    return sign * compare(a, b, col)
+    if (col === 'score') {
+      const na = !scores.has(a.id)
+      const nb = !scores.has(b.id)
+      if (na !== nb) return na ? 1 : -1
+      if (na) return byTitle(a, b)
+    }
+    return sign * compare(a, b, col, scores)
   })
 }
 

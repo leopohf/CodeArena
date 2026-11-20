@@ -1,9 +1,10 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
-  import { getConfig, listExercises } from '../lib/api'
+  import { getConfig, getProgress, listExercises } from '../lib/api'
   import { filterExercises, sortExercises, topics, type Column } from '../lib/exercise-list'
-  import type { AppErrorPayload, Difficulty, ExerciseSummary } from '../lib/types'
+  import { bestScores, type ExerciseStatus } from '../lib/progress-stats'
+  import type { AppErrorPayload, Difficulty, ExerciseSummary, Submission } from '../lib/types'
 
   let { onopen }: { onopen: (id: string) => void } = $props()
 
@@ -17,6 +18,8 @@
   let exercises = $state<ExerciseSummary[] | null>(null)
   let folder = $state('')
   let error = $state<string | null>(null)
+  let submissions = $state<Submission[]>([])
+  let progressError = $state<string | null>(null)
 
   let text = $state('')
   let topic = $state<string | null>(null)
@@ -27,9 +30,23 @@
 
   const all = $derived(exercises ?? [])
   const availableTopics = $derived(topics(all))
+  const best = $derived(bestScores(submissions))
+  const solved = $derived(all.filter((e) => statusOf(e.id) === 'solved').length)
   const visible = $derived(
-    sortExercises(filterExercises(all, { text, topic, difficulty }), column, direction),
+    sortExercises(filterExercises(all, { text, topic, difficulty }), column, direction, best),
   )
+
+  const STATUS_LABEL: Record<ExerciseStatus, string> = {
+    solved: 'Resuelto',
+    attempted: 'Intentado',
+    new: 'Sin intentar',
+  }
+
+  function statusOf(id: string): ExerciseStatus {
+    const score = best.get(id)
+    if (score === undefined) return 'new'
+    return score >= 100 ? 'solved' : 'attempted'
+  }
 
   Promise.all([listExercises(), getConfig()])
     .then(([list, config]) => {
@@ -38,6 +55,16 @@
     })
     .catch((e: AppErrorPayload) => {
       error = e.message ?? String(e)
+    })
+
+  // The list is mounted again every time it is shown, so this also refreshes
+  // the statuses when coming back from an exercise.
+  getProgress()
+    .then((p) => {
+      submissions = p.submissions
+    })
+    .catch((e: AppErrorPayload) => {
+      progressError = e.message ?? String(e)
     })
 
   function chooseColumn(key: Column) {
@@ -95,8 +122,11 @@
   {:else}
     <div class="summary">
       <span>Mostrando {visible.length} de {all.length} ejercicios</span>
-      <span>0 de {all.length} resueltos</span>
+      <span>{solved} de {all.length} resueltos</span>
     </div>
+    {#if progressError}
+      <p class="notice error" role="alert">No se pudo cargar tu progreso: {progressError}</p>
+    {/if}
 
     <div class="table-wrap">
       <table>
@@ -136,10 +166,30 @@
         <tbody>
           {#each visible as e, row (e.id)}
             {@const hasErrors = e.errors.length > 0}
+            {@const status = statusOf(e.id)}
             <tr>
               <td class="status">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" role="img" aria-label="Sin intentar">
-                  <circle cx="12" cy="12" r="8" />
+                <svg
+                  class={status}
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  role="img"
+                  aria-label={STATUS_LABEL[status]}
+                >
+                  {#if status === 'solved'}
+                    <polyline points="20 6 9 17 4 12" />
+                  {:else if status === 'attempted'}
+                    <circle cx="12" cy="12" r="8" />
+                    <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />
+                  {:else}
+                    <circle cx="12" cy="12" r="8" />
+                  {/if}
                 </svg>
               </td>
               <td>
@@ -167,7 +217,7 @@
               <td>
                 {#if e.difficulty}<DifficultyBadge difficulty={e.difficulty} />{/if}
               </td>
-              <td class="right mono">—</td>
+              <td class="right mono">{best.get(e.id) ?? '—'}</td>
             </tr>
             {#if hasErrors}
               <!-- Always in the DOM so aria-controls points at a real element. -->
@@ -359,6 +409,12 @@
   }
   td.status {
     color: var(--text-faint);
+  }
+  td.status .solved {
+    color: var(--ok);
+  }
+  td.status .attempted {
+    color: var(--warn);
   }
   .right {
     text-align: right;

@@ -61,6 +61,22 @@ describe('exercise-list', () => {
     expect(sortExercises(list, 'title', 'desc').map((e) => e.id)).toEqual(['c', 'b', 'r'])
   })
 
+  it('sorts_by_best_score_with_unattempted_last', () => {
+    const list = [
+      ex('n', 'N', 'X', 'easy'),
+      ex('b', 'B', 'X', 'easy'),
+      ex('a', 'A', 'X', 'easy'),
+      ex('c', 'C', 'X', 'easy'),
+    ]
+    const scores = new Map([
+      ['a', 40],
+      ['b', 100],
+      ['c', 40],
+    ])
+    expect(sortExercises(list, 'score', 'asc', scores).map((e) => e.id)).toEqual(['a', 'c', 'b', 'n'])
+    expect(sortExercises(list, 'score', 'desc', scores).map((e) => e.id)).toEqual(['b', 'c', 'a', 'n'])
+  })
+
   it('sort_does_not_mutate_the_input', () => {
     const list = [ex('b', 'B', 'X', 'easy'), ex('a', 'A', 'X', 'easy')]
     const copy = [...list]
