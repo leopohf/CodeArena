@@ -3,7 +3,9 @@ import type {
   Config,
   ExerciseDetail,
   ExerciseSummary,
+  ExportFormat,
   Language,
+  Progress,
   PtySessionInfo,
   RunMode,
   RunReport,
@@ -37,6 +39,17 @@ export function setLanguage(language: Language): Promise<void> {
 
 export function runSolution(id: string, language: Language, mode: RunMode): Promise<RunReport> {
   return invoke('solution_run', { id, language, mode })
+}
+
+// Progress (progress/commands.rs).
+
+export function getProgress(): Promise<Progress> {
+  return invoke('progress_get')
+}
+
+/** Opens a native save dialog; resolves to the written path, or null when cancelled. */
+export function exportProgress(format: ExportFormat): Promise<string | null> {
+  return invoke('progress_export', { format })
 }
 
 // Terminal (pty/commands.rs). Output arrives as raw bytes (an ArrayBuffer).

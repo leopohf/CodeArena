@@ -100,6 +100,8 @@ export interface Progress {
   submissions: Submission[]
 }
 
+export type ExportFormat = 'json' | 'yaml'
+
 // Mirror of PtySessionInfo (pty/commands.rs).
 export interface PtySessionInfo {
   session: number
