@@ -6,6 +6,7 @@
   import type { SettingsSection } from './components/SettingsModal.svelte'
   import { environmentStatus } from './lib/api'
   import { bannerMessage } from './lib/environment'
+  import { actionFor, shortcutContext } from './lib/shortcuts'
   import ExerciseList from './screens/ExerciseList.svelte'
   import ProgressScreen from './screens/ProgressScreen.svelte'
 
@@ -40,6 +41,14 @@
   onMount(checkEnvironment)
   onMount(() => followSystemTheme(() => config?.appearance ?? null))
 
+  // Settings open from the screens that show the sidebar.
+  function onKeydown(event: KeyboardEvent) {
+    if (view.name === 'exercise' || settings) return
+    if (actionFor(event, shortcutContext(event)) !== 'settings') return
+    event.preventDefault()
+    settings = 'general'
+  }
+
   function configChanged(next: Config) {
     if (next.exercisesFolder !== config?.exercisesFolder) listVersion += 1
     config = next
@@ -48,6 +57,8 @@
   // Loaded on demand: CodeMirror, marked and DOMPurify stay out of the startup bundle.
   const loadExerciseScreen = () => import('./screens/ExerciseScreen.svelte')
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 <div class="app">
   {#if view.name === 'list' || view.name === 'progress'}

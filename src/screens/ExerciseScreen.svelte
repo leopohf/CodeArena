@@ -13,6 +13,7 @@
   } from '../lib/api'
   import { createAutosave, settle, type Autosave, type SaveStatus } from '../lib/autosave'
   import { renderStatement } from '../lib/markdown'
+  import { actionFor, shortcutContext, shortcutLabel } from '../lib/shortcuts'
   import {
     LANGUAGE_LABEL,
     SOLUTION_FILE,
@@ -152,20 +153,19 @@
     terminalLoad ??= import('../components/Terminal.svelte')
   }
 
-  // ⌘J on macOS, Ctrl+J elsewhere; only the exact combination counts.
+  // Captured before the editor sees it: CodeMirror binds Mod-Enter itself.
   function onKeydown(event: KeyboardEvent) {
-    if (event.key.toLowerCase() !== 'j' || event.altKey || event.shiftKey) return
-    if (event.metaKey === event.ctrlKey) return
-    // Inside the terminal Ctrl+J is a newline for the shell; only ⌘J toggles.
-    const target = event.target
-    if (event.ctrlKey && target instanceof Element && target.closest('[data-terminal]')) return
+    const action = actionFor(event, shortcutContext(event))
+    if (action === null || action === 'settings') return
     event.preventDefault()
-    panelOpen = !panelOpen
+    event.stopPropagation()
+    if (action === 'togglePanel') panelOpen = !panelOpen
+    else void run(action)
   }
 
   onMount(() => {
-    window.addEventListener('keydown', onKeydown)
-    return () => window.removeEventListener('keydown', onKeydown)
+    window.addEventListener('keydown', onKeydown, true)
+    return () => window.removeEventListener('keydown', onKeydown, true)
   })
 
   onDestroy(() => {
@@ -220,6 +220,7 @@
           class="button secondary"
           disabled={running || busy}
           onclick={() => run('run')}
+          title="Ejecutar los casos visibles ({shortcutLabel('run')})"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="6 4 20 12 6 20 6 4" />
@@ -231,6 +232,7 @@
           class="button primary"
           disabled={running || busy}
           onclick={() => run('submit')}
+          title="Enviar con todos los casos ({shortcutLabel('submit')})"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="19" x2="12" y2="5" />
