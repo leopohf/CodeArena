@@ -6,6 +6,12 @@ use serde::ser::{Serialize, SerializeStruct, Serializer};
 pub enum AppError {
     #[error("{0}")]
     Io(#[from] std::io::Error),
+    /// An I/O error with what the student was doing, in Spanish.
+    #[error("No se pudo {action}: {}", spanish_io(source))]
+    IoContext {
+        action: String,
+        source: std::io::Error,
+    },
     #[error("{0}")]
     Config(String),
     /// A problem with an exercise or with data sent by the frontend.
@@ -15,10 +21,50 @@ pub enum AppError {
 
 pub type AppResult<T> = Result<T, AppError>;
 
+/// The usual causes in Spanish; others keep the system's own text.
+fn spanish_io(e: &std::io::Error) -> String {
+    use std::io::ErrorKind;
+    match e.kind() {
+        ErrorKind::StorageFull => "el disco está lleno.".to_string(),
+        ErrorKind::PermissionDenied => "no hay permiso para escribir ahí.".to_string(),
+        ErrorKind::ReadOnlyFilesystem => "el disco es de solo lectura.".to_string(),
+        ErrorKind::NotFound => "la carpeta no existe.".to_string(),
+        ErrorKind::AlreadyExists => "ya existe un archivo con ese nombre.".to_string(),
+        ErrorKind::NotADirectory => "la ruta no es una carpeta.".to_string(),
+        _ => e.to_string(),
+    }
+}
+
+pub trait Context<T> {
+    /// Names what failed, e.g. `"guardar tu solución"`, for an I/O error.
+    fn context(self, action: &str) -> AppResult<T>;
+}
+
+impl<T> Context<T> for std::io::Result<T> {
+    fn context(self, action: &str) -> AppResult<T> {
+        self.map_err(|source| AppError::IoContext {
+            action: action.to_string(),
+            source,
+        })
+    }
+}
+
+impl<T> Context<T> for AppResult<T> {
+    fn context(self, action: &str) -> AppResult<T> {
+        self.map_err(|e| match e {
+            AppError::Io(source) => AppError::IoContext {
+                action: action.to_string(),
+                source,
+            },
+            other => other,
+        })
+    }
+}
+
 impl AppError {
     fn kind(&self) -> &'static str {
         match self {
-            AppError::Io(_) => "io",
+            AppError::Io(_) | AppError::IoContext { .. } => "io",
             AppError::Config(_) => "config",
             AppError::Validation(_) => "validation",
         }
@@ -51,5 +97,34 @@ mod tests {
             serde_json::to_value(io).unwrap(),
             json!({"kind": "io", "message": "no está"})
         );
+    }
+
+    #[test]
+    fn io_errors_get_spanish_context() {
+        use std::io::{Error, ErrorKind};
+        let full: AppResult<()> =
+            Err(Error::new(ErrorKind::StorageFull, "No space left on device").into());
+        let err = full.context("guardar tu progreso").unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "No se pudo guardar tu progreso: el disco está lleno."
+        );
+        assert_eq!(serde_json::to_value(&err).unwrap()["kind"], "io");
+        let denied: AppResult<()> = Err(Error::from(ErrorKind::PermissionDenied).into());
+        assert_eq!(
+            denied
+                .context("guardar tu solución")
+                .unwrap_err()
+                .to_string(),
+            "No se pudo guardar tu solución: no hay permiso para escribir ahí."
+        );
+        // Other kinds keep the system's text; non-I/O errors pass through.
+        let other: AppResult<()> = Err(Error::other("raro").into());
+        assert_eq!(
+            other.context("x").unwrap_err().to_string(),
+            "No se pudo x: raro"
+        );
+        let v: AppResult<()> = Err(AppError::Validation("tal".into()));
+        assert_eq!(v.context("x").unwrap_err().to_string(), "tal");
     }
 }

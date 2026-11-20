@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::store::{Progress, ProgressStore, Submission};
 use super::time::now_rfc3339;
 use crate::blocking::run_blocking;
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, Context};
 use crate::files::write_atomic;
 
 /// The history plus, if it had to be set aside, where the old file went.
@@ -66,7 +66,7 @@ pub async fn progress_export(
             .into_path()
             .map_err(|e| AppError::Config(format!("ruta de exportación no válida: {e}")))?;
         let text = render(&export_document(&store.load()?, &now_rfc3339()), format)?;
-        write_atomic(&path, text.as_bytes())?;
+        write_atomic(&path, text.as_bytes()).context("guardar la exportación")?;
         Ok(Some(path.display().to_string()))
     })
     .await

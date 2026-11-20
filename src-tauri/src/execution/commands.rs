@@ -8,7 +8,7 @@ use super::report::{CaseResult, Outcome, RunMode, RunReport};
 use super::runner::run;
 use super::tools::ToolOverrides;
 use crate::blocking::run_blocking;
-use crate::error::AppResult;
+use crate::error::{AppResult, Context};
 use crate::exercises::detail::load;
 use crate::exercises::templates::Language;
 use crate::progress::store::{ProgressStore, Submission};
@@ -68,8 +68,8 @@ pub fn record_submission(
         score: report.score.unwrap_or(0),
         duration_ms: report.duration_ms,
     });
-    if let Err(e) = saved {
-        report.progress_error = Some(format!("No se pudo guardar el envío en tu progreso: {e}"));
+    if let Err(e) = saved.context("guardar el envío en tu progreso") {
+        report.progress_error = Some(e.to_string());
     }
 }
 
@@ -170,6 +170,16 @@ mod tests {
             .as_deref()
             .is_some_and(|m| m.starts_with("No se pudo guardar el envío en tu progreso")));
         assert_eq!(r.score, Some(50), "the results are intact");
+    }
+
+    #[test]
+    fn progress_failure_is_explained_in_spanish() {
+        let (_dir, store) = broken_store();
+        let mut r = report(50);
+        record_submission(&store, &mut r, "two-sum", "Suma".into(), Language::Java);
+        let message = r.progress_error.unwrap();
+        assert!(!message.contains("os error"), "{message}");
+        assert!(message.ends_with("ya existe un archivo con ese nombre."), "{message}");
     }
 
     #[test]

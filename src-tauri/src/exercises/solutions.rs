@@ -5,7 +5,7 @@ use std::path::Path;
 use super::detail::{exercise_dir, load};
 use super::loading::{read_text, MAX_FILE_SIZE};
 use super::templates::{starting_code, Language};
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, Context};
 use crate::files::write_atomic;
 
 /// The solution for `lang`. The first time it is created from the starting
@@ -18,7 +18,7 @@ pub fn read_solution(folder: &Path, id: &str, lang: Language) -> AppResult<Strin
         });
     }
     let code = starting_code(lang, &load(folder, id)?)?;
-    write_atomic(&path, code.as_bytes())?;
+    write_atomic(&path, code.as_bytes()).context("crear tu solución")?;
     Ok(code)
 }
 
@@ -27,7 +27,7 @@ pub fn write_solution(folder: &Path, id: &str, lang: Language, code: &str) -> Ap
         return Err(AppError::Validation("la solución supera 1 MB".to_string()));
     }
     let path = exercise_dir(folder, id)?.join(lang.solution_file());
-    write_atomic(&path, code.as_bytes())?;
+    write_atomic(&path, code.as_bytes()).context("guardar tu solución")?;
     Ok(())
 }
 

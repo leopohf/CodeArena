@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, Context};
 use crate::exercises::templates::Language;
 use crate::files::write_atomic;
 
@@ -73,7 +73,7 @@ pub fn save(config_dir: &Path, config: &Config) -> AppResult<()> {
     fs::create_dir_all(config_dir)?;
     let json = serde_json::to_string_pretty(config)
         .map_err(|e| AppError::Config(format!("no se pudo guardar la configuración: {e}")))?;
-    write_atomic(&config_dir.join(CONFIG_FILE), json.as_bytes())?;
+    write_atomic(&config_dir.join(CONFIG_FILE), json.as_bytes()).context("guardar los ajustes")?;
     Ok(())
 }
 
