@@ -52,7 +52,7 @@ Commands:
 **Files:** Create `src-tauri/src/progress/mod.rs`, `store.rs`, `time.rs`; modify `src-tauri/src/lib.rs` (`mod progress;`, manage `ProgressStore`).
 
 **Interfaces:**
-- `time.rs`: `pub fn rfc3339_utc(unix_seconds: u64) -> String` (`1795110903` → `"2026-11-19T15:15:03Z"`; civil-from-days algorithm, no dependency) and `pub fn now_rfc3339() -> String`.
+- `time.rs`: `pub fn rfc3339_utc(unix_seconds: u64) -> String` (`1795110903` → `"2026-11-19T17:55:03Z"`; civil-from-days algorithm, no dependency) and `pub fn now_rfc3339() -> String`.
 - `store.rs`:
   - `#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)] pub struct Submission { pub exercise: String, pub title: String, pub date: String, pub language: Language, pub passed: usize, pub total: usize, pub score: u32, pub duration_ms: u64 }`
   - `#[derive(Serialize, Deserialize, Default)] pub struct Progress { pub version: u32, pub submissions: Vec<Submission> }`
