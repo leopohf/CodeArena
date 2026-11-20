@@ -261,7 +261,7 @@ src/ (Svelte 5)
   screens/           screens
   components/        components
   lib/               stores, logic, typed command wrappers
-scripts/
+src-tauri/scripts/            bundled as resources
   check.sh / install.sh      macOS (Homebrew) and Linux (apt/dnf)
   check.ps1 / install.ps1    Windows (winget)
 ```
@@ -284,6 +284,12 @@ user chooses.
 - `AiProvider` with a streaming method; **Anthropic** and **OpenAI-compatible**
   (includes Ollama) implementations. Provider, model, base URL and temperature
   configurable; the API key lives only in Rust, through `keyring`.
+  *(Updated 2026-11-20)* Anthropic is called over raw HTTP (Rust has no
+  official SDK) with `anthropic-version: 2026-10-21`, which rejects
+  `temperature`/`top_p`/`top_k` on every model: the temperature setting
+  applies only to the OpenAI-compatible provider. Default model
+  `claude-opus-5-5` with `effort: "medium"` and structured JSON output; on
+  the default base URL the request opts into server-side refusal fallbacks.
 - **Verified expected values (user's decision):** the AI does **not** write
   the expected values. It generates the **inputs** and a **reference
   solution**; the app runs the reference with the §6 harness and the obtained
