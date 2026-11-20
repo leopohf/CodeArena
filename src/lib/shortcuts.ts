@@ -1,6 +1,6 @@
 // Keyboard shortcuts. "Mod" is Cmd on macOS and Ctrl elsewhere.
 
-export type Action = 'run' | 'submit' | 'settings' | 'togglePanel'
+export type Action = 'run' | 'submit' | 'settings'
 
 export interface ShortcutContext {
   mac: boolean
@@ -18,7 +18,6 @@ export function actionFor(e: KeyboardEvent, ctx: ShortcutContext): Action | null
   if (e.key === 'Enter') action = e.shiftKey ? 'submit' : 'run'
   else if (e.shiftKey) return null
   else if (e.key === ',') action = 'settings'
-  else if (e.key.toLowerCase() === 'j') action = 'togglePanel'
   // Off macOS, Ctrl combinations in the terminal belong to the shell.
   if (action && action !== 'settings' && ctx.inTerminal && !ctx.mac) return null
   return action
@@ -42,7 +41,6 @@ export function shortcutLabel(action: Action): string {
     run: ['⌘↵', 'Ctrl+Enter'],
     submit: ['⇧⌘↵', 'Ctrl+Shift+Enter'],
     settings: ['⌘,', 'Ctrl+,'],
-    togglePanel: ['⌘J', 'Ctrl+J'],
   }
   return keys[action][mac ? 0 : 1]
 }
