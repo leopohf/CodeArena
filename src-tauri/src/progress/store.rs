@@ -47,6 +47,8 @@ pub struct ProgressStore {
     path: PathBuf,
     /// Serializes read-modify-write so concurrent records are never lost.
     lock: Mutex<()>,
+    /// Where an unreadable history was moved, to tell the student.
+    recovered: Mutex<Option<PathBuf>>,
 }
 
 impl ProgressStore {
@@ -54,6 +56,7 @@ impl ProgressStore {
         Self {
             path: data_dir.join(PROGRESS_FILE),
             lock: Mutex::new(()),
+            recovered: Mutex::new(None),
         }
     }
 
@@ -75,7 +78,9 @@ impl ProgressStore {
         match serde_json::from_slice::<Progress>(&fs::read(&self.path)?) {
             Ok(progress) => Ok(progress),
             Err(_) => {
-                fs::rename(&self.path, self.free_invalid_path())?;
+                let aside = self.free_invalid_path();
+                fs::rename(&self.path, &aside)?;
+                *self.recovered.lock().unwrap_or_else(|p| p.into_inner()) = Some(aside);
                 Ok(Progress::default())
             }
         }
@@ -91,6 +96,15 @@ impl ProgressStore {
             n += 1;
         }
         candidate
+    }
+
+    /// Path of the last unreadable history set aside in this session.
+    pub fn recovered_from(&self) -> Option<String> {
+        self.recovered
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .as_ref()
+            .map(|p| p.display().to_string())
     }
 
     pub fn record(&self, submission: Submission) -> AppResult<()> {
@@ -175,11 +189,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ProgressStore::new(dir.path());
         fs::write(dir.path().join(PROGRESS_FILE), "{ roto").unwrap();
+        assert_eq!(store.recovered_from(), None);
         assert!(store.load().unwrap().submissions.is_empty());
         assert_eq!(
             fs::read_to_string(dir.path().join("progress.json.invalid")).unwrap(),
             "{ roto"
         );
+        // The student is told where the old history went.
+        let recovered = store.recovered_from().unwrap();
+        assert!(recovered.ends_with("progress.json.invalid"), "{recovered}");
         fs::write(dir.path().join(PROGRESS_FILE), "otra vez").unwrap();
         assert!(store.load().unwrap().submissions.is_empty());
         assert_eq!(

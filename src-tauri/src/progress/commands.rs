@@ -6,16 +6,37 @@ use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
 use super::export::{export_document, render, ExportFormat};
-use super::store::{Progress, ProgressStore};
+use serde::Serialize;
+
+use super::store::{Progress, ProgressStore, Submission};
 use super::time::now_rfc3339;
 use crate::blocking::run_blocking;
 use crate::error::{AppError, AppResult};
 use crate::files::write_atomic;
 
+/// The history plus, if it had to be set aside, where the old file went.
+#[derive(Debug, Serialize)]
+pub struct ProgressView {
+    pub version: u32,
+    pub submissions: Vec<Submission>,
+    pub recovered_from: Option<String>,
+}
+
 #[tauri::command]
-pub async fn progress_get(progress: State<'_, Arc<ProgressStore>>) -> AppResult<Progress> {
+pub async fn progress_get(progress: State<'_, Arc<ProgressStore>>) -> AppResult<ProgressView> {
     let store = progress.inner().clone();
-    run_blocking(move || store.load()).await
+    run_blocking(move || {
+        let Progress {
+            version,
+            submissions,
+        } = store.load()?;
+        Ok(ProgressView {
+            version,
+            submissions,
+            recovered_from: store.recovered_from(),
+        })
+    })
+    .await
 }
 
 /// Asks where to save (native dialog, opened here so the frontend never
