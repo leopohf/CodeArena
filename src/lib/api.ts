@@ -1,9 +1,10 @@
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import type {
   Config,
   ExerciseDetail,
   ExerciseSummary,
   Language,
+  PtySessionInfo,
   RunMode,
   RunReport,
 } from './types'
@@ -36,4 +37,30 @@ export function setLanguage(language: Language): Promise<void> {
 
 export function runSolution(id: string, language: Language, mode: RunMode): Promise<RunReport> {
   return invoke('solution_run', { id, language, mode })
+}
+
+// Terminal (pty/commands.rs). Output arrives as raw bytes (an ArrayBuffer).
+
+export function spawnPty(
+  id: string,
+  cols: number,
+  rows: number,
+  onOutput: (bytes: Uint8Array) => void,
+  onExit: (code: number | null) => void,
+): Promise<PtySessionInfo> {
+  const output = new Channel<ArrayBuffer>((buffer) => onOutput(new Uint8Array(buffer)))
+  const exit = new Channel<number | null>(onExit)
+  return invoke('pty_spawn', { id, cols, rows, onOutput: output, onExit: exit })
+}
+
+export function writePty(session: number, data: string): Promise<void> {
+  return invoke('pty_write', { session, data })
+}
+
+export function resizePty(session: number, cols: number, rows: number): Promise<void> {
+  return invoke('pty_resize', { session, cols, rows })
+}
+
+export function killPty(session: number): Promise<void> {
+  return invoke('pty_kill', { session })
 }

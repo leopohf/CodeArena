@@ -79,3 +79,12 @@ export interface RunReport {
   output: string
   outputTruncated: boolean
 }
+
+// Mirror of PtySessionInfo (pty/commands.rs).
+export interface PtySessionInfo {
+  session: number
+  /** Shell program name, e.g. "zsh". */
+  shell: string
+  /** Display path, "~/…" when under the home folder. */
+  cwd: string
+}

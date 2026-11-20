@@ -1,0 +1,252 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { Terminal } from '@xterm/xterm'
+  import { FitAddon } from '@xterm/addon-fit'
+  import { WebglAddon } from '@xterm/addon-webgl'
+  import '@xterm/xterm/css/xterm.css'
+  import { killPty, resizePty, spawnPty, writePty } from '../lib/api'
+  import { terminalTheme } from '../lib/terminal-theme'
+  import type { AppErrorPayload } from '../lib/types'
+
+  let { exerciseId, active }: { exerciseId: string; active: boolean } = $props()
+
+  let host = $state<HTMLDivElement>()
+  let shell = $state('')
+  let cwd = $state('')
+  let exited = $state(false)
+  let spawnError = $state<string | null>(null)
+
+  let term: Terminal | null = null
+  let fit: FitAddon | null = null
+  let session: number | null = null
+  let destroyed = false
+  // Keeps keystrokes and pastes in order across the async writes.
+  let writes: Promise<unknown> = Promise.resolve()
+
+  // pty_write accepts up to 64 KiB; 16 Ki UTF-16 units are at most 48 KiB of UTF-8.
+  const WRITE_CHUNK = 16 * 1024
+
+  function chunks(data: string): string[] {
+    const parts: string[] = []
+    let start = 0
+    while (start < data.length) {
+      let end = Math.min(start + WRITE_CHUNK, data.length)
+      // Never split a surrogate pair.
+      const last = data.charCodeAt(end - 1)
+      if (end < data.length && last >= 0xd800 && last <= 0xdbff) end -= 1
+      parts.push(data.slice(start, end))
+      start = end
+    }
+    return parts
+  }
+
+  function send(data: string) {
+    const id = session
+    if (id === null) return
+    for (const part of chunks(data)) {
+      writes = writes.then(() => writePty(id, part)).catch(() => {})
+    }
+  }
+
+  function refit() {
+    if (!term || !fit || !active) return
+    try {
+      fit.fit()
+    } catch {
+      // A hidden or zero-sized host has no dimensions; the next resize fits it.
+    }
+  }
+
+  async function start() {
+    if (!term) return
+    exited = false
+    spawnError = null
+    const opened = term
+    const { cols, rows } = opened
+    try {
+      const info = await spawnPty(
+        exerciseId,
+        cols,
+        rows,
+        (bytes) => {
+          if (!destroyed) opened.write(bytes)
+        },
+        () => {
+          if (destroyed) return
+          session = null
+          exited = true
+          opened.write('\r\n\x1b[2m[El proceso terminó]\x1b[0m\r\n')
+        },
+      )
+      if (destroyed) {
+        void killPty(info.session).catch(() => {})
+        return
+      }
+      session = info.session
+      shell = info.shell
+      cwd = info.cwd
+      // The panel may have changed size while the shell was starting.
+      if (opened.cols !== cols || opened.rows !== rows) {
+        void resizePty(info.session, opened.cols, opened.rows).catch(() => {})
+      }
+      if (active) opened.focus()
+    } catch (e) {
+      if (destroyed) return
+      spawnError = (e as AppErrorPayload)?.message ?? String(e)
+    }
+  }
+
+  function restart() {
+    term?.write('\r\n')
+    void start()
+  }
+
+  onMount(() => {
+    const element = host
+    if (!element) return
+    const styles = getComputedStyle(document.documentElement)
+    const opened = new Terminal({
+      fontFamily: 'JetBrains Mono Variable',
+      fontSize: 13,
+      lineHeight: 1.2,
+      cursorBlink: true,
+      scrollback: 5000,
+      theme: terminalTheme((token) => styles.getPropertyValue(token)),
+    })
+    const fitAddon = new FitAddon()
+    opened.loadAddon(fitAddon)
+    term = opened
+    fit = fitAddon
+
+    const dataListener = opened.onData(send)
+    const resizeListener = opened.onResize(({ cols, rows }) => {
+      if (session !== null) void resizePty(session, cols, rows).catch(() => {})
+    })
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const observer = new ResizeObserver(() => {
+      if (!active) return
+      clearTimeout(timer)
+      timer = setTimeout(refit, 50)
+    })
+
+    // Measure the cells with the real font, not a fallback.
+    document.fonts
+      .load('13px "JetBrains Mono Variable"')
+      .catch(() => {})
+      .then(() => {
+        if (destroyed) return
+        opened.open(element)
+        try {
+          const webgl = new WebglAddon()
+          webgl.onContextLoss(() => webgl.dispose())
+          opened.loadAddon(webgl)
+        } catch {
+          // No WebGL: xterm keeps its DOM renderer.
+        }
+        refit()
+        observer.observe(element)
+        void start()
+      })
+
+    return () => {
+      destroyed = true
+      clearTimeout(timer)
+      observer.disconnect()
+      dataListener.dispose()
+      resizeListener.dispose()
+      if (session !== null) void killPty(session).catch(() => {})
+      session = null
+      opened.dispose()
+      term = null
+      fit = null
+    }
+  })
+
+  // Showing the tab again: the panel may have changed size while hidden.
+  $effect(() => {
+    if (!active) return
+    const frame = requestAnimationFrame(() => {
+      refit()
+      term?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  })
+</script>
+
+<div class="terminal" data-terminal>
+  <div class="header">
+    {#if shell}
+      <span class="shell">{shell}</span>
+      <span class="cwd" title={cwd}>{cwd}</span>
+    {/if}
+    {#if spawnError}
+      <span class="error" role="alert">No se pudo abrir la terminal: {spawnError}</span>
+    {/if}
+    {#if exited || spawnError}
+      <button type="button" class="restart" onclick={restart}>Reiniciar terminal</button>
+    {/if}
+  </div>
+  <div class="host" bind:this={host}></div>
+</div>
+
+<style>
+  .terminal {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--terminal-bg);
+  }
+  .header {
+    flex: 0 0 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--divider);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    min-width: 0;
+  }
+  .shell {
+    color: var(--text-soft);
+  }
+  .cwd {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .error {
+    color: var(--err-text);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .restart {
+    margin-left: auto;
+    flex: none;
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .host {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .host :global(.xterm) {
+    height: 100%;
+    padding: 6px 0 0 12px;
+  }
+</style>
