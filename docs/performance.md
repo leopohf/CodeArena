@@ -40,6 +40,5 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
   WebKit GPU process (it varied 23–49 MB between identical runs). The first
   two launches after a fresh build measured ~130 MB (font and shader caches
   being built) and are not representative. The user's shell adds ~3.4 MB
-  of its own. The < 100 MB target is met only at the low end: options are
-  a smaller scrollback (5000 lines now) or measuring the target without the
-  terminal; decision pending.
+  of its own. The < 100 MB target is met only at the low end; the user
+  accepted this result as is (2026-11-19).
