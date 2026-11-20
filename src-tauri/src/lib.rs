@@ -76,8 +76,11 @@ pub fn run() {
             }
         })
         .on_window_event(|window, event| {
+            // Sessions belong to the main window (the only one today).
             if let WindowEvent::Destroyed = event {
-                window.state::<PtyManager>().kill_all();
+                if window.label() == "main" {
+                    window.state::<PtyManager>().kill_all();
+                }
             }
         })
         .build(tauri::generate_context!())

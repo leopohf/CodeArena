@@ -13,7 +13,7 @@ export default defineConfig({
   // Dev only: pre-bundle the lazily imported terminal so its first import
   // does not trigger a dependency re-optimization that fails that import.
   optimizeDeps: {
-    include: ['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-webgl'],
+    include: ['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-webgl', '@xterm/addon-unicode11'],
   },
   build: {
     target: 'es2022',

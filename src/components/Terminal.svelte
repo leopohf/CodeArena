@@ -152,6 +152,8 @@
     if (!element) return
     const opened = new Terminal({
       ...appearance(),
+      // Needed by the unicode version API.
+      allowProposedApi: true,
       lineHeight: 1.2,
       cursorBlink: true,
       scrollback: 5000,
@@ -201,6 +203,15 @@
           opened.loadAddon(webgl)
         } catch {
           // xterm keeps its DOM renderer.
+        }
+        // Unicode 11 widths: emoji take two cells, as zsh and fish expect.
+        try {
+          const { Unicode11Addon } = await import('@xterm/addon-unicode11')
+          if (destroyed) return
+          opened.loadAddon(new Unicode11Addon())
+          opened.unicode.activeVersion = '11'
+        } catch {
+          // Older widths: an emoji may overlap the next character.
         }
         if (destroyed) return
         refit()
