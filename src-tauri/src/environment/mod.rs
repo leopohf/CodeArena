@@ -2,3 +2,4 @@
 
 pub mod commands;
 pub mod detect;
+pub mod scripts;

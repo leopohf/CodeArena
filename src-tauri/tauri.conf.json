@@ -34,7 +34,8 @@
     "active": true,
     "targets": "all",
     "resources": {
-      "samples/": "samples/"
+      "samples/": "samples/",
+      "scripts/": "scripts/"
     },
     "icon": [
       "icons/32x32.png",
