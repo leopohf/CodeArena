@@ -65,6 +65,12 @@ impl fmt::Display for DataType {
     }
 }
 
+fn is_yaml_1_1_boolean(word: &str) -> bool {
+    ["yes", "no", "on", "off", "y", "n"]
+        .iter()
+        .any(|w| w.eq_ignore_ascii_case(word))
+}
+
 impl DataType {
     /// Checks that `v` is a value of this type. `path` identifies the value
     /// in error messages (e.g. `cases[2].input[0]`).
@@ -90,6 +96,9 @@ impl DataType {
         } else if *self == DataType::String && (v.is_boolean() || v.is_number()) {
             // YAML reads unquoted `n`, `yes` or `007` as a boolean or a number.
             Err(format!("{path}: se esperaba {self} (¿faltan comillas?)"))
+        } else if *self == DataType::Boolean && v.as_str().is_some_and(is_yaml_1_1_boolean) {
+            // Older YAML read these words as booleans; YAML 1.2 keeps them as text.
+            Err(format!("{path}: se esperaba {self} (escribe true o false)"))
         } else {
             Err(format!("{path}: se esperaba {self}"))
         }
@@ -113,6 +122,21 @@ mod tests {
         assert_eq!(
             DataType::String.check(&json!([1]), "x").unwrap_err(),
             "x: se esperaba string"
+        );
+    }
+
+    #[test]
+    fn boolean_hint_for_yaml_1_1_words() {
+        // YAML 1.2 reads `yes`, `no`, `on`, `off` as text, not as booleans.
+        for word in ["yes", "No", "on", "OFF", "y", "n"] {
+            assert_eq!(
+                DataType::Boolean.check(&json!(word), "x").unwrap_err(),
+                "x: se esperaba boolean (escribe true o false)"
+            );
+        }
+        assert_eq!(
+            DataType::Boolean.check(&json!("quizá"), "x").unwrap_err(),
+            "x: se esperaba boolean"
         );
     }
 
