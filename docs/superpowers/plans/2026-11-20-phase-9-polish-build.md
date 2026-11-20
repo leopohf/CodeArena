@@ -99,3 +99,36 @@ One commit per line unless noted; each with a test when the behaviour is testabl
 - [ ] Windows and Linux: binary and package sizes from the release run; RAM/start-up measured if a machine is available, otherwise marked "not measured".
 - [ ] Update `docs/performance.md` (phase 9 rows) and the spec's status line; full `verify` skill run.
 - [ ] Final whole-branch review; then propose merging `diseno-codearena` into `main` (user's decision).
+
+---
+
+## Outcome
+
+Verified in the app on 2026-11-20 (macOS):
+- Apariencia section; light theme on the list, Settings, exercise and terminal (ANSI colours readable, Nerd Font prompt);
+- "Sistema" follows a live macOS switch;
+- ⌘↵ runs from the editor without inserting a line, and ⌘J toggles the panel;
+- Unicode 11 emoji widths.
+
+Release build: binary 5.1 MB, `.app` 5.2 MB, start 0.65–0.91 s. RAM: 73–77 MB on the list, 92 MB on an exercise, 108–112 MB with a terminal (see `docs/performance.md`).
+
+Found while verifying and fixed:
+- the black xterm viewport strip in light mode;
+- showing the window on page load cost about 0.3 s of start-up;
+- the PowerShell scripts replaced PATH instead of extending it.
+
+Fixed after the final review:
+- a dark frame before a light page at start;
+- "Sistema" right after switching to it;
+- three Windows CI problems (unix-only helpers, execution tests silently skipped).
+
+**Pending:** Tasks 5 and 6 (CI and release workflows) have not run yet; they need the branch pushed to GitHub.
+
+Deferred minors:
+
+- A cancel sent before the run is registered is lost; run ids restart at 1 after a page reload.
+- Editor line height is fixed at 24px (cramped near font size 24).
+- Some Spanish I/O texts are too specific ("para escribir ahí", "la carpeta no existe"); exercise reads and the progress folder creation still show the system's English text.
+- With "Sistema", the native window background does not follow later OS changes (visible only on resize).
+- xterm's screen-reader mode stays off (a page cannot detect an active screen reader).
+- Phase 7's deferred minors other than the list remount remain open.
