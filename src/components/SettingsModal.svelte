@@ -2,9 +2,10 @@
   import { onMount, tick } from 'svelte'
   import { getConfig, pickExercisesFolder, setName } from '../lib/api'
   import type { AppErrorPayload, Config } from '../lib/types'
+  import AppearanceSection from './AppearanceSection.svelte'
   import EnvironmentSection from './EnvironmentSection.svelte'
 
-  export type SettingsSection = 'general' | 'environment'
+  export type SettingsSection = 'general' | 'appearance' | 'environment'
 
   let {
     section = 'general',
@@ -28,6 +29,7 @@
 
   const SECTIONS: { id: SettingsSection; label: string }[] = [
     { id: 'general', label: 'General' },
+    { id: 'appearance', label: 'Apariencia' },
     { id: 'environment', label: 'Entorno' },
   ]
 
@@ -171,6 +173,10 @@
               <p class="hint" role="status">{nameStatus}</p>
             {/if}
           </div>
+        {:else if current === 'appearance'}
+          {#if config}
+            <AppearanceSection {config} onconfigchange={apply} />
+          {/if}
         {:else}
           <EnvironmentSection onbusy={(b) => (busy = b)} onconfigchange={apply} />
         {/if}

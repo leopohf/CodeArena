@@ -7,11 +7,13 @@ import type {
   ExerciseSummary,
   ExportFormat,
   Language,
+  MonoFont,
   Progress,
   PtySessionInfo,
   RunMode,
   RunReport,
   TerminalTarget,
+  ThemeChoice,
 } from './types'
 
 // Commands reject with an AppErrorPayload ({ kind, message }) serialized by Rust.
@@ -76,6 +78,18 @@ export function pickNode(): Promise<Config | null> {
 
 export function clearToolPath(tool: 'java' | 'node'): Promise<Config> {
   return invoke('config_clear_tool_path', { tool })
+}
+
+export function setAppearance(theme: ThemeChoice, monoFont: MonoFont, fontSize: number): Promise<Config> {
+  return invoke('config_set_appearance', { theme, monoFont, fontSize })
+}
+
+export function pickShell(): Promise<Config | null> {
+  return invoke('config_pick_shell')
+}
+
+export function clearShell(): Promise<Config> {
+  return invoke('config_clear_shell')
 }
 
 // Environment (environment/commands.rs).

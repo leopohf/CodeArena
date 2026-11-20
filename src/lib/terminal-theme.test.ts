@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANSI_KEYS, terminalTheme } from './terminal-theme'
+import { ANSI_KEYS, contrastRatio, terminalTheme } from './terminal-theme'
 
 // Values copied from src/styles/tokens.css.
 const DARK: Record<string, string> = {
@@ -75,5 +75,17 @@ describe('terminal theme', () => {
         expect(theme[key], key).not.toBe(theme.background)
       }
     }
+  })
+
+  it('light_terminal_colours_have_contrast', () => {
+    const theme = terminalTheme((token) => LIGHT[token] ?? '')
+    const background = theme.background!
+    // Black and white are the default text and background: their use is set by
+    // programs, so only the coloured ones are checked.
+    for (const key of ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'] as const) {
+      const ratio = contrastRatio(theme[key]!, background)
+      expect(ratio, `${key} ${theme[key]}`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(contrastRatio(theme.foreground!, background)).toBeGreaterThanOrEqual(7)
   })
 })

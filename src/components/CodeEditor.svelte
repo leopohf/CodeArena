@@ -46,7 +46,7 @@
   ])
 
   const theme = EditorView.theme({
-    '&': { height: '100%', backgroundColor: 'var(--bg)', color: 'var(--text)', fontSize: '14px' },
+    '&': { height: '100%', backgroundColor: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--code-size, 14px)' },
     '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '24px' },
     '.cm-content': { padding: '16px 0', caretColor: 'var(--accent)' },
     '.cm-line': { padding: '0 20px 0 8px' },

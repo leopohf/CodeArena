@@ -60,6 +60,23 @@
     }
   }
 
+  /** Font and colours from the CSS variables the appearance settings set. */
+  function appearance() {
+    const styles = getComputedStyle(document.documentElement)
+    const size = parseInt(styles.getPropertyValue('--code-size'), 10) || 14
+    return {
+      // Nerd Fonts, when installed, draw the symbols of prompts like Starship
+      // or powerlevel10k that the code font lacks.
+      fontFamily: `${styles
+        .getPropertyValue('--font-mono')
+        .trim()
+        .replace(/,\s*monospace$/, '')}, 'JetBrainsMono Nerd Font', 'Symbols Nerd Font Mono', 'MesloLGS NF', 'Hack Nerd Font', monospace`,
+      // One px under the editor: the terminal shows more columns.
+      fontSize: size - 1,
+      theme: terminalTheme((token) => styles.getPropertyValue(token)),
+    }
+  }
+
   // Output drawn before spawnPty resolved, acknowledged once the id is known.
   let unacked = 0
 
@@ -133,17 +150,11 @@
   onMount(() => {
     const element = host
     if (!element) return
-    const styles = getComputedStyle(document.documentElement)
     const opened = new Terminal({
-      // Nerd Fonts, when installed, draw the symbols of prompts like Starship
-      // or powerlevel10k that JetBrains Mono lacks.
-      fontFamily:
-        "'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', 'Symbols Nerd Font Mono', 'MesloLGS NF', 'Hack Nerd Font', ui-monospace, monospace",
-      fontSize: 13,
+      ...appearance(),
       lineHeight: 1.2,
       cursorBlink: true,
       scrollback: 5000,
-      theme: terminalTheme((token) => styles.getPropertyValue(token)),
     })
     const fitAddon = new FitAddon()
     opened.loadAddon(fitAddon)
@@ -153,6 +164,16 @@
     const dataListener = opened.onData(send)
     const resizeListener = opened.onResize(({ cols, rows }) => {
       if (session !== null) void resizePty(session, cols, rows).catch(() => {})
+    })
+
+    // Theme and code font live on <html> (lib/appearance.ts).
+    const appearanceObserver = new MutationObserver(() => {
+      Object.assign(opened.options, appearance())
+      refit()
+    })
+    appearanceObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'style'],
     })
 
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -191,6 +212,7 @@
       destroyed = true
       clearTimeout(timer)
       observer.disconnect()
+      appearanceObserver.disconnect()
       dataListener.dispose()
       resizeListener.dispose()
       if (session !== null) void killPty(session).catch(() => {})

@@ -46,8 +46,9 @@ export function terminalTheme(read: (token: string) => string): ITheme {
     // on white they swap so neither disappears.
     black: light ? t('--text') : t('--border-strong'),
     red: t('--err'),
-    green: t('--ok'),
-    yellow: t('--warn'),
+    // --ok and --warn are too pale on white for text (under 4.5:1).
+    green: light ? t('--ok-text') : t('--ok'),
+    yellow: light ? t('--warn-text') : t('--warn'),
     blue: t('--syntax-function'),
     magenta: t('--syntax-keyword'),
     cyan: cyan.normal,
@@ -61,4 +62,20 @@ export function terminalTheme(read: (token: string) => string): ITheme {
     brightCyan: cyan.bright,
     brightWhite: light ? t('--text-faint') : t('--text'),
   }
+}
+
+function luminance(color: string): number {
+  let hex = color.replace('#', '')
+  if (hex.length === 3) hex = [...hex].map((c) => c + c).join('')
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** WCAG contrast ratio between two #rgb / #rrggbb colours (1 to 21). */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
 }

@@ -20,12 +20,25 @@ export interface ExerciseDetail {
   statement: string
 }
 
+export type ThemeChoice = 'system' | 'dark' | 'light'
+export type MonoFont = 'jetbrains' | 'system'
+
+// Mirror of config/appearance.rs.
+export interface Appearance {
+  theme: ThemeChoice
+  monoFont: MonoFont
+  /** Editor and terminal, in px (11–24). */
+  fontSize: number
+  shell?: string
+}
+
 export interface Config {
   exercisesFolder: string
   language: Language
   name?: string
   javaHome?: string
   nodePath?: string
+  appearance: Appearance
 }
 
 export interface AppErrorPayload {

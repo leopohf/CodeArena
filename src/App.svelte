@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { followSystemTheme } from './lib/appearance'
+  import type { Config } from './lib/types'
   import Sidebar from './components/Sidebar.svelte'
   import type { SettingsSection } from './components/SettingsModal.svelte'
   import { environmentStatus } from './lib/api'
@@ -8,6 +10,10 @@
   import ProgressScreen from './screens/ProgressScreen.svelte'
 
   type View = { name: 'list' } | { name: 'progress' } | { name: 'exercise'; id: string }
+
+  let { initialConfig }: { initialConfig: Config | null } = $props()
+  // svelte-ignore state_referenced_locally
+  let config = $state<Config | null>(initialConfig)
 
   let view = $state<View>({ name: 'list' })
   let settings = $state<SettingsSection | null>(null)
@@ -32,6 +38,12 @@
 
   // After the first paint: detection can take seconds (login shell).
   onMount(checkEnvironment)
+  onMount(() => followSystemTheme(() => config?.appearance ?? null))
+
+  function configChanged(next: Config) {
+    if (next.exercisesFolder !== config?.exercisesFolder) listVersion += 1
+    config = next
+  }
 
   // Loaded on demand: CodeMirror, marked and DOMPurify stay out of the startup bundle.
   const loadExerciseScreen = () => import('./screens/ExerciseScreen.svelte')
@@ -75,7 +87,7 @@
     <SettingsModal
       section={settings}
       onclose={closeSettings}
-      onconfigchange={() => (listVersion += 1)}
+      onconfigchange={configChanged}
     />
   {/await}
 {/if}
