@@ -102,3 +102,19 @@ Commands:
 ### Task 5: Verification
 
 - [ ] In the running app: submit a failing solution 5 times → the 5th report shows hidden cases with the notice; a passing submit → list shows the solved check and 100; "Mi progreso" numbers match `progress.json`; export JSON and YAML to the scratchpad (and cancel once → nothing written); corrupt `progress.json` by hand → app starts, history empty, `.invalid` file kept. Screenshots against the `Perfil` artboard. Clean test data afterwards (restore the user's previous `progress.json` if any).
+
+---
+
+## Outcome
+
+Verified in the app on 2026-11-19: five failed submissions reveal the hidden cases and a perfect one hides them again; the list shows status and best score; Mi progreso matches the data; JSON and YAML exports are written and cancelling writes nothing; a corrupt `progress.json` is set aside and the student is told where. Found during that check and fixed: the save dialog had no starting folder (empty "Where", Save disabled), so it now opens in Documents.
+
+Deferred minors from the final review:
+
+- A `progress.json` with a future `version` is rewritten without its unknown fields; refuse to write when `version > 1`.
+- I/O errors reach the UI in English (e.g. "No space left on device"); wrap them with Spanish context.
+- The list's "N de M resueltos" counts invalid exercises; Mi progreso does not. Use one rule.
+- `ExerciseList.svelte` repeats the status logic of `progress-stats.ts`.
+- The history table has no limit (show the latest 50 and "Ver más"); its "Último envío" header labels one row per submission ("Fecha" reads better).
+- Dates older than yesterday omit the year.
+- The export menu stays open when focus leaves it with Tab.
