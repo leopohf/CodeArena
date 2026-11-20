@@ -290,6 +290,42 @@ mod tests {
         assert!(validate_size(1000, 500).is_ok());
     }
 
+    /// Throughput check for very large outputs (50 MB through the PTY):
+    /// `cargo test --release -- --ignored large_output_streams --nocapture`
+    #[test]
+    #[ignore]
+    fn large_output_streams() {
+        let dir = tempfile::tempdir().unwrap();
+        let manager = PtyManager::default();
+        let total = Arc::new(Mutex::new((0usize, 0usize)));
+        let sink = total.clone();
+        let (tx, exit) = mpsc::channel();
+        let id = manager
+            .spawn(
+                &sh(),
+                dir.path(),
+                120,
+                40,
+                move |bytes| {
+                    let mut t = sink.lock().unwrap();
+                    t.0 += bytes.len();
+                    t.1 += 1;
+                },
+                move |code| {
+                    let _ = tx.send(code);
+                },
+            )
+            .unwrap();
+        let start = Instant::now();
+        manager
+            .write(id, b"head -c 50000000 /dev/zero | tr '\\0' x; exit\n")
+            .unwrap();
+        exit.recv_timeout(Duration::from_secs(120)).unwrap();
+        let (bytes, messages) = *total.lock().unwrap();
+        println!("{bytes} bytes in {messages} messages, {:?}", start.elapsed());
+        assert!(bytes >= 50_000_000);
+    }
+
     #[test]
     fn kill_all_ends_every_session() {
         let dir = tempfile::tempdir().unwrap();
