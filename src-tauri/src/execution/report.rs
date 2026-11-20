@@ -63,6 +63,8 @@ pub struct RunReport {
     pub output_truncated: bool,
     /// Hidden cases carry their details because of the 5-failure rule.
     pub revealed: bool,
+    /// The submission ran but could not be saved in the progress history.
+    pub progress_error: Option<String>,
 }
 
 #[cfg(test)]
@@ -94,6 +96,7 @@ mod tests {
             output: String::new(),
             output_truncated: false,
             revealed: false,
+            progress_error: None,
         };
         let v = serde_json::to_value(report).unwrap();
         assert_eq!(v["mode"], "submit");

@@ -363,6 +363,7 @@ fn not_run_report(
         output: String::new(),
         output_truncated: false,
         revealed: false,
+        progress_error: None,
     }
 }
 
@@ -547,6 +548,7 @@ pub fn run(
         revealed: reveal_hidden
             && mode == RunMode::Submit
             && selected.iter().any(|(_, c)| !c.visible),
+        progress_error: None,
     })
 }
 

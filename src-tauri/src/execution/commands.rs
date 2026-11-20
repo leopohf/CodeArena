@@ -35,6 +35,43 @@ fn conceal(case: &mut CaseResult) {
     case.actual = None;
 }
 
+/// Whether this run should show hidden cases. The history is secondary: if
+/// it cannot be read, the run goes ahead without revealing.
+pub fn should_reveal(store: &ProgressStore, id: &str, mode: RunMode) -> bool {
+    mode == RunMode::Submit
+        && match store.failed_count(id) {
+            Ok(failed) => failed + 1 >= REVEAL_AFTER_FAILURES,
+            Err(e) => {
+                eprintln!("Could not read the progress history: {e}");
+                false
+            }
+        }
+}
+
+/// Saves a submission. A failure never hides the results: it is reported on
+/// the report itself.
+pub fn record_submission(
+    store: &ProgressStore,
+    report: &mut RunReport,
+    id: &str,
+    title: String,
+    language: Language,
+) {
+    let saved = store.record(Submission {
+        exercise: id.to_string(),
+        title,
+        date: now_rfc3339(),
+        language,
+        passed: report.passed,
+        total: report.total,
+        score: report.score.unwrap_or(0),
+        duration_ms: report.duration_ms,
+    });
+    if let Err(e) = saved {
+        report.progress_error = Some(format!("No se pudo guardar el envío en tu progreso: {e}"));
+    }
+}
+
 #[tauri::command]
 pub async fn solution_run(
     state: State<'_, AppState>,
@@ -46,22 +83,16 @@ pub async fn solution_run(
     let folder = state.config().exercises_folder;
     let store = progress.inner().clone();
     run_blocking(move || {
-        let submit = mode == RunMode::Submit;
-        let reveal = submit && store.failed_count(&id)? + 1 >= REVEAL_AFTER_FAILURES;
+        let reveal = should_reveal(&store, &id, mode);
         let mut report = run(&folder, &id, language, mode, reveal)?;
         finalize_reveal(&mut report);
         // A compile error is not a submission: nothing ran.
-        if submit && matches!(report.outcome, Outcome::Completed | Outcome::TimedOut) {
-            store.record(Submission {
-                title: load(&folder, &id)?.title,
-                exercise: id,
-                date: now_rfc3339(),
-                language,
-                passed: report.passed,
-                total: report.total,
-                score: report.score.unwrap_or(0),
-                duration_ms: report.duration_ms,
-            })?;
+        let ran = matches!(report.outcome, Outcome::Completed | Outcome::TimedOut);
+        if mode == RunMode::Submit && ran {
+            let title = load(&folder, &id)
+                .map(|e| e.title)
+                .unwrap_or_else(|_| id.clone());
+            record_submission(&store, &mut report, &id, title, language);
         }
         Ok(report)
     })
@@ -97,6 +128,7 @@ mod tests {
             output: String::new(),
             output_truncated: false,
             revealed: true,
+            progress_error: None,
         }
     }
 
@@ -114,6 +146,47 @@ mod tests {
             r.cases[0].input.is_some(),
             "visible cases keep their details"
         );
+    }
+
+    /// A store whose file cannot be written: its directory is a regular file.
+    fn broken_store() -> (tempfile::TempDir, ProgressStore) {
+        let dir = tempfile::tempdir().unwrap();
+        let blocker = dir.path().join("data");
+        std::fs::write(&blocker, "not a directory").unwrap();
+        let store = ProgressStore::new(&blocker);
+        (dir, store)
+    }
+
+    #[test]
+    fn a_progress_failure_keeps_the_report_and_says_so() {
+        let (_dir, store) = broken_store();
+        let mut r = report(50);
+        record_submission(&store, &mut r, "two-sum", "Suma".into(), Language::Java);
+        assert!(r
+            .progress_error
+            .as_deref()
+            .is_some_and(|m| m.starts_with("No se pudo guardar el envío en tu progreso")));
+        assert_eq!(r.score, Some(50), "the results are intact");
+    }
+
+    #[test]
+    fn reveal_is_off_when_the_history_cannot_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        // A directory where the file should be cannot be read as one.
+        std::fs::create_dir_all(data.join("progress.json")).unwrap();
+        let store = ProgressStore::new(&data);
+        assert!(!should_reveal(&store, "two-sum", RunMode::Submit));
+    }
+
+    #[test]
+    fn a_recorded_submission_has_no_progress_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ProgressStore::new(dir.path());
+        let mut r = report(50);
+        record_submission(&store, &mut r, "two-sum", "Suma".into(), Language::Java);
+        assert_eq!(r.progress_error, None);
+        assert_eq!(store.load().unwrap().submissions.len(), 1);
     }
 
     #[test]
