@@ -292,6 +292,20 @@ pub fn is_missing_java_runtime(output: &str) -> bool {
 /// javac output restricted to errors in `Solution.java`. Errors located in
 /// the generated runner mean the student's signature differs from the
 /// exercise's, which is explained instead of shown.
+/// Node runs TypeScript by erasing the types; syntax that needs compiling
+/// (`enum`, `namespace`, parameter properties) is rejected.
+fn with_typescript_hint(message: String) -> String {
+    let unsupported = message.contains("not supported in strip-only mode")
+        || message.contains("ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX");
+    if unsupported {
+        format!(
+            "Node ejecuta TypeScript sin compilarlo: `enum` y `namespace` no están permitidos; usa uniones de literales u objetos.\n\n{message}"
+        )
+    } else {
+        message
+    }
+}
+
 fn java_compile_output(output: &str, function: &FunctionSpec) -> String {
     let mut blocks: Vec<String> = Vec::new();
     for line in output.lines() {
@@ -518,6 +532,7 @@ pub fn run(
                 .map(str::to_string)
         });
     if let Some(message) = load_error {
+        let message = with_typescript_hint(message);
         return Ok(not_run_report(
             &selected, &returns, mode, lang, message, started,
         ));
@@ -1094,6 +1109,22 @@ cases:
         let r = submit(d.path(), Language::Java);
         assert_eq!(r.outcome, Outcome::Completed, "{:?}", r.compile_output);
         assert_eq!(r.cases[0].status, CaseStatus::Passed, "{:?}", r.cases[0]);
+    }
+
+    #[test]
+    fn typescript_enum_gets_a_hint() {
+        if !tools_available() {
+            return;
+        }
+        let code = format!("enum Color {{ Rojo }}\n{}", ts_f("return n * 2"));
+        let d = exercise(DOUBLE, &[("solution.ts", &code)]);
+        let r = submit(d.path(), Language::Typescript);
+        assert_eq!(r.outcome, Outcome::CompileError);
+        let out = r.compile_output.unwrap_or_default();
+        assert!(
+            out.contains("`enum` y `namespace` no están permitidos"),
+            "{out}"
+        );
     }
 
     #[test]

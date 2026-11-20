@@ -155,6 +155,12 @@
         {#if s.state !== 'ok'}<p class="message">{s.message}</p>{/if}
         {#if s.path}<code class="path">{s.path}</code>{/if}
       {/if}
+      {#if tool.id === 'node'}
+        <p class="note">
+          Node ejecuta TypeScript sin compilarlo: no comprueba los tipos y no admite <code>enum</code> ni
+          <code>namespace</code>.
+        </p>
+      {/if}
       <div class="tool-actions">
         <button type="button" class="link" onclick={() => pick(tool.id)} disabled={running}>
           {tool.id === 'java' ? 'Usar otro JDK…' : 'Usar otro Node.js…'}
@@ -308,6 +314,15 @@
     font-size: 12px;
     color: var(--text-muted);
     overflow-wrap: anywhere;
+  }
+  .note {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .note code {
+    font-family: var(--font-mono);
+    font-size: 12px;
   }
   .tool-actions {
     display: flex;
