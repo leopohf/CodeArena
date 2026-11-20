@@ -33,6 +33,11 @@
       <pre class="mono-block">{report.compileOutput ?? ''}</pre>
     </div>
   {:else}
+    {#if report.revealed}
+      <p class="revealed" role="status">
+        Se muestran los casos ocultos porque llevas 5 envíos fallidos en este ejercicio.
+      </p>
+    {/if}
     <div class="results">
       <div class="score">
         {#if report.mode === 'submit'}
@@ -65,7 +70,7 @@
             {#each report.cases as c (c.number)}
               <tr class:has-message={!!c.message}>
                 <td class="mono">{c.number}</td>
-                {#if c.hidden}
+                {#if c.hidden && !report.revealed}
                   <td class="hidden-case">Caso oculto</td>
                   <td class="mono faint">—</td>
                   <td class="mono faint">—</td>
@@ -118,6 +123,14 @@
     border-radius: var(--radius);
     background: var(--err-bg);
     color: var(--err-text);
+  }
+  .revealed {
+    margin: 16px 24px 0;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    font-size: 14px;
   }
   .compile,
   .output {

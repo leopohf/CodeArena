@@ -78,6 +78,8 @@ export interface RunReport {
   durationMs: number
   output: string
   outputTruncated: boolean
+  /** Hidden cases are shown because of five failed submissions. */
+  revealed: boolean
 }
 
 // Mirror of the progress log (progress/store.rs). Same shape as on disk,
