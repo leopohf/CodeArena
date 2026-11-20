@@ -13,6 +13,18 @@
     failed: '✕',
   }
 
+  const announcement = $derived(
+    running
+      ? 'Ejecutando…'
+      : error
+        ? error
+        : report?.outcome === 'compile_error'
+          ? 'No compila'
+          : report
+            ? summary(report)
+            : '',
+  )
+
   function segment(c: CaseResult): string {
     if (c.status === 'passed') return 'ok'
     if (c.status === 'not_run') return 'idle'
@@ -20,7 +32,11 @@
   }
 </script>
 
-<div class="content" aria-live="polite">
+<!-- Always present, so screen readers announce each change; the table is
+     read on demand instead of being announced in full. -->
+<p class="visually-hidden" aria-live="polite">{announcement}</p>
+
+<div class="content">
   {#if running}
     <p class="message">Ejecutando…</p>
   {:else if error}

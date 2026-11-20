@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount, tick } from 'svelte'
   import CodeEditor from '../components/CodeEditor.svelte'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
   import TestResults from '../components/TestResults.svelte'
@@ -148,6 +148,15 @@
     }
   }
 
+  // Left/Right move between the two tabs, as in any tab list.
+  function onTabKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    if (tab === 'cases') openTerminal()
+    else tab = 'cases'
+    void tick().then(() => document.getElementById(`tab-${tab}`)?.focus())
+  }
+
   function openTerminal() {
     tab = 'terminal'
     terminalLoad ??= import('../components/Terminal.svelte')
@@ -277,12 +286,17 @@
         </section>
       </div>
       <section class="panel" class:closed={!panelOpen} aria-label="Panel de resultados">
-        <div class="toolbar">
+        <!-- svelte-ignore a11y_interactive_supports_focus -->
+        <div class="toolbar" role="tablist" aria-label="Paneles" onkeydown={onTabKeydown}>
           <button
             type="button"
             class="tab"
             class:active={tab === 'cases'}
-            aria-pressed={tab === 'cases'}
+            role="tab"
+            id="tab-cases"
+            aria-selected={tab === 'cases'}
+            aria-controls="pane-cases"
+            tabindex={tab === 'cases' ? 0 : -1}
             onclick={() => (tab = 'cases')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -298,7 +312,11 @@
             type="button"
             class="tab"
             class:active={tab === 'terminal'}
-            aria-pressed={tab === 'terminal'}
+            role="tab"
+            id="tab-terminal"
+            aria-selected={tab === 'terminal'}
+            aria-controls="pane-terminal"
+            tabindex={tab === 'terminal' ? 0 : -1}
             onclick={openTerminal}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -308,11 +326,23 @@
             Terminal
           </button>
         </div>
-        <div class="pane" class:shown={tab === 'cases'}>
+        <div
+          class="pane"
+          class:shown={tab === 'cases'}
+          role="tabpanel"
+          id="pane-cases"
+          aria-labelledby="tab-cases"
+        >
           <TestResults {report} {running} error={runError} />
         </div>
         {#if terminalLoad}
-          <div class="pane" class:shown={tab === 'terminal'}>
+          <div
+            class="pane"
+            class:shown={tab === 'terminal'}
+            role="tabpanel"
+            id="pane-terminal"
+            aria-labelledby="tab-terminal"
+          >
             {#await terminalLoad then { default: Terminal }}
               <Terminal target={{ kind: 'exercise', id }} active={panelOpen && tab === 'terminal'} />
             {:catch}
