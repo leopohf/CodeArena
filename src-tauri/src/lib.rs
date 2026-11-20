@@ -1,5 +1,6 @@
 mod blocking;
 mod config;
+mod environment;
 mod error;
 mod execution;
 mod exercises;
@@ -36,6 +37,7 @@ pub fn run() {
             config::commands::config_pick_node,
             config::commands::config_set_language,
             config::commands::config_set_name,
+            environment::commands::environment_status,
             execution::commands::solution_run,
             exercises::commands::exercise_get,
             exercises::commands::exercises_list,
