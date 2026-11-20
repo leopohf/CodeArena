@@ -134,3 +134,22 @@ Scripts (bundled resources, `src-tauri/scripts/`): `check.sh`, `install.sh <java
 - [ ] Name saved → appears on Mi progreso; restart keeps it.
 - [ ] RAM and cold start unchanged within noise (`.claude/skills/verify/measure-ram.sh`); update `docs/performance.md`.
 - [ ] Restore `config.json` to its previous content.
+
+---
+
+## Outcome
+
+Verified in the app on 2026-11-20 (macOS): Settings with General and Entorno; Java 21 and Node 24.18 (fnm) detected through the login shell; the check script runs in an embedded terminal; a forced Node 20 shows "Versión antigua", the list banner and the Run error; "Instalar…" shows the exact command and cancels cleanly; removing the forced path and changing the exercises folder work. Release: binary 5.0 MB, `.app` 5.3 MB, 69–74 MB on the list.
+
+Fixed after the final review: PowerShell functions leaked `Write-Output` into their return values (check always "ready"); the macOS `/usr/bin/javac` stub without a JDK showed as "Versión antigua" instead of missing; a script that failed to start locked Settings; the Windows scripts used the app's stale PATH; a finished script terminal could rerun the script without confirmation. The PowerShell scripts have not been executed yet: Phase 9 CI runs them on Windows.
+
+Deferred minors:
+
+- The confirmation shows the inner command, not the `$SHELL -i -l -c` wrapper that runs it; tcsh rejects `-i -l -c`.
+- Backslash is left unquoted in the Unix display command.
+- Config saves happen outside the mutex: two quick updates can be written out of order.
+- The Node override only checks the file name (no `--version` at pick time).
+- Picking a macOS `.jdk` bundle is rejected instead of using `Contents/Home`.
+- The Windows registry PATH lookup has no timeout and may flash a console window.
+- Detection runs more than needed (Settings mount, each config change, close); name and tool-path changes remount the list.
+- Linux: `default-jdk` can be JDK 11 on old Ubuntu; `curl | bash` without `pipefail` falls back to the distro's `nodejs` (the final check reports it).
