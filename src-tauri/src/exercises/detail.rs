@@ -85,9 +85,12 @@ mod tests {
     fn rejects_traversal_and_hidden_ids() {
         let dir = tempfile::tempdir().unwrap();
         write_exercise(dir.path(), "ok", &base());
-        // Valid folder names on macOS/Linux, but `C:x` escapes the folder on Windows.
-        write_exercise(dir.path(), "C:x", &base());
-        write_exercise(dir.path(), "a:b", &base());
+        // Valid folder names on macOS/Linux, but `C:x` escapes the folder on
+        // Windows (where they cannot even be created).
+        if cfg!(unix) {
+            write_exercise(dir.path(), "C:x", &base());
+            write_exercise(dir.path(), "a:b", &base());
+        }
         for id in [
             "", ".", "..", "../x", "a/b", "a\\b", ".hidden", "a\0b", "C:x", "C:", "a:b",
         ] {

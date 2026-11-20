@@ -836,7 +836,11 @@ cases:
   - { input: [3], expected: 6 }
 "#;
 
-    fn tools_available() -> bool {
+    /// Real-toolchain tests run one at a time: in parallel on a small CI
+    /// machine, JVM and Node start-ups exceed their time allowance. The
+    /// returned guard keeps the others waiting; `None` means skip.
+    fn tools_available() -> Option<std::sync::MutexGuard<'static, ()>> {
+        static TOOLCHAIN: Mutex<()> = Mutex::new(());
         let ok = ["javac", "java", "node"]
             .iter()
             .all(|t| crate::execution::tool_for_tests(t).is_some());
@@ -849,7 +853,7 @@ cases:
         if !ok {
             eprintln!("javac/java/node not found, skipping");
         }
-        ok
+        ok.then(|| TOOLCHAIN.lock().unwrap_or_else(|p| p.into_inner()))
     }
 
     fn exercise(yaml: &str, solutions: &[(&str, &str)]) -> tempfile::TempDir {
@@ -886,9 +890,9 @@ cases:
 
     #[test]
     fn java_passing_solution_scores_100() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("Solution.java", &java_f("return n * 2;"))]);
         let r = submit(d.path(), Language::Java);
         assert_eq!(r.outcome, Outcome::Completed, "{:?}", r.compile_output);
@@ -897,9 +901,9 @@ cases:
 
     #[test]
     fn ts_passing_solution_scores_100() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return n * 2"))]);
         let r = submit(d.path(), Language::Typescript);
         assert_eq!((r.passed, r.total, r.score), (3, 3, Some(100)));
@@ -907,9 +911,9 @@ cases:
 
     #[test]
     fn wrong_answer_is_failed_with_actual_value() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("Solution.java", &java_f("return n + 1;"))]);
         let r = submit(d.path(), Language::Java);
         assert_eq!(r.cases[0].status, CaseStatus::Passed);
@@ -920,9 +924,9 @@ cases:
 
     #[test]
     fn exception_is_an_error_with_message() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(
             DOUBLE,
             &[(
@@ -931,16 +935,16 @@ cases:
             )],
         );
         let r = submit(d.path(), Language::Typescript);
-        assert_eq!(r.cases[1].status, CaseStatus::Error);
+        assert_eq!(r.cases[1].status, CaseStatus::Error, "{r:?}");
         assert_eq!(r.cases[1].message.as_deref(), Some("Error: mal"));
         assert_eq!(r.cases[2].status, CaseStatus::Passed);
     }
 
     #[test]
     fn infinite_loop_times_out_and_later_cases_are_not_run() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let yaml = DOUBLE.replace("time_limit_ms: 1000", "time_limit_ms: 300");
         let d = exercise(
             &yaml,
@@ -957,9 +961,9 @@ cases:
 
     #[test]
     fn stack_overflow_is_an_error_not_a_crash() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("Solution.java", &java_f("return f(n);"))]);
         let r = submit(d.path(), Language::Java);
         assert_eq!(r.cases[0].status, CaseStatus::Error);
@@ -968,9 +972,9 @@ cases:
 
     #[test]
     fn huge_output_is_truncated() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let body = "process.stdout.write('x'.repeat(5_000_000)); return n * 2";
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f(body))]);
         let r = submit(d.path(), Language::Typescript);
@@ -981,9 +985,9 @@ cases:
 
     #[test]
     fn signature_mismatch_explains_expected_signature() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let wrong = "public class Solution {\n    public static int g(int n) { return n; }\n}\n";
         let d = exercise(DOUBLE, &[("Solution.java", wrong)]);
         let r = submit(d.path(), Language::Java);
@@ -998,9 +1002,9 @@ cases:
 
     #[test]
     fn java_syntax_error_is_a_compile_error() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(
             DOUBLE,
             &[("Solution.java", "public class Solution { int f( }\n")],
@@ -1013,9 +1017,9 @@ cases:
 
     #[test]
     fn ts_syntax_error_is_a_compile_error() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("solution.ts", "export function f( {\n")]);
         let r = submit(d.path(), Language::Typescript);
         assert_eq!(r.outcome, Outcome::CompileError);
@@ -1024,9 +1028,9 @@ cases:
 
     #[test]
     fn run_mode_uses_only_visible_cases() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return n * 2"))]);
         let r = run(
             d.path(),
@@ -1045,9 +1049,9 @@ cases:
 
     #[test]
     fn submit_hides_hidden_case_details() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
         let r = submit(d.path(), Language::Typescript);
         let hidden = &r.cases[2];
@@ -1065,9 +1069,9 @@ cases:
 
     #[test]
     fn strings_round_trip_in_both_languages() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let yaml = r#"version: 1
 title: Eco
 topic: Prueba
@@ -1099,9 +1103,9 @@ cases:
 
     #[test]
     fn large_cases_run_in_java() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         // 10 000 ints and a 70 000-char string: far beyond a JVM method's
         // 64 KB of code if the inputs were Java literals.
         let nums: Vec<i64> = (1..=10_000).collect();
@@ -1121,9 +1125,9 @@ cases:
 
     #[test]
     fn typescript_enum_gets_a_hint() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let code = format!("enum Color {{ Rojo }}\n{}", ts_f("return n * 2"));
         let d = exercise(DOUBLE, &[("solution.ts", &code)]);
         let r = submit(d.path(), Language::Typescript);
@@ -1137,9 +1141,9 @@ cases:
 
     #[test]
     fn exit_zero_mid_run_is_explained() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("process.exit(0)"))]);
         let r = run(
             d.path(),
@@ -1159,9 +1163,9 @@ cases:
 
     #[test]
     fn hidden_cases_stay_hidden_before_five_failures() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
         let r = run(
             d.path(),
@@ -1179,9 +1183,9 @@ cases:
 
     #[test]
     fn hidden_cases_are_revealed_when_asked() {
-        if !tools_available() {
+        let Some(_toolchain) = tools_available() else {
             return;
-        }
+        };
         let d = exercise(DOUBLE, &[("solution.ts", &ts_f("return 0"))]);
         let r = run(
             d.path(),
