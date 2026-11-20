@@ -32,7 +32,9 @@ User profile).
 - Run (visible cases) and Submit (all cases, score, recorded).
 - Real terminal (PTY) built into the exercise screen.
 - Local student progress, exportable to JSON or YAML.
-- Generate with AI: new exercises and test cases.
+- Generate with AI: new exercises and test cases. *(Postponed on 2026-11-20 at
+  the user's request: not part of the first release; plan kept in
+  `docs/superpowers/plans/2026-11-20-phase-8-ai.md`.)*
 - Check and install the environment (JDK, Node.js) through scripts.
 
 **Non-goals (for now)**
@@ -216,7 +218,8 @@ theme by default, optional light theme. Colour tokens as CSS variables.
 1. **Exercise list** (`Main`): sidebar ("Ejercicios", "Mi progreso",
    "Ajustes"); search; filters by topic and difficulty; sortable table
    (status, exercise, topic, difficulty, best score); "X de Y resueltos".
-   **"Nuevo ejercicio con IA"** button. Every exercise supports Java and
+   **"Nuevo ejercicio con IA"** button *(postponed with §9: not shown until
+   AI generation is built)*. Every exercise supports Java and
    TypeScript (user's decision). *(Designer's call)* Status: solved (100 in
    either of the two languages), attempted, not attempted; "Mejor puntuación"
    (best score) = the best across both languages; the history records the
@@ -226,7 +229,7 @@ theme by default, optional light theme. Colour tokens as CSS variables.
    CodeMirror editor with autosave on the right; bottom panel with the tabs
    **"Casos de prueba"** (test cases: score, case bar, input/expected/
    obtained/result table, program output) and **"Terminal"**. If the
-   exercise has no cases, the panel offers **"Generar casos con IA"**. The
+   exercise has no cases, the panel offers **"Generar casos con IA"** *(postponed with §9)*. The
    bottom panel can be hidden with Ctrl/Cmd+J and resized.
 3. **My progress** (`Perfil`, "Mi progreso"): name (configurable in
    Settings), most used language, last submission; cards (solved, average
@@ -280,6 +283,10 @@ it. Export = this log + a computed summary, in JSON or YAML, to the path the
 user chooses.
 
 ## 9. AI (generation only)
+
+*Postponed (2026-11-20, user's decision): the first release ships without AI;
+the buttons, the AI Settings section and the `ai/` module are not built until
+this is resumed. The design below stands for when it is.*
 
 - `AiProvider` with a streaming method; **Anthropic** and **OpenAI-compatible**
   (includes Ollama) implementations. Provider, model, base URL and temperature
@@ -358,6 +365,7 @@ tests; it stops for review.
 6. **Progress:** submission log, My progress, JSON/YAML export.
 7. **Environment:** check/install scripts and their integration.
 8. **AI:** providers, keychain, settings, generate exercise and cases.
+   *(Postponed; done after phase 9 if resumed.)*
 9. **Polish and build:** light theme, shortcuts, packaging for the three
    platforms with GitHub Actions (macOS, Windows, Linux), **no code signing
    for now** (user's decision), leaving the configuration ready to add it;

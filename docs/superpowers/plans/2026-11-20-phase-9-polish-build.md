@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-19-codearena-design.md` (§3 performance, §6 TS limitation note, §7 theme, §7.4 Settings, §12 phase 9, §13 identity).
 
+**Phase 8 (AI) is postponed:** this plan runs right after Phase 7 and nothing in it depends on AI code. The first release has no AI buttons and no AI Settings section.
+
 ## Global Constraints
 
 - Performance targets (§3): binary < 15 MB, idle RAM < 100 MB with one terminal (physical footprint), cold start < 1 s — enforced on macOS, measured and reported on Windows and Linux.
@@ -41,7 +43,7 @@
 - `pty/shell.rs`: `default_shell(override: Option<&Path>)`.
 - [ ] **Step 1: Failing tests:** Rust `old_config_gets_default_appearance`, `font_size_out_of_range_is_rejected`, `window_colors_follow_theme`; Vitest `light_terminal_colours_have_contrast` (contrast ratio helper, all 8 normal colours ≥ 4.5 except black/white which are checked against their use), `theme_attribute_for_system_mode`.
 - [ ] **Steps 2–4:** RED, implement, GREEN.
-- [ ] **Step 5: Manual checklist (light theme, every screen):** list, Mi progreso, exercise (statement, editor, results with passed/failed/hidden, compile error, program output), terminal (`ls --color`, a Nerd Font prompt), Settings (all sections), generation screens, confirmation dialogs; start in light → no dark flash; switch the OS appearance with "Sistema" selected → the app follows.
+- [ ] **Step 5: Manual checklist (light theme, every screen):** list, Mi progreso, exercise (statement, editor, results with passed/failed/hidden, compile error, program output), terminal (`ls --color`, a Nerd Font prompt), Settings (all sections), confirmation dialogs (install); start in light → no dark flash; switch the OS appearance with "Sistema" selected → the app follows.
 - [ ] **Step 6: Commit** — `feat: appearance settings`, `feat: window colours follow the theme`, `feat: light editor and terminal themes`, `feat: shell override`.
 
 ### Task 2: Keyboard shortcuts
@@ -68,7 +70,7 @@ One commit per line unless noted; each with a test when the behaviour is testabl
 - [ ] List "N de M resueltos" and Mi progreso use one rule (exercises without errors) and `ExerciseList` uses `progress-stats` helpers instead of its own `statusOf` (one commit; Vitest).
 - [ ] History table: latest 50 rows with "Ver más"; column "Fecha"; dates older than this year show the year (`16 nov 2025`); export menu closes on `focusout` outside it.
 - [ ] Results: `aria-live` only on the summary line, not the whole table; tabs use `role="tablist"`/`role="tab"`/`aria-selected` with arrow-key navigation; `aria-controls` ids sanitised.
-- [ ] Execution: leaving the exercise screen during a run cancels it (kill the process group; `solution_run` gets a cancel token like Phase 8's); `System.exit` / `process.exit` during a run reports "El programa terminó antes de completar los casos" instead of an unexplained not-run list; a TS top-level runtime error gets its own title.
+- [ ] Execution: leaving the exercise screen during a run cancels it (kill the process group; `solution_run` gets a cancel token: a clonable flag registered per run id in managed state, with a `solution_cancel(run)` command); `System.exit` / `process.exit` during a run reports "El programa terminó antes de completar los casos" instead of an unexplained not-run list; a TS top-level runtime error gets its own title.
 - [ ] TypeScript limitation (§6): when Node reports `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` (enum, namespace, parameter properties), add the hint "Node ejecuta TypeScript sin compilar: `enum` y `namespace` no están permitidos; usa uniones de literales u objetos."; the same note appears under Node in Settings › Entorno.
 - [ ] Terminal: `@xterm/addon-unicode11` (activated, lazy with WebGL); `screenReaderMode` follows the OS setting; Channel callbacks unregistered on unmount; `kill_all` only for the main window's sessions on its `Destroyed`.
 - [ ] Exercises: YAML 1.1 values (`yes`, `no`, `on`, `off`, `007`) in `expected`/`input` produce a hint "en YAML 1.2 escribe true/false o el número sin ceros a la izquierda"; symbolic links in `samples/` copied as their targets; `fish` shell: tool lookup falls back to `sh -lc` when `$SHELL` is fish.
@@ -93,7 +95,7 @@ One commit per line unless noted; each with a test when the behaviour is testabl
 
 ### Task 7: Performance verification and wrap-up
 
-- [ ] Release build on macOS: binary, `.app`, cold start (5 runs), RAM footprint idle on the list, on an exercise, with the terminal open, after a generation (`.claude/skills/verify/measure-ram.sh`); all within targets or explained.
+- [ ] Release build on macOS: binary, `.app`, cold start (5 runs), RAM footprint idle on the list, on an exercise, with the terminal open (`.claude/skills/verify/measure-ram.sh`); all within targets or explained.
 - [ ] Windows and Linux: binary and package sizes from the release run; RAM/start-up measured if a machine is available, otherwise marked "not measured".
 - [ ] Update `docs/performance.md` (phase 9 rows) and the spec's status line; full `verify` skill run.
 - [ ] Final whole-branch review; then propose merging `diseno-codearena` into `main` (user's decision).
