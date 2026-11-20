@@ -1,0 +1,74 @@
+version: 1
+title: Paréntesis balanceados
+topic: Pilas
+difficulty: medium
+statement: |
+  Dada una cadena `s` que contiene solo los caracteres `( ) [ ] { }`,
+  devuelve `true` si está balanceada.
+
+  Una cadena está balanceada si:
+
+  1. Cada símbolo de apertura se cierra con el mismo tipo de símbolo.
+  2. Los símbolos se cierran en el orden correcto.
+  3. Todo símbolo de cierre tiene su apertura correspondiente.
+
+  La cadena vacía está balanceada.
+
+  **Ejemplo 1**
+
+  ```
+  Entrada: s = "()[]{}"
+  Salida: true
+  ```
+
+  **Ejemplo 2**
+
+  ```
+  Entrada: s = "([)]"
+  Salida: false
+  ```
+
+  **Restricciones**
+
+  - `0 <= s.length <= 10^4`
+  - `s` contiene solo `( ) [ ] { }`.
+function:
+  name: esBalanceada
+  parameters:
+    - { name: s, type: string }
+  returns: boolean
+templates:
+  java: |
+    public class Solution {
+        public static boolean esBalanceada(String s) {
+            return false;
+        }
+    }
+  typescript: |
+    export function esBalanceada(s: string): boolean {
+      return false;
+    }
+cases:
+  - input: ["()"]
+    expected: true
+    visible: true
+  - input: ["()[]{}"]
+    expected: true
+    visible: true
+  - input: ["(]"]
+    expected: false
+    visible: true
+  - input: ["([)]"]
+    expected: false
+  - input: ["{[]}"]
+    expected: true
+  - input: [""]
+    expected: true
+  - input: ["((("]
+    expected: false
+  - input: [")("]
+    expected: false
+  - input: ["]"]
+    expected: false
+  - input: ["{[()()]}"]
+    expected: true

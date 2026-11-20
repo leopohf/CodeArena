@@ -1,0 +1,70 @@
+version: 1
+title: Palíndromo válido
+topic: Cadenas
+difficulty: easy
+statement: |
+  Dada una cadena `s`, devuelve `true` si es un palíndromo y `false` si no.
+
+  Para decidirlo, considera **solo letras ASCII (`a-z`, `A-Z`) y dígitos
+  (`0-9`)** e **ignora mayúsculas y minúsculas**: cualquier otro carácter
+  (espacios, signos de puntuación, `_`...) se descarta. Una cadena que no
+  conserva ningún carácter es un palíndromo.
+
+  **Ejemplo 1**
+
+  ```
+  Entrada: s = "A man, a plan, a canal: Panama"
+  Salida: true
+  ```
+
+  Tras filtrar queda `amanaplanacanalpanama`, que se lee igual al revés.
+
+  **Ejemplo 2**
+
+  ```
+  Entrada: s = "race a car"
+  Salida: false
+  ```
+
+  **Restricciones**
+
+  - `0 <= s.length <= 2 * 10^5`
+  - `s` contiene solo caracteres ASCII imprimibles.
+function:
+  name: esPalindromo
+  parameters:
+    - { name: s, type: string }
+  returns: boolean
+templates:
+  java: |
+    public class Solution {
+        public static boolean esPalindromo(String s) {
+            return false;
+        }
+    }
+  typescript: |
+    export function esPalindromo(s: string): boolean {
+      return false;
+    }
+cases:
+  - input: ["A man, a plan, a canal: Panama"]
+    expected: true
+    visible: true
+  - input: ["race a car"]
+    expected: false
+    visible: true
+  - input: [" "]
+    expected: true
+    visible: true
+  - input: [""]
+    expected: true
+  - input: ["0P"]
+    expected: false
+  - input: ["ab_a"]
+    expected: true
+  - input: ["No 'x' in Nixon"]
+    expected: true
+  - input: ["12321"]
+    expected: true
+  - input: ["abcd"]
+    expected: false

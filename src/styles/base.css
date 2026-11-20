@@ -1,0 +1,56 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+/* Until main.ts sets the theme, the window's own background (painted by Rust
+   for the saved theme) shows through: no dark frame before a light page. */
+html:not([data-theme]),
+html:not([data-theme]) body {
+  background: transparent;
+}
+
+#app {
+  height: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/*
+ * No ligatures in code: JetBrains Mono would turn `=>` into ⇒ and `!==`
+ * into ≢, which confuses learners. The classes cover the editor
+ * (CodeMirror, phase 3) and the terminal (xterm, phase 5).
+ */
+code,
+pre,
+kbd,
+samp,
+.mono,
+.cm-editor,
+.xterm {
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0, 'liga' 0;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
