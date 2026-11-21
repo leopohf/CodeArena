@@ -17,7 +17,7 @@ Rules:
 - Allowed types, and only these, for parameters and the return value:
   int (32-bit integer), long (integer within 53 safe bits), double, boolean, string, and T[] (nestable, e.g. int[][]).
   No objects/maps, no null, no trees or linked lists.
-- Each input is a JSON array, written as a string, with exactly one element per parameter, in order, matching the declared types.
+- Each input is a JSON array, written as a string, with exactly one element per parameter, in order, matching the declared types. For f(a: int[]) the input for a = [1, 2] is \"[[1, 2]]\" (the array is wrapped in the list of arguments); for g(s: string, k: int) it is \"[\\\"ab\\\", 2]\".
 - Never write expected values; they are computed by running the reference solution.
 - Answer with a single JSON document and nothing else.";
 

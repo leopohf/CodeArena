@@ -147,10 +147,15 @@ pub fn build_draft(
     let mut discarded = parse_discarded;
     let solved = pair_outcomes(usable, outcomes, &mut discarded)?;
     if solved.len() < VISIBLE_CASES {
-        return Err(AppError::Validation(format!(
+        let mut message = format!(
             "La solución de referencia solo resolvió {} entradas; vuelve a intentarlo.",
             solved.len()
-        )));
+        );
+        if !discarded.is_empty() {
+            let reasons: Vec<&str> = discarded.iter().take(3).map(String::as_str).collect();
+            message.push_str(&format!(" Motivos: {}", reasons.join("; ")));
+        }
+        return Err(AppError::Validation(message));
     }
     let cases = solved
         .into_iter()
@@ -481,10 +486,12 @@ mod tests {
             ReferenceOutcome::Discarded("Entrada 2: tiempo excedido".into()),
             ReferenceOutcome::Value(json!(6)),
         ];
-        let err = build_draft(g, outcomes, vec![], Language::Typescript).unwrap_err();
+        let parse = vec!["Entrada 1: no es un JSON válido".to_string()];
+        let err = build_draft(g, outcomes, parse, Language::Typescript).unwrap_err();
         assert_eq!(
             err.to_string(),
-            "La solución de referencia solo resolvió 2 entradas; vuelve a intentarlo."
+            "La solución de referencia solo resolvió 2 entradas; vuelve a intentarlo. \
+             Motivos: Entrada 1: no es un JSON válido; Entrada 2: tiempo excedido"
         );
     }
 

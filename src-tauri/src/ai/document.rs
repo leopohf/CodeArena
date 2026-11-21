@@ -126,10 +126,24 @@ pub fn parse_inputs(raw: &[String], f: &FunctionSpec) -> (Vec<Vec<Value>>, Vec<S
         let n = i + 1;
         match check_input(text, &types) {
             Ok(args) => valid.push(args),
-            Err(reason) => discarded.push(format!("Entrada {n}: {reason}")),
+            Err(reason) => match bare_argument(text, &types) {
+                Some(args) => valid.push(args),
+                None => discarded.push(format!("Entrada {n}: {reason}")),
+            },
         }
     }
     (valid, discarded)
+}
+
+/// Models often write the lone argument itself instead of a one-element
+/// list. With a single parameter, accept the whole value if it fits its type.
+fn bare_argument(text: &str, types: &[Option<DataType>]) -> Option<Vec<Value>> {
+    let [Some(t)] = types else {
+        return None;
+    };
+    let value: Value = serde_json::from_str(text).ok()?;
+    t.check(&value, "argumento 1").ok()?;
+    Some(vec![value])
 }
 
 fn check_input(text: &str, types: &[Option<DataType>]) -> Result<Vec<Value>, String> {
@@ -250,5 +264,29 @@ mod tests {
         assert_eq!(bad[0], "Entrada 2: se esperaban 2 argumentos");
         assert_eq!(bad.len(), 4);
         assert!(bad[2].starts_with("Entrada 4: argumento 1"), "{bad:?}");
+    }
+
+    #[test]
+    fn single_parameter_accepts_the_bare_argument() {
+        let f = spec(&["int[]"]);
+        let raw: Vec<String> = ["[1, 2, 3, 4, 5]", "[]", "[[1,2]]", "[[1]]", "[\"a\"]"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (ok, bad) = parse_inputs(&raw, &f);
+        assert_eq!(
+            ok,
+            vec![
+                vec![serde_json::json!([1, 2, 3, 4, 5])],
+                vec![serde_json::json!([])],
+                vec![serde_json::json!([1, 2])],
+                vec![serde_json::json!([1])],
+            ]
+        );
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        let (ok, _) = parse_inputs(&["5".to_string()], &spec(&["int"]));
+        assert_eq!(ok, vec![vec![serde_json::json!(5)]]);
+        let (ok, bad) = parse_inputs(&["5".to_string()], &spec(&["int", "int"]));
+        assert!(ok.is_empty() && bad.len() == 1);
     }
 }
