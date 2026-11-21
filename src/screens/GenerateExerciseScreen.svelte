@@ -188,7 +188,7 @@
 
 <main>
   <header>
-    <button type="button" class="back" onclick={onback}>← Volver a Ejercicios</button>
+    <button type="button" class="back" onclick={phase === 'review' ? discard : onback}>← Volver a Ejercicios</button>
     <h1>Nuevo ejercicio con IA</h1>
   </header>
 
@@ -206,7 +206,7 @@
     <form onsubmit={submit}>
       <label>
         Tema
-        <input type="text" bind:value={topicInput} placeholder="Pilas, recursión, cadenas…" required />
+        <input type="text" maxlength="60" bind:value={topicInput} placeholder="Pilas, recursión, cadenas…" required />
       </label>
       <label>
         Complejidad

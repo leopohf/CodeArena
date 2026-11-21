@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { aiKeyDelete, aiKeySet, aiKeyStatus, aiTestConnection, setAiConfig } from '../lib/api'
-  import { defaultBaseUrl, defaultModel, modelError, parseTemperature, settingsFor } from '../lib/ai'
+  import { defaultBaseUrl, defaultModel, isPlainSuccess, modelError, parseTemperature, settingsFor } from '../lib/ai'
   import type { AiKeyStatus, AiProvider, AppErrorPayload, Config } from '../lib/types'
 
   let { config, onconfigchange }: { config: Config; onconfigchange: (config: Config) => void } =
@@ -176,6 +176,7 @@
     />
     <button type="button" class="secondary" onclick={resetDefaults}>Restablecer</button>
   </div>
+  <p class="hint">La clave se envía a este servidor.</p>
 </div>
 
 {#if compatible}
@@ -206,7 +207,7 @@
 {/if}
 {#if testMessage}
   <p class="status" class:err={!testMessage.ok} role={testMessage.ok ? 'status' : 'alert'}>
-    {testMessage.ok ? '✓ ' : ''}{testMessage.text}
+    {testMessage.ok && isPlainSuccess(testMessage.text) ? '✓ ' : ''}{testMessage.text}
   </p>
 {/if}
 
@@ -306,6 +307,11 @@
     border: 1px solid var(--border-strong);
     background: var(--surface-raised);
     color: var(--text);
+  }
+  .hint {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--text-muted, var(--text));
   }
   .status {
     margin: 8px 0 0;

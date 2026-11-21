@@ -428,6 +428,11 @@
       ondone={casesAdded}
       {onsettings}
     />
+  {:catch}
+    <p class="pane-error" role="alert">
+      No se pudo cargar el diálogo de casos.
+      <button type="button" onclick={() => (casesDialog = false)}>Cerrar</button>
+    </p>
   {/await}
 {/if}
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount, tick } from 'svelte'
   import GenerationStream from './GenerationStream.svelte'
   import { addCases, aiCancel, aiKeyStatus, generateCases, getConfig } from '../lib/api'
   import { aiConfigured, newGenerationId, showValue, stageLabel } from '../lib/generation'
@@ -21,7 +21,7 @@
     /** Changes when Settings closes, to check the provider again. */
     refresh?: number
     onclose: () => void
-    /** The cases were added: reload the exercise. */
+    /** The cases were added: the caller refreshes the case count. */
     ondone: () => void
     /** Open Settings › IA. */
     onsettings: () => void
@@ -49,6 +49,13 @@
   }
 
   onMount(() => dialog?.focus())
+
+  // A phase switch removes the focused button; bring focus back to the dialog
+  // so Escape keeps working.
+  $effect(() => {
+    void phase
+    tick().then(() => dialog?.focus())
+  })
 
   $effect(() => {
     void refresh

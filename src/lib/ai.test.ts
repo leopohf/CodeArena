@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { modelError, parseTemperature, settingsFor } from './ai'
+import { isPlainSuccess, modelError, parseTemperature, settingsFor } from './ai'
 
 describe('ai settings helpers', () => {
   it('uses each provider defaults', () => {
@@ -21,5 +21,12 @@ describe('ai settings helpers', () => {
     expect(parseTemperature('')).toBeNull()
     expect(parseTemperature('0,7')).toBe(0.7)
     expect(parseTemperature('abc')).toBeUndefined()
+  })
+})
+
+describe('isPlainSuccess', () => {
+  it('only accepts the plain success message', () => {
+    expect(isPlainSuccess('Conexión correcta. Modelo x disponible.')).toBe(true)
+    expect(isPlainSuccess('Conectado, pero el servidor no lista el modelo «x».')).toBe(false)
   })
 })

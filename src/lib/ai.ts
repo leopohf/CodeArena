@@ -4,6 +4,11 @@ export const ANTHROPIC_URL = 'https://api.anthropic.com'
 export const ANTHROPIC_MODEL = 'claude-opus-5-5'
 export const OPENAI_URL = 'https://api.openai.com/v1'
 
+/** True only for a plain successful test (not the "model not listed" warning). */
+export function isPlainSuccess(text: string): boolean {
+  return text.startsWith('Conexión correcta')
+}
+
 export function defaultBaseUrl(provider: AiProvider): string {
   return provider === 'anthropic' ? ANTHROPIC_URL : OPENAI_URL
 }
