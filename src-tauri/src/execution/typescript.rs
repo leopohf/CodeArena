@@ -7,10 +7,18 @@ pub const PACKAGE_JSON: &str = r#"{"type":"module"}"#;
 
 /// ES module that runs every case against `solution.ts` and appends one JSON
 /// line per case (or a single `load_error` line) to the results file.
+#[cfg(test)] // production code uses runner_source_for
 pub fn runner_source(function_name: &str) -> String {
+    runner_source_for(function_name, "solution.ts")
+}
+
+/// [`runner_source`] importing `./<module_file>` instead of the solution.
+pub fn runner_source_for(function_name: &str, module_file: &str) -> String {
     // `Value`'s Display is infallible JSON: the name comes out quoted and escaped.
     let name = serde_json::Value::from(function_name).to_string();
-    RUNNER_TEMPLATE.replace("__NAME__", &name)
+    RUNNER_TEMPLATE
+        .replace("__NAME__", &name)
+        .replace("__MODULE__", module_file)
 }
 
 const RUNNER_TEMPLATE: &str = r#"import { readFileSync, appendFileSync } from 'node:fs';
@@ -23,7 +31,7 @@ const cases = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 
 
 let mod;
 try {
-  mod = await import('./solution.ts');
+  mod = await import('./__MODULE__');
 } catch (e) {
   const message = e && e.message !== undefined ? String(e.message) : String(e);
   const stack = e && typeof e.stack === 'string' ? e.stack.split('\n') : [];
@@ -33,7 +41,7 @@ try {
 }
 
 if (typeof mod[NAME] !== 'function') {
-  write({ load_error: 'solution.ts no exporta la función ' + NAME });
+  write({ load_error: '__MODULE__ no exporta la función ' + NAME });
   process.exit(0);
 }
 

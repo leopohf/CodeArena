@@ -400,6 +400,153 @@ fn not_run_report(
     }
 }
 
+/// Which program the harness exercises: the student's solution or the AI's
+/// reference (same static method, different class / module).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Solution,
+    Reference,
+}
+
+impl Role {
+    fn file(self, lang: Language) -> &'static str {
+        match (self, lang) {
+            (Role::Solution, _) => lang.solution_file(),
+            (Role::Reference, Language::Java) => "Reference.java",
+            (Role::Reference, Language::Typescript) => "reference.ts",
+        }
+    }
+
+    fn class(self) -> &'static str {
+        match self {
+            Role::Solution => "Solution",
+            Role::Reference => "Reference",
+        }
+    }
+}
+
+/// Why the harness could not run the cases at all.
+pub enum NotRun {
+    CompileTimeout,
+    /// Raw javac output.
+    Compile(String),
+    /// The module failed to load or lacks the function (raw message).
+    Load(String),
+}
+
+pub enum Harness {
+    NotRun(NotRun),
+    Ran {
+        /// The results file: one JSON line per finished case.
+        lines: String,
+        process: ProcessResult,
+    },
+}
+
+/// Runs `inputs_json` (an array of argument lists, `count` entries) against
+/// `code` in a fresh temp dir: writes the harness, compiles (Java) and runs
+/// under the watchdog. Shared by solutions (`run`) and references (`evaluate`).
+#[allow(clippy::too_many_arguments)]
+pub fn run_harness(
+    function: &FunctionSpec,
+    lang: Language,
+    role: Role,
+    code: &str,
+    inputs_json: &str,
+    count: usize,
+    limit_ms: u64,
+    overrides: &ToolOverrides,
+    cancel: &AtomicBool,
+) -> AppResult<Harness> {
+    let file = role.file(lang);
+    let run_timeout =
+        Duration::from_millis(limit_ms.saturating_mul(count as u64) + STARTUP_ALLOWANCE_MS);
+
+    let work = tempfile::tempdir()?;
+    let dir = work.path();
+    let results = dir.join(RESULTS_FILE);
+    fs::write(dir.join(file), code)?;
+    fs::write(dir.join(CASES_FILE), inputs_json)?;
+
+    let mut command = match lang {
+        Language::Java => {
+            let javac = resolve(Tool::Javac, overrides)?;
+            let java_bin = resolve(Tool::Java, overrides)?;
+            fs::write(
+                dir.join(java::RUNNER_FILE),
+                java::runner_source_for(function, role.class())?,
+            )?;
+            let mut compile = Command::new(javac);
+            compile
+                .args(["-encoding", "UTF-8", "-d", "."])
+                .arg(file)
+                .arg(java::RUNNER_FILE)
+                .current_dir(dir);
+            let compiled = run_process(compile, COMPILE_TIMEOUT)?;
+            if is_missing_java_runtime(&compiled.output) {
+                return Err(AppError::Validation(missing_message(Tool::Javac)));
+            }
+            if compiled.timed_out {
+                return Ok(Harness::NotRun(NotRun::CompileTimeout));
+            }
+            if compiled.exit_code != Some(0) {
+                return Ok(Harness::NotRun(NotRun::Compile(compiled.output)));
+            }
+            let mut command = Command::new(java_bin);
+            command.args([
+                "-Dfile.encoding=UTF-8",
+                "-Dstdout.encoding=UTF-8",
+                "-Dstderr.encoding=UTF-8",
+                "-Xss8m",
+                "-cp",
+                ".",
+                "CodeArenaRunner",
+            ]);
+            // The results file is appended below; the cases file goes after it.
+            command
+        }
+        Language::Typescript => {
+            let node = resolve(Tool::Node, overrides)?;
+            check_node(&node)?;
+            fs::write(
+                dir.join(typescript::RUNNER_FILE),
+                typescript::runner_source_for(&function.name, file),
+            )?;
+            fs::write(dir.join(typescript::PACKAGE_FILE), typescript::PACKAGE_JSON)?;
+            let mut command = Command::new(node);
+            command.args([
+                "--disable-warning=ExperimentalWarning",
+                typescript::RUNNER_FILE,
+            ]);
+            command
+        }
+    };
+    command.arg(&results).current_dir(dir);
+    if lang == Language::Java {
+        command.arg(CASES_FILE);
+    }
+    let watch = Watch {
+        file: &results,
+        startup: Duration::from_millis(STARTUP_ALLOWANCE_MS),
+        per_case: Duration::from_millis(limit_ms + CASE_SLACK_MS),
+    };
+    let process = run_cancellable(command, run_timeout, Some(watch), cancel)?;
+    let lines = fs::read_to_string(&results).unwrap_or_default();
+
+    let load_error = lines
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .find_map(|v| {
+            v.get("load_error")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        });
+    if let Some(message) = load_error {
+        return Ok(Harness::NotRun(NotRun::Load(message)));
+    }
+    Ok(Harness::Ran { lines, process })
+}
+
 /// Compiles (Java) and runs the solution of exercise `id` against its cases.
 /// With `reveal_hidden`, hidden cases of a submission include their details.
 pub fn run(
@@ -445,100 +592,29 @@ pub fn run(
         .map_err(AppError::Validation)?;
     let limit_ms = exercise.time_limit_ms.unwrap_or(DEFAULT_TIME_LIMIT_MS);
     let cases: Vec<TestCase> = selected.iter().map(|(_, c)| c.clone()).collect();
-    let run_timeout =
-        Duration::from_millis(limit_ms.saturating_mul(cases.len() as u64) + STARTUP_ALLOWANCE_MS);
-
-    let work = tempfile::tempdir()?;
-    let dir = work.path();
-    let results = dir.join(RESULTS_FILE);
-    fs::write(dir.join(file), &code)?;
-    fs::write(dir.join(CASES_FILE), cases_json(&cases))?;
-
-    let mut command = match lang {
-        Language::Java => {
-            let javac = resolve(Tool::Javac, overrides)?;
-            let java_bin = resolve(Tool::Java, overrides)?;
-            fs::write(
-                dir.join(java::RUNNER_FILE),
-                java::runner_source(&exercise.function)?,
-            )?;
-            let mut compile = Command::new(javac);
-            compile
-                .args(["-encoding", "UTF-8", "-d", "."])
-                .arg(file)
-                .arg(java::RUNNER_FILE)
-                .current_dir(dir);
-            let compiled = run_process(compile, COMPILE_TIMEOUT)?;
-            if is_missing_java_runtime(&compiled.output) {
-                return Err(AppError::Validation(missing_message(Tool::Javac)));
-            }
-            if compiled.timed_out {
-                let message = "La compilación tardó demasiado.".to_string();
-                return Ok(not_run_report(
-                    &selected, &returns, mode, lang, message, started,
-                ));
-            }
-            if compiled.exit_code != Some(0) {
-                let message = java_compile_output(&compiled.output, &exercise.function);
-                return Ok(not_run_report(
-                    &selected, &returns, mode, lang, message, started,
-                ));
-            }
-            let mut command = Command::new(java_bin);
-            command.args([
-                "-Dfile.encoding=UTF-8",
-                "-Dstdout.encoding=UTF-8",
-                "-Dstderr.encoding=UTF-8",
-                "-Xss8m",
-                "-cp",
-                ".",
-                "CodeArenaRunner",
-            ]);
-            // The results file is appended below; the cases file goes after it.
-            command
-        }
-        Language::Typescript => {
-            let node = resolve(Tool::Node, overrides)?;
-            check_node(&node)?;
-            fs::write(
-                dir.join(typescript::RUNNER_FILE),
-                typescript::runner_source(&exercise.function.name),
-            )?;
-            fs::write(dir.join(typescript::PACKAGE_FILE), typescript::PACKAGE_JSON)?;
-            let mut command = Command::new(node);
-            command.args([
-                "--disable-warning=ExperimentalWarning",
-                typescript::RUNNER_FILE,
-            ]);
-            command
+    let (lines, process) = match run_harness(
+        &exercise.function,
+        lang,
+        Role::Solution,
+        &code,
+        &cases_json(&cases),
+        cases.len(),
+        limit_ms,
+        overrides,
+        cancel,
+    )? {
+        Harness::Ran { lines, process } => (lines, process),
+        Harness::NotRun(reason) => {
+            let message = match reason {
+                NotRun::CompileTimeout => "La compilación tardó demasiado.".to_string(),
+                NotRun::Compile(output) => java_compile_output(&output, &exercise.function),
+                NotRun::Load(message) => with_typescript_hint(message),
+            };
+            return Ok(not_run_report(
+                &selected, &returns, mode, lang, message, started,
+            ));
         }
     };
-    command.arg(&results).current_dir(dir);
-    if lang == Language::Java {
-        command.arg(CASES_FILE);
-    }
-    let watch = Watch {
-        file: &results,
-        startup: Duration::from_millis(STARTUP_ALLOWANCE_MS),
-        per_case: Duration::from_millis(limit_ms + CASE_SLACK_MS),
-    };
-    let process = run_cancellable(command, run_timeout, Some(watch), cancel)?;
-    let lines = fs::read_to_string(&results).unwrap_or_default();
-
-    let load_error = lines
-        .lines()
-        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .find_map(|v| {
-            v.get("load_error")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-        });
-    if let Some(message) = load_error {
-        let message = with_typescript_hint(message);
-        return Ok(not_run_report(
-            &selected, &returns, mode, lang, message, started,
-        ));
-    }
 
     let mut results = case_results(
         &selected,
