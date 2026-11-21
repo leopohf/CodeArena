@@ -370,11 +370,14 @@ tests; it stops for review.
 6. **Progress:** submission log, My progress, JSON/YAML export.
 7. **Environment:** check/install scripts and their integration.
 8. **AI:** providers, keychain, settings, generate exercise and cases.
-   *(Postponed; done after phase 9 if resumed.)*
+   *(Postponed, then resumed and done on 2026-11-21, verified live with a
+   local Ollama model; each user connects their own provider.)*
 9. **Polish and build:** light theme, shortcuts, packaging for the three
    platforms with GitHub Actions (macOS, Windows, Linux), **no code signing
    for now** (user's decision), leaving the configuration ready to add it;
    verification of the performance criteria.
+10. **Pending checks:** a real Anthropic run of both AI flows and Java Run
+   from the UI (`docs/superpowers/plans/2026-11-21-phase-10-pending-checks.md`).
 
 ## 13. Identity
 
