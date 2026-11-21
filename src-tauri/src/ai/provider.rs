@@ -18,8 +18,10 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 /// Longest silence tolerated before headers, between chunks and on error bodies.
 #[cfg(not(test))]
 const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+// Above Windows' ~2 s retry of a refused localhost connect, so the connect
+// error wins over the idle timeout in tests.
 #[cfg(test)]
-const IDLE_TIMEOUT: Duration = Duration::from_millis(400);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_DETAIL: usize = 300;
 
 pub struct Prompt {
@@ -590,17 +592,16 @@ pub(crate) mod tests {
         let (url, _) = serve(vec![sse_head(), anthropic_delta("uno")], true).await;
         let cancel = CancelToken::default();
         let c2 = cancel.clone();
-        let started = Instant::now();
-        let mut first = false;
+        let mut cancelled_at: Option<Instant> = None;
         let err = stream(&cfg(&url), Some("k".into()), &prompt(), &cancel, |_| {
-            first = true;
+            cancelled_at = Some(Instant::now());
             c2.cancel();
         })
         .await
         .unwrap_err();
-        assert!(first);
+        let cancelled_at = cancelled_at.expect("a chunk should have arrived");
         assert!(matches!(err, AppError::Cancelled));
-        assert!(started.elapsed() < Duration::from_millis(500));
+        assert!(cancelled_at.elapsed() < Duration::from_millis(500));
     }
 
     fn openai_cfg(url: &str) -> AiConfig {
