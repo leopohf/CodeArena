@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod compare;
 pub mod java;
+pub mod reference;
 pub mod report;
 pub mod runner;
 pub mod tools;
