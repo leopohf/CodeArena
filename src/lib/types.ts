@@ -32,6 +32,21 @@ export interface Appearance {
   shell?: string
 }
 
+export type AiProvider = 'anthropic' | 'openai'
+
+export interface AiSettings {
+  provider: AiProvider
+  model: string
+  baseUrl: string
+  /** null = the provider's default. */
+  temperature: number | null
+}
+
+export interface AiKeyStatus {
+  anthropic: boolean
+  openai: boolean
+}
+
 export interface Config {
   exercisesFolder: string
   language: Language
@@ -39,6 +54,7 @@ export interface Config {
   javaHome?: string
   nodePath?: string
   appearance: Appearance
+  ai: AiSettings
 }
 
 export interface AppErrorPayload {

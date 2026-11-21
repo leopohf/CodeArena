@@ -1,5 +1,8 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import type {
+  AiKeyStatus,
+  AiProvider,
+  AiSettings,
   Config,
   EnvironmentStatus,
   EnvironmentTool,
@@ -150,4 +153,25 @@ export function ackPty(session: number, bytes: number): Promise<void> {
 
 export function killPty(session: number): Promise<void> {
   return invoke('pty_kill', { session })
+}
+
+// AI provider settings. The key only travels frontend -> backend, never back.
+export function aiKeySet(provider: AiProvider, key: string): Promise<void> {
+  return invoke('ai_key_set', { provider, key })
+}
+
+export function aiKeyDelete(provider: AiProvider): Promise<void> {
+  return invoke('ai_key_delete', { provider })
+}
+
+export function aiKeyStatus(): Promise<AiKeyStatus> {
+  return invoke('ai_key_status')
+}
+
+export function setAiConfig(ai: AiSettings): Promise<Config> {
+  return invoke('config_set_ai', { ai })
+}
+
+export function aiTestConnection(): Promise<string> {
+  return invoke('ai_test_connection')
 }
