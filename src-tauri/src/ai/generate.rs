@@ -26,6 +26,8 @@ use crate::exercises::validation::validate;
 
 /// Most cases one request may ask for.
 pub const MAX_CASES: u8 = 20;
+/// Most inputs the new-exercise flow runs against the reference.
+pub const MAX_INPUTS: usize = 20;
 
 /// Cases shown to the student in a new exercise (the rest are hidden).
 pub const VISIBLE_CASES: usize = 3;
@@ -74,6 +76,15 @@ pub enum Stage {
     Requesting,
     Validating,
     RunningReference,
+}
+
+/// The arguments of the first `MAX_INPUTS` usable inputs.
+fn capped_inputs(usable: Vec<(usize, Vec<Value>)>) -> Vec<Vec<Value>> {
+    usable
+        .into_iter()
+        .take(MAX_INPUTS)
+        .map(|(_, args)| args)
+        .collect()
 }
 
 /// The inputs worth running, each with its 1-based number in the AI's list,
@@ -357,7 +368,7 @@ pub async fn generate_exercise(
     });
     let g = parse_generated_exercise(&text)?;
     let (usable, discarded) = usable_inputs(&g.inputs, &g.function, &[]);
-    let inputs: Vec<Vec<Value>> = usable.into_iter().map(|(_, args)| args).collect();
+    let inputs = capped_inputs(usable);
 
     emit(GenerationEvent::Stage {
         stage: Stage::RunningReference,
@@ -543,6 +554,14 @@ mod tests {
             err.contains("function.name: «class» es una palabra reservada"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn new_exercise_inputs_are_capped() {
+        let usable: Vec<(usize, Vec<Value>)> = (0..30).map(|i| (i + 1, vec![json!(i)])).collect();
+        let inputs = capped_inputs(usable);
+        assert_eq!(inputs.len(), MAX_INPUTS);
+        assert_eq!(inputs[MAX_INPUTS - 1], vec![json!(MAX_INPUTS - 1)]);
     }
 
     #[test]

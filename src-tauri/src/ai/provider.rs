@@ -88,6 +88,8 @@ pub(super) fn client() -> AppResult<reqwest::Client> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
+        // A redirect would re-send the custom `x-api-key` header to another host.
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|_| fail("No se pudo preparar la conexión con la IA."))
 }
@@ -471,6 +473,40 @@ pub(crate) mod tests {
         assert!(req.contains("x-api-key: sk-ant-secret"));
         assert!(req.contains("anthropic-version: 2026-10-21"));
         assert!(!req.contains("anthropic-beta"));
+    }
+
+    #[tokio::test]
+    async fn redirects_are_not_followed_and_never_carry_the_key() {
+        let hit = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let hit_port = hit.local_addr().unwrap().port();
+        let accepted = tokio::spawn(async move {
+            tokio::time::timeout(Duration::from_millis(700), hit.accept())
+                .await
+                .is_ok()
+        });
+        let (url, _) = serve(
+            vec![format!(
+                "HTTP/1.1 307 Temporary Redirect\r\nlocation: http://127.0.0.1:{hit_port}/x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+            )],
+            false,
+        )
+        .await;
+        let err = stream(
+            &cfg(&url),
+            Some("sk-ant-SECRET".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("307"), "{msg}");
+        assert!(!msg.contains("SECRET"), "{msg}");
+        assert!(
+            !accepted.await.unwrap(),
+            "the redirect target was contacted"
+        );
     }
 
     #[tokio::test]

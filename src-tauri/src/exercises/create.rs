@@ -57,6 +57,17 @@ pub fn slug(title: &str, taken: &dyn Fn(&str) -> bool) -> String {
     }
     let base = base.trim_matches('-');
     let base = if base.is_empty() { "exercise" } else { base };
+    let reserved = matches!(base, "con" | "prn" | "aux" | "nul")
+        || ["com", "lpt"].iter().any(|p| {
+            base.strip_prefix(p)
+                .is_some_and(|d| matches!(d, "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"))
+        });
+    let base = if reserved {
+        format!("{base}-1")
+    } else {
+        base.to_string()
+    };
+    let base = base.as_str();
     let fit = |suffix: &str| {
         let head: String = base.chars().take(MAX_ID_CHARS - suffix.len()).collect();
         format!("{}{suffix}", head.trim_end_matches('-'))
@@ -302,6 +313,13 @@ mod tests {
         assert_eq!(slug("  Año: ¿Niño Über?  ", &free), "ano-nino-uber");
         assert_eq!(slug("¡¿!?", &free), "exercise");
         assert_eq!(slug("日本", &free), "exercise");
+        assert_eq!(slug("CON", &free), "con-1");
+        assert_eq!(slug("Aux", &free), "aux-1");
+        assert_eq!(slug("com3", &free), "com3-1");
+        assert_eq!(slug("LPT9", &free), "lpt9-1");
+        assert_eq!(slug("com10", &free), "com10");
+        assert_eq!(slug("console", &free), "console");
+        assert_eq!(slug("nul", &|s: &str| s == "nul-1"), "nul-1-2");
         let long = slug(&"palabra ".repeat(20), &free);
         assert!(long.len() <= 48 && !long.ends_with('-'), "{long}");
         let a48 = "a".repeat(48);

@@ -24,8 +24,6 @@ impl Provider {
 
 pub const ANTHROPIC_URL: &str = "https://api.anthropic.com";
 pub const ANTHROPIC_MODEL: &str = "claude-opus-5-5";
-#[allow(dead_code)] // used by the settings UI defaults in a later task
-pub const OPENAI_URL: &str = "https://api.openai.com/v1";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

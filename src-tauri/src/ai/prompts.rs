@@ -26,6 +26,7 @@ const EXERCISE_RULES: &str = "\
 - The statement is Markdown and includes examples and constraints.
 - Provide 8 to 12 inputs covering edge cases (empty, minimal, maximal, repeated values, negatives when the types allow them).
 - Templates (java and typescript) must compile and return a placeholder value. The Java template is `public class Solution` with the static method; the TypeScript template is `export function name(...)`.
+- Templates are multi-line: the placeholder comment goes on its own line, and no code may follow a `//` comment on the same line. Each template must compile as written (Java returns a placeholder value of the return type, TypeScript too).
 - The reference solution is correct and uses the exact signature. In Java it is `public class Reference` with the same static method; in TypeScript it is `export function name(...)`.";
 
 fn check_user_text(topic: &str, description: &str) -> AppResult<()> {
@@ -168,6 +169,12 @@ pub fn cases_schema(need_reference: bool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exercise_rules_require_compiling_multiline_templates() {
+        assert!(EXERCISE_RULES.contains("no code may follow a `//` comment on the same line"));
+        assert!(EXERCISE_RULES.contains("compile as written"));
+    }
 
     fn walk(v: &Value, bad: &mut Vec<String>) {
         if let Some(o) = v.as_object() {

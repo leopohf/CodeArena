@@ -64,9 +64,16 @@ pub fn evaluate(
                 ))
             }
             Harness::NotRun(NotRun::Compile(output)) => {
-                return Err(AppError::Validation(output.trim().to_string()))
+                return Err(AppError::Validation(format!(
+                    "La solución de referencia no compila:\n{}",
+                    output.trim()
+                )))
             }
-            Harness::NotRun(NotRun::Load(message)) => return Err(AppError::Validation(message)),
+            Harness::NotRun(NotRun::Load(message)) => {
+                return Err(AppError::Validation(format!(
+                    "La solución de referencia no carga:\n{message}"
+                )))
+            }
         };
 
         // The harness reports the raw value (or error) of each input it finished.
@@ -305,6 +312,11 @@ mod tests {
             &AtomicBool::new(false),
         )
         .unwrap_err();
-        assert!(err.to_string().contains("Reference.java:2"), "{err}");
+        let msg = err.to_string();
+        assert!(
+            msg.starts_with("La solución de referencia no compila:\n"),
+            "{msg}"
+        );
+        assert!(msg.contains("Reference.java:2"), "{msg}");
     }
 }
