@@ -24,6 +24,7 @@ tempfile = "3"
 thiserror = "2"
 portable-pty = "0.9"
 tauri-plugin-dialog = "2.8"
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 [profile.release]
 lto = true
