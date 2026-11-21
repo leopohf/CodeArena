@@ -14,8 +14,9 @@ description: Delegate one task of a plan in docs/superpowers/plans/ to an agent 
 ## Launch
 
 `Agent` with `isolation: "worktree"`, `subagent_type: "general-purpose"`.
-Model: `sonnet` for mechanical work whose tests are already specified; `opus`
-when content needs reasoning (e.g. computing expected values). The prompt
+Model: `sonnet` by default (always pass it explicitly; omitting `model`
+inherits Opus). Use `opus` only when content needs reasoning the plan does not
+already spell out (e.g. computing expected values). The prompt
 must include:
 
 1. The plan path and **task number**; read "Global Constraints", the
