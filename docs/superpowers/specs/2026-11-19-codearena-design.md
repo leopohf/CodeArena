@@ -218,8 +218,7 @@ theme by default, optional light theme. Colour tokens as CSS variables.
 1. **Exercise list** (`Main`): sidebar ("Ejercicios", "Mi progreso",
    "Ajustes"); search; filters by topic and difficulty; sortable table
    (status, exercise, topic, difficulty, best score); "X de Y resueltos".
-   **"Nuevo ejercicio con IA"** button *(postponed with §9: not shown until
-   AI generation is built)*. Every exercise supports Java and
+   **"Nuevo ejercicio con IA"** button. Every exercise supports Java and
    TypeScript (user's decision). *(Designer's call)* Status: solved (100 in
    either of the two languages), attempted, not attempted; "Mejor puntuación"
    (best score) = the best across both languages; the history records the
@@ -229,7 +228,7 @@ theme by default, optional light theme. Colour tokens as CSS variables.
    CodeMirror editor with autosave on the right; bottom panel with the tabs
    **"Casos de prueba"** (test cases: score, case bar, input/expected/
    obtained/result table, program output) and **"Terminal"**. If the
-   exercise has no cases, the panel offers **"Generar casos con IA"** *(postponed with §9)*. The
+   exercise has no cases, the panel offers **"Generar casos con IA"**. The
    bottom panel can be hidden with Ctrl/Cmd+J and resized.
 3. **My progress** (`Perfil`, "Mi progreso"): name (configurable in
    Settings), most used language, last submission; cards (solved, average
@@ -237,7 +236,8 @@ theme by default, optional light theme. Colour tokens as CSS variables.
    submission history. **"Exportar"** button (JSON or YAML).
 4. **Settings** (modal, "Ajustes"): exercises folder, name, theme, monospace
    font and size, shell, JDK/Node paths (optional, to force them), AI
-   (provider, model, base URL, temperature, API key → keychain).
+   (provider, model, base URL, temperature, API key → keychain, "Probar
+   conexión").
 5. **Environment** (a Settings section and a warning at startup): JDK and
    Node status; if something is missing, "Instalar…" shows the command and
    asks for confirmation.
@@ -284,9 +284,14 @@ user chooses.
 
 ## 9. AI (generation only)
 
-*Postponed (2026-11-20, user's decision): the first release ships without AI;
-the buttons, the AI Settings section and the `ai/` module are not built until
-this is resumed. The design below stands for when it is.*
+*Postponed (2026-11-20) and resumed (2026-11-21), user's decisions: the first
+release shipped without AI; Phase 8 builds it now.*
+
+- **Each user connects their own provider (user's decision, 2026-11-21):**
+  the app ships no key or shared account. Settings › IA is where the user
+  sets provider, model, base URL and key, and a **"Probar conexión"** button
+  *(designer's call)* checks key and model without spending tokens
+  (Anthropic: `GET /v1/models/{model}`; OpenAI-compatible: `GET /models`).
 
 - `AiProvider` with a streaming method; **Anthropic** and **OpenAI-compatible**
   (includes Ollama) implementations. Provider, model, base URL and temperature
