@@ -32,6 +32,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ai::cancel::ai_cancel,
             ai::commands::ai_key_delete,
             ai::commands::ai_key_set,
             ai::commands::ai_key_status,
@@ -107,6 +108,7 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         &paths.app_data_dir()?,
     )));
     app.manage(PtyManager::default());
+    app.manage(crate::ai::cancel::Generations::default());
     app.manage::<std::sync::Arc<dyn crate::ai::secrets::SecretStore>>(std::sync::Arc::new(
         crate::ai::secrets::KeyringStore,
     ));
