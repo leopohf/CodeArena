@@ -102,7 +102,11 @@ mod tests {
         let whole = all(&[fixture]);
         assert_eq!(
             whole,
-            vec![ev(Some("a"), "one"), ev(Some("b"), "two"), ev(None, "[DONE]")]
+            vec![
+                ev(Some("a"), "one"),
+                ev(Some("b"), "two"),
+                ev(None, "[DONE]")
+            ]
         );
         let bytes: Vec<&[u8]> = fixture.chunks(1).collect();
         assert_eq!(all(&bytes), whole);
