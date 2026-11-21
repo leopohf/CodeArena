@@ -16,8 +16,11 @@ use super::stream::{AnthropicStream, OpenAiStream, StreamItem};
 use crate::error::{AppError, AppResult};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-/// Longest silence tolerated while a response is streaming.
+/// Longest silence tolerated before headers, between chunks and on error bodies.
+#[cfg(not(test))]
 const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+#[cfg(test)]
+const IDLE_TIMEOUT: Duration = Duration::from_millis(400);
 const MAX_DETAIL: usize = 300;
 
 pub struct Prompt {
@@ -81,6 +84,9 @@ pub(super) fn connect_error(c: &AiConfig) -> AppError {
 }
 
 pub(super) fn client() -> AppResult<reqwest::Client> {
+    // reqwest is built without a TLS provider; install ring once (an error
+    // only means one is already installed).
+    let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         .build()
@@ -98,6 +104,13 @@ pub(super) async fn or_cancelled<T>(
         _ = cancel.cancelled() => Err(AppError::Cancelled),
         v = fut => Ok(v),
     }
+}
+
+/// Like `or_cancelled`, but gives up after `IDLE_TIMEOUT` of silence.
+async fn timed<T>(cancel: &CancelToken, fut: impl Future<Output = T>) -> AppResult<T> {
+    or_cancelled(cancel, tokio::time::timeout(IDLE_TIMEOUT, fut))
+        .await?
+        .map_err(|_| fail("La IA dejó de responder."))
 }
 
 fn request(
@@ -148,11 +161,7 @@ impl Mapper {
 /// Checks the settings without spending tokens: asks the provider for its
 /// model list (or for the one model, on Anthropic).
 pub async fn test_connection(c: &AiConfig, key: Option<String>) -> AppResult<String> {
-    let client = reqwest::Client::builder()
-        .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(CONNECT_TIMEOUT)
-        .build()
-        .map_err(|_| fail("No se pudo preparar la conexión con la IA."))?;
+    let client = client()?;
     let req = match c.provider {
         Provider::Anthropic => {
             let key = key
@@ -174,7 +183,12 @@ pub async fn test_connection(c: &AiConfig, key: Option<String>) -> AppResult<Str
             }
         }
     };
-    let resp = req.send().await.map_err(|_| connect_error(c))?;
+    // The request timeout covers headers and body.
+    let resp = req
+        .timeout(CONNECT_TIMEOUT)
+        .send()
+        .await
+        .map_err(|_| connect_error(c))?;
     let status = resp.status();
     let body = resp.text().await.unwrap_or_default();
     let body = redact(&body, key.as_deref());
@@ -216,12 +230,12 @@ pub async fn stream(
 ) -> AppResult<String> {
     let client = client()?;
     let req = request(&client, c, key.as_deref(), p)?;
-    let resp = or_cancelled(cancel, req.send())
+    let resp = timed(cancel, req.send())
         .await?
         .map_err(|_| connect_error(c))?;
     let status = resp.status();
     if !status.is_success() {
-        let body = or_cancelled(cancel, resp.text()).await?.unwrap_or_default();
+        let body = timed(cancel, resp.text()).await?.unwrap_or_default();
         let body = redact(&body, key.as_deref());
         eprintln!("ai: provider answered {status}");
         return Err(AppError::Validation(http_error_message(
@@ -239,12 +253,10 @@ pub async fn stream(
     let mut bytes = Box::pin(resp.bytes_stream());
     let mut full = String::new();
     loop {
-        let next = or_cancelled(cancel, tokio::time::timeout(IDLE_TIMEOUT, bytes.next())).await?;
-        let chunk = match next {
-            Err(_) => return Err(fail("La IA dejó de responder.")),
-            Ok(None) => break,
-            Ok(Some(Err(_))) => return Err(fail("Se perdió la conexión con la IA.")),
-            Ok(Some(Ok(b))) => b,
+        let chunk = match timed(cancel, bytes.next()).await? {
+            None => break,
+            Some(Err(_)) => return Err(fail("Se perdió la conexión con la IA.")),
+            Some(Ok(b)) => b,
         };
         for event in parser.push(&chunk)? {
             match mapper.item(&event) {
@@ -259,7 +271,9 @@ pub async fn stream(
                     eprintln!("ai: response complete, {} chars", full.chars().count());
                     return Ok(full);
                 }
-                StreamItem::Error(m) => return Err(AppError::Validation(m)),
+                StreamItem::Error(m) => {
+                    return Err(AppError::Validation(redact(&m, key.as_deref())))
+                }
                 StreamItem::Ignore => {}
             }
         }
@@ -739,5 +753,72 @@ mod tests {
             .unwrap()
             .to_lowercase()
             .contains("authorization: bearer k"));
+    }
+
+    /// Accepts and never answers.
+    async fn silent_server() -> String {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+        tokio::spawn(async move {
+            let (_s, _) = l.accept().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(30)).await;
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn stalled_server_times_out() {
+        // No headers at all.
+        let url = silent_server().await;
+        let err = stream(
+            &cfg(&url),
+            Some("k".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.to_string(), "La IA dejó de responder.");
+        // Error status, body never arrives.
+        let head =
+            "HTTP/1.1 500 Oops\r\ncontent-length: 100\r\nconnection: close\r\n\r\n".to_string();
+        let (url, _) = serve(vec![head], true).await;
+        let err = stream(
+            &cfg(&url),
+            Some("k".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.to_string(), "La IA dejó de responder.");
+        // Stream that goes quiet after one chunk.
+        let (url, _) = serve(vec![sse_head(), anthropic_delta("x")], true).await;
+        let err = stream(
+            &cfg(&url),
+            Some("k".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.to_string(), "La IA dejó de responder.");
+    }
+
+    /// Real TLS handshake with the ring provider; run by hand.
+    #[tokio::test]
+    #[ignore = "needs network"]
+    async fn https_smoke_with_ring() {
+        let c = AiConfig::default();
+        let err = test_connection(&c, Some("sk-ant-invalid".into()))
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().starts_with("La API key no es válida"),
+            "{err}"
+        );
     }
 }
