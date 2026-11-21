@@ -56,7 +56,13 @@ fn converters(t: &DataType, out: &mut Vec<(String, String)>) {
 
 /// Source of `CodeArenaRunner.java`. It appends one results-protocol line per
 /// case to the file in `args[0]`; the cases come from the file in `args[1]`.
+#[cfg(test)] // production code uses runner_source_for
 pub fn runner_source(f: &FunctionSpec) -> AppResult<String> {
+    runner_source_for(f, "Solution")
+}
+
+/// [`runner_source`] calling `<class>.<name>` (`Solution` or `Reference`).
+pub fn runner_source_for(f: &FunctionSpec, class: &str) -> AppResult<String> {
     let mut methods = Vec::new();
     let mut args = Vec::new();
     for (i, p) in f.parameters.iter().enumerate() {
@@ -66,7 +72,8 @@ pub fn runner_source(f: &FunctionSpec) -> AppResult<String> {
     }
     let methods: String = methods.into_iter().map(|(_, m)| m + "\n").collect();
     let call = format!(
-        "    static Object call(List<?> a) throws Throwable {{\n        return Solution.{}({});\n    }}\n",
+        "    static Object call(List<?> a) throws Throwable {{\n        return {}.{}({});\n    }}\n",
+        class,
         f.name,
         args.join(", ")
     );

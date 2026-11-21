@@ -3,9 +3,10 @@
   import { getConfig, pickExercisesFolder, setName } from '../lib/api'
   import type { AppErrorPayload, Config } from '../lib/types'
   import AppearanceSection from './AppearanceSection.svelte'
+  import AiSection from './AiSection.svelte'
   import EnvironmentSection from './EnvironmentSection.svelte'
 
-  export type SettingsSection = 'general' | 'appearance' | 'environment'
+  export type SettingsSection = 'general' | 'appearance' | 'environment' | 'ai'
 
   let {
     section = 'general',
@@ -31,6 +32,7 @@
     { id: 'general', label: 'General' },
     { id: 'appearance', label: 'Apariencia' },
     { id: 'environment', label: 'Entorno' },
+    { id: 'ai', label: 'IA' },
   ]
 
   function message(e: unknown): string {
@@ -177,8 +179,10 @@
           {#if config}
             <AppearanceSection {config} onconfigchange={apply} />
           {/if}
-        {:else}
+        {:else if current === 'environment'}
           <EnvironmentSection onbusy={(b) => (busy = b)} onconfigchange={apply} />
+        {:else if config}
+          <AiSection {config} onconfigchange={apply} />
         {/if}
       </section>
     </div>

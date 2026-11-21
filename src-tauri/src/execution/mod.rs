@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod compare;
 pub mod java;
+pub mod reference;
 pub mod report;
 pub mod runner;
 pub mod tools;
@@ -15,10 +16,16 @@ pub const CASES_FILE: &str = "cases.json";
 
 /// Compact JSON array holding each case's argument list.
 pub fn cases_json(cases: &[TestCase]) -> String {
+    let inputs: Vec<Vec<serde_json::Value>> = cases.iter().map(|c| c.input.clone()).collect();
+    inputs_json(&inputs)
+}
+
+/// Compact JSON array of argument lists (the harness input without expecteds).
+pub fn inputs_json(inputs: &[Vec<serde_json::Value>]) -> String {
     serde_json::Value::Array(
-        cases
+        inputs
             .iter()
-            .map(|c| serde_json::Value::Array(c.input.clone()))
+            .map(|i| serde_json::Value::Array(i.clone()))
             .collect(),
     )
     .to_string()

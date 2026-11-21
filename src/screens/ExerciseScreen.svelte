@@ -7,6 +7,7 @@
   import {
     getConfig,
     getExercise,
+    listExercises,
     readSolution,
     cancelRun,
     nextRunId,
@@ -28,7 +29,38 @@
     type RunReport,
   } from '../lib/types'
 
-  let { id, onback }: { id: string; onback: () => void } = $props()
+  let {
+    id,
+    onback,
+    onsettings,
+    refresh = 0,
+  }: {
+    id: string
+    onback: () => void
+    /** Open Settings › IA. */
+    onsettings: () => void
+    /** Changes when Settings closes. */
+    refresh?: number
+  } = $props()
+
+  // Loaded on demand: only needed when the student asks for AI cases.
+  const loadCasesDialog = () => import('../components/CasesDraftDialog.svelte')
+  let casesDialog = $state(false)
+  let numCases = $state<number | null>(null)
+
+  function loadNumCases() {
+    listExercises()
+      .then((list) => (numCases = list.find((e) => e.id === id)?.numCases ?? null))
+      .catch(() => {})
+  }
+
+  function casesAdded() {
+    casesDialog = false
+    // The last results do not include the new cases.
+    report = null
+    runError = null
+    loadNumCases()
+  }
 
   let exercise = $state<ExerciseDetail | null>(null)
   let language = $state<Language>('java')
@@ -94,6 +126,7 @@
 
   // The parent recreates this screen for each exercise ({#key}), so `id` is fixed.
   onMount(() => {
+    loadNumCases()
     Promise.all([getExercise(id), getConfig()])
       .then(async ([detail, config]) => {
         // The editor appears only once its solution is loaded, so nothing
@@ -358,7 +391,13 @@
           id="pane-cases"
           aria-labelledby="tab-cases"
         >
-          <TestResults {report} {running} error={runError} />
+          <TestResults
+            {report}
+            {running}
+            error={runError}
+            {numCases}
+            ongenerate={() => (casesDialog = true)}
+          />
         </div>
         {#if terminalLoad}
           <div
@@ -379,6 +418,23 @@
     </div>
   {/if}
 </div>
+
+{#if casesDialog}
+  {#await loadCasesDialog() then { default: CasesDraftDialog }}
+    <CasesDraftDialog
+      {id}
+      {refresh}
+      onclose={() => (casesDialog = false)}
+      ondone={casesAdded}
+      {onsettings}
+    />
+  {:catch}
+    <p class="pane-error" role="alert">
+      No se pudo cargar el diálogo de casos.
+      <button type="button" onclick={() => (casesDialog = false)}>Cerrar</button>
+    </p>
+  {/await}
+{/if}
 
 <style>
   .screen {

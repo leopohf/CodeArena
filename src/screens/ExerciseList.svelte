@@ -11,12 +11,15 @@
     banner = null,
     onconfigure,
     ondismiss,
+    ongenerate,
   }: {
     onopen: (id: string) => void
     /** Missing-environment notice, if any. */
     banner?: string | null
     onconfigure?: () => void
     ondismiss?: () => void
+    /** Open "Nuevo ejercicio con IA". */
+    ongenerate?: () => void
   } = $props()
 
   const COLUMNS: { key: Column; label: string; right?: boolean }[] = [
@@ -91,6 +94,7 @@
       <h1>Ejercicios</h1>
       <p>Elige un problema, escribe tu solución y pásala por los casos de prueba.</p>
     </div>
+    <button type="button" class="generate" onclick={ongenerate}>Nuevo ejercicio con IA</button>
     <div class="filters">
       <label class="field">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -293,6 +297,17 @@
     margin: 0;
     color: var(--text-muted);
     font-size: 15px;
+  }
+  .generate {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
   .filters {
     display: flex;

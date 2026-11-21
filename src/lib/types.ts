@@ -32,6 +32,21 @@ export interface Appearance {
   shell?: string
 }
 
+export type AiProvider = 'anthropic' | 'openai'
+
+export interface AiSettings {
+  provider: AiProvider
+  model: string
+  baseUrl: string
+  /** null = the provider's default. */
+  temperature: number | null
+}
+
+export interface AiKeyStatus {
+  anthropic: boolean
+  openai: boolean
+}
+
 export interface Config {
   exercisesFolder: string
   language: Language
@@ -39,10 +54,11 @@ export interface Config {
   javaHome?: string
   nodePath?: string
   appearance: Appearance
+  ai: AiSettings
 }
 
 export interface AppErrorPayload {
-  kind: 'io' | 'config' | 'validation'
+  kind: 'io' | 'config' | 'validation' | 'cancelled'
   message: string
 }
 
@@ -154,4 +170,52 @@ export interface PtySessionInfo {
   shell: string
   /** Display path, "~/…" when under the home folder. */
   cwd: string
+}
+
+// AI generation (ai/generate.rs). `exercise` keeps exercise.yaml's field names.
+export interface GenerateRequest {
+  topic: string
+  difficulty: Difficulty
+  description?: string
+}
+
+export type GenerationStage = 'requesting' | 'validating' | 'running_reference'
+
+export type GenerationEvent =
+  | { kind: 'text'; text: string }
+  | { kind: 'stage'; stage: GenerationStage }
+
+export interface ReferenceCode {
+  language: Language
+  code: string
+}
+
+export interface TestCase {
+  input: unknown[]
+  expected: unknown
+  visible: boolean
+}
+
+export interface ExerciseFile {
+  version: 1
+  title: string
+  topic: string
+  difficulty: Difficulty
+  statement: string
+  function: { name: string; parameters: { name: string; type: string }[]; returns: string }
+  time_limit_ms: number | null
+  templates: { java: string | null; typescript: string | null } | null
+  cases: TestCase[]
+}
+
+export interface ExerciseDraft {
+  exercise: ExerciseFile
+  reference: ReferenceCode
+  discarded: string[]
+}
+
+export interface CasesDraft {
+  cases: TestCase[]
+  reference: ReferenceCode | null
+  discarded: string[]
 }

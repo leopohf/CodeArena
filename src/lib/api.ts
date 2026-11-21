@@ -1,11 +1,18 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import type {
+  AiKeyStatus,
+  AiProvider,
+  AiSettings,
+  CasesDraft,
   Config,
   EnvironmentStatus,
   EnvironmentTool,
+  ExerciseDraft,
   ExerciseDetail,
   ExerciseSummary,
   ExportFormat,
+  GenerateRequest,
+  GenerationEvent,
   Language,
   MonoFont,
   Progress,
@@ -150,4 +157,55 @@ export function ackPty(session: number, bytes: number): Promise<void> {
 
 export function killPty(session: number): Promise<void> {
   return invoke('pty_kill', { session })
+}
+
+// AI provider settings. The key only travels frontend -> backend, never back.
+export function aiKeySet(provider: AiProvider, key: string): Promise<void> {
+  return invoke('ai_key_set', { provider, key })
+}
+
+export function aiKeyDelete(provider: AiProvider): Promise<void> {
+  return invoke('ai_key_delete', { provider })
+}
+
+export function aiKeyStatus(): Promise<AiKeyStatus> {
+  return invoke('ai_key_status')
+}
+
+export function setAiConfig(ai: AiSettings): Promise<Config> {
+  return invoke('config_set_ai', { ai })
+}
+
+export function aiTestConnection(): Promise<string> {
+  return invoke('ai_test_connection')
+}
+
+// AI generation. Progress arrives on a channel; the promise resolves with the draft.
+export function generateExercise(
+  generation: number,
+  request: GenerateRequest,
+  onEvent: (event: GenerationEvent) => void,
+): Promise<ExerciseDraft> {
+  return invoke('ai_generate_exercise', { generation, request, onEvent: new Channel(onEvent) })
+}
+
+export function generateCases(
+  generation: number,
+  id: string,
+  count: number,
+  onEvent: (event: GenerationEvent) => void,
+): Promise<CasesDraft> {
+  return invoke('ai_generate_cases', { generation, id, count, onEvent: new Channel(onEvent) })
+}
+
+export function aiCancel(generation: number): Promise<void> {
+  return invoke('ai_cancel', { generation })
+}
+
+export function createExercise(draft: ExerciseDraft): Promise<string> {
+  return invoke('exercise_create', { draft })
+}
+
+export function addCases(id: string, draft: CasesDraft): Promise<void> {
+  return invoke('exercise_add_cases', { id, draft })
 }

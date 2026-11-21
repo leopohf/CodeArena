@@ -1,3 +1,4 @@
+mod ai;
 mod blocking;
 mod config;
 mod environment;
@@ -31,6 +32,14 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ai::cancel::ai_cancel,
+            ai::commands::ai_generate_cases,
+            ai::commands::ai_generate_exercise,
+            ai::commands::ai_key_delete,
+            ai::commands::ai_key_set,
+            ai::commands::ai_key_status,
+            ai::commands::ai_test_connection,
+            ai::commands::config_set_ai,
             config::commands::config_get,
             config::commands::config_clear_shell,
             config::commands::config_clear_tool_path,
@@ -45,6 +54,8 @@ pub fn run() {
             environment::commands::environment_status,
             execution::commands::solution_cancel,
             execution::commands::solution_run,
+            exercises::commands::exercise_add_cases,
+            exercises::commands::exercise_create,
             exercises::commands::exercise_get,
             exercises::commands::exercises_list,
             exercises::commands::solution_read,
@@ -102,6 +113,10 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         &paths.app_data_dir()?,
     )));
     app.manage(PtyManager::default());
+    app.manage(crate::ai::cancel::Generations::default());
+    app.manage::<std::sync::Arc<dyn crate::ai::secrets::SecretStore>>(std::sync::Arc::new(
+        crate::ai::secrets::KeyringStore,
+    ));
     app.manage(std::sync::Arc::new(
         crate::execution::commands::RunRegistry::default(),
     ));

@@ -10,7 +10,7 @@
   import ExerciseList from './screens/ExerciseList.svelte'
   import ProgressScreen from './screens/ProgressScreen.svelte'
 
-  type View = { name: 'list' } | { name: 'progress' } | { name: 'exercise'; id: string }
+  type View = { name: 'list' } | { name: 'progress' } | { name: 'exercise'; id: string } | { name: 'generate' }
 
   let { initialConfig }: { initialConfig: Config | null } = $props()
   // svelte-ignore state_referenced_locally
@@ -20,6 +20,8 @@
   let settings = $state<SettingsSection | null>(null)
   // Bumped when the exercises folder changes, to load the list again.
   let listVersion = $state(0)
+  // Bumped when Settings closes, so the AI screens check the provider again.
+  let settingsClosed = $state(0)
   let banner = $state<string | null>(null)
   let bannerDismissed = $state(false)
 
@@ -34,6 +36,7 @@
 
   function closeSettings() {
     settings = null
+    settingsClosed += 1
     checkEnvironment()
   }
 
@@ -56,6 +59,7 @@
 
   // Loaded on demand: CodeMirror, marked and DOMPurify stay out of the startup bundle.
   const loadExerciseScreen = () => import('./screens/ExerciseScreen.svelte')
+  const loadGenerateScreen = () => import('./screens/GenerateExerciseScreen.svelte')
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -72,6 +76,7 @@
         <ExerciseList
           onopen={(id) => (view = { name: 'exercise', id })}
           banner={bannerDismissed ? null : banner}
+          ongenerate={() => (view = { name: 'generate' })}
           onconfigure={() => (settings = 'environment')}
           ondismiss={() => (bannerDismissed = true)}
         />
@@ -79,10 +84,29 @@
     {:else}
       <ProgressScreen onopen={(id) => (view = { name: 'exercise', id })} />
     {/if}
+  {:else if view.name === 'generate'}
+    {#await loadGenerateScreen() then { default: GenerateExerciseScreen }}
+      <GenerateExerciseScreen
+        onback={() => (view = { name: 'list' })}
+        onopen={(id) => (view = { name: 'exercise', id })}
+        onsettings={() => (settings = 'ai')}
+        refresh={settingsClosed}
+      />
+    {:catch}
+      <div class="load-error" role="alert">
+        <p>No se pudo cargar la pantalla de generación.</p>
+        <button type="button" onclick={() => (view = { name: 'list' })}>Volver a Ejercicios</button>
+      </div>
+    {/await}
   {:else}
     {#await loadExerciseScreen() then { default: ExerciseScreen }}
       {#key view.id}
-        <ExerciseScreen id={view.id} onback={() => (view = { name: 'list' })} />
+        <ExerciseScreen
+          id={view.id}
+          onback={() => (view = { name: 'list' })}
+          onsettings={() => (settings = 'ai')}
+          refresh={settingsClosed}
+        />
       {/key}
     {:catch}
       <div class="load-error" role="alert">
