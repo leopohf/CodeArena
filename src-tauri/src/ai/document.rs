@@ -37,7 +37,10 @@ pub fn extract_json(text: &str) -> Option<&str> {
     if let Some(start) = text.find("```json") {
         let body = &text[start + "```json".len()..];
         if let Some(end) = body.find("```") {
-            return Some(body[..end].trim());
+            let fenced = body[..end].trim();
+            if serde_json::from_str::<Value>(fenced).is_ok() {
+                return Some(fenced);
+            }
         }
     }
     first_balanced_object(text)
@@ -174,6 +177,13 @@ mod tests {
         );
         assert_eq!(extract_json("{\"a\": \"cortado"), None);
         assert_eq!(extract_json("sin json"), None);
+    }
+
+    #[test]
+    fn extract_json_recovers_fence_whose_statement_has_a_code_block() {
+        let inner = r#"{"statement":"Ejemplo:\n```java\nf(1)\n```\nfin","b":1}"#;
+        let text = format!("Aquí va:\n```json\n{inner}\n```\n");
+        assert_eq!(extract_json(&text), Some(inner));
     }
 
     #[test]
