@@ -1,7 +1,7 @@
 //! Running the AI's reference solution over generated inputs: the values it
 //! returns become the cases' `expected` (the AI never writes them).
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::Value;
 
@@ -32,63 +32,86 @@ pub fn evaluate(
     code: &str,
     inputs: &[Vec<Value>],
     overrides: &ToolOverrides,
+    cancel: &AtomicBool,
 ) -> AppResult<Vec<ReferenceOutcome>> {
     let returns: DataType = function.returns.parse().map_err(AppError::Validation)?;
     if inputs.is_empty() {
         return Ok(Vec::new());
     }
-    let lines = match run_harness(
-        function,
-        language,
-        Role::Reference,
-        code,
-        &inputs_json(inputs),
-        inputs.len(),
-        time_limit_ms,
-        overrides,
-        &AtomicBool::new(false),
-    )? {
-        Harness::Ran { lines, .. } => lines,
-        Harness::NotRun(NotRun::CompileTimeout) => {
-            return Err(AppError::Validation(
-                "La compilación de la solución de referencia tardó demasiado.".to_string(),
-            ))
+    let mut outcomes: Vec<Option<ReferenceOutcome>> = vec![None; inputs.len()];
+    // A stuck input gets the process killed, so the rest runs again after it:
+    // at most one extra run per stuck input.
+    let mut start = 0;
+    while start < inputs.len() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(AppError::Cancelled);
         }
-        Harness::NotRun(NotRun::Compile(output)) => {
-            return Err(AppError::Validation(output.trim().to_string()))
-        }
-        Harness::NotRun(NotRun::Load(message)) => return Err(AppError::Validation(message)),
-    };
-
-    // The harness reports the raw value (or error) of each input it finished.
-    let mut reports: Vec<Option<Value>> = vec![None; inputs.len()];
-    for line in lines.lines() {
-        let Ok(v) = serde_json::from_str::<Value>(line) else {
-            continue;
+        let rest = &inputs[start..];
+        let (lines, process) = match run_harness(
+            function,
+            language,
+            Role::Reference,
+            code,
+            &inputs_json(rest),
+            rest.len(),
+            time_limit_ms,
+            overrides,
+            cancel,
+        )? {
+            Harness::Ran { lines, process } => (lines, process),
+            Harness::NotRun(NotRun::CompileTimeout) => {
+                return Err(AppError::Validation(
+                    "La compilación de la solución de referencia tardó demasiado.".to_string(),
+                ))
+            }
+            Harness::NotRun(NotRun::Compile(output)) => {
+                return Err(AppError::Validation(output.trim().to_string()))
+            }
+            Harness::NotRun(NotRun::Load(message)) => return Err(AppError::Validation(message)),
         };
-        let index = v.get("case").and_then(Value::as_u64).map(|i| i as usize);
-        if let Some(slot) = index.and_then(|i| reports.get_mut(i)) {
-            *slot = Some(v);
+
+        // The harness reports the raw value (or error) of each input it finished.
+        let mut reports: Vec<Option<Value>> = vec![None; rest.len()];
+        for line in lines.lines() {
+            let Ok(v) = serde_json::from_str::<Value>(line) else {
+                continue;
+            };
+            let index = v.get("case").and_then(Value::as_u64).map(|i| i as usize);
+            if let Some(slot) = index.and_then(|i| reports.get_mut(i)) {
+                *slot = Some(v);
+            }
+        }
+        let mut stuck = None;
+        for (i, report) in reports.into_iter().enumerate() {
+            let number = start + i + 1;
+            outcomes[start + i] = Some(match report {
+                Some(report) => outcome(number, &report, &returns, time_limit_ms),
+                None if process.timed_out => {
+                    // Only the first missing input was running; the later ones
+                    // never started and are retried.
+                    if stuck.is_none() {
+                        stuck = Some(start + i);
+                        ReferenceOutcome::Discarded(format!("Entrada {number}: tiempo excedido"))
+                    } else {
+                        outcomes[start + i] = None;
+                        continue;
+                    }
+                }
+                None => ReferenceOutcome::Discarded(format!(
+                    "Entrada {number}: el programa terminó inesperadamente"
+                )),
+            });
+        }
+        match stuck {
+            Some(k) => start = k + 1,
+            None => break,
         }
     }
-    Ok(reports
-        .into_iter()
-        .enumerate()
-        .map(|(i, report)| outcome(i + 1, report, &returns, time_limit_ms))
-        .collect())
+    Ok(outcomes.into_iter().flatten().collect())
 }
 
-fn outcome(
-    number: usize,
-    report: Option<Value>,
-    returns: &DataType,
-    limit_ms: u64,
-) -> ReferenceOutcome {
+fn outcome(number: usize, report: &Value, returns: &DataType, limit_ms: u64) -> ReferenceOutcome {
     let timeout = || ReferenceOutcome::Discarded(format!("Entrada {number}: tiempo excedido"));
-    // Never finished: killed by the watchdog or the program ended early.
-    let Some(report) = report else {
-        return timeout();
-    };
     if let Some(error) = report.get("error").and_then(Value::as_str) {
         return ReferenceOutcome::Discarded(format!(
             "Entrada {number}: la solución de referencia lanzó un error: {error}"
@@ -155,6 +178,7 @@ mod tests {
             &code,
             &inputs(),
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         )
     }
 
@@ -192,11 +216,46 @@ mod tests {
             out[1],
             ReferenceOutcome::Discarded("Entrada 2: tiempo excedido".into())
         );
-        // Inputs after the stuck one never ran: they are discarded too.
+        assert_eq!(out[2], ReferenceOutcome::Value(json!(3)));
+    }
+
+    #[test]
+    fn first_input_looping_keeps_the_rest() {
+        let Some(_t) = toolchain() else { return };
+        let out = ts("int", "while (n === 1) {} return n;", 300).unwrap();
         assert_eq!(
-            out[2],
-            ReferenceOutcome::Discarded("Entrada 3: tiempo excedido".into())
+            out[0],
+            ReferenceOutcome::Discarded("Entrada 1: tiempo excedido".into())
         );
+        assert_eq!(out[1], ReferenceOutcome::Value(json!(2)));
+        assert_eq!(out[2], ReferenceOutcome::Value(json!(3)));
+    }
+
+    #[test]
+    fn process_exit_is_reported_as_unexpected_end() {
+        let Some(_t) = toolchain() else { return };
+        let out = ts("int", "if (n === 2) process.exit(0); return n;", 1000).unwrap();
+        assert_eq!(out[0], ReferenceOutcome::Value(json!(1)));
+        assert_eq!(
+            out[1],
+            ReferenceOutcome::Discarded("Entrada 2: el programa terminó inesperadamente".into())
+        );
+    }
+
+    #[test]
+    fn cancelled_before_the_call_is_cancelled() {
+        let Some(_t) = toolchain() else { return };
+        let cancel = AtomicBool::new(true);
+        let r = evaluate(
+            &spec("int"),
+            1000,
+            Language::Typescript,
+            "export function f(n: number): number { return n; }\n",
+            &inputs(),
+            &ToolOverrides::default(),
+            &cancel,
+        );
+        assert!(matches!(r, Err(AppError::Cancelled)), "{r:?}");
     }
 
     #[test]
@@ -224,6 +283,7 @@ mod tests {
             code,
             &inputs(),
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         )
         .unwrap();
         assert_eq!(
@@ -243,6 +303,7 @@ mod tests {
             code,
             &inputs(),
             &ToolOverrides::default(),
+            &AtomicBool::new(false),
         )
         .unwrap_err();
         assert!(err.to_string().contains("Reference.java:2"), "{err}");
