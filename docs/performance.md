@@ -13,7 +13,7 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 | 2026-11-19 | 5 — terminal | macOS x86_64 | 4.7 MB | 5.0 MB | 81–85 MB on the exercise screen · 98–105 MB with one terminal open | — |
 | 2026-11-20 | 7 — environment | macOS x86_64 | 5.0 MB | 5.3 MB | 69–74 MB on the list (environment detection runs after the first paint) | — |
 | 2026-11-20 | 9 — polish | macOS x86_64 | 5.1 MB | 5.2 MB | 73–77 MB on the list · 92 MB on an exercise · 108–112 MB with one terminal open (dark and light alike; a build without the Unicode 11 addon measured 120 MB, so builds vary by about ±10 MB) | 0.65–0.91 s (first launch after a build: 1.74 s) |
-| 2026-11-21 | 8 — AI clients | macOS x86_64 | 6.4 MB (`cargo build --release`; reqwest + rustls/aws-lc-rs, keyring) | — | — | — |
+| 2026-11-21 | 8 — AI clients | macOS x86_64 | 5.8 MB (`cargo build --release`; reqwest + rustls with ring, keyring) | — | — | — |
 
 ### How it is measured
 
