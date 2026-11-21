@@ -1,0 +1,5 @@
+//! AI-assisted exercise generation. Each user connects their own provider.
+
+pub mod commands;
+pub mod secrets;
+pub mod settings;

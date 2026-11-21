@@ -1,3 +1,4 @@
+mod ai;
 mod blocking;
 mod config;
 mod environment;
@@ -31,6 +32,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ai::commands::ai_key_delete,
+            ai::commands::ai_key_set,
+            ai::commands::ai_key_status,
+            ai::commands::config_set_ai,
             config::commands::config_get,
             config::commands::config_clear_shell,
             config::commands::config_clear_tool_path,
@@ -102,6 +107,9 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         &paths.app_data_dir()?,
     )));
     app.manage(PtyManager::default());
+    app.manage::<std::sync::Arc<dyn crate::ai::secrets::SecretStore>>(std::sync::Arc::new(
+        crate::ai::secrets::KeyringStore,
+    ));
     app.manage(std::sync::Arc::new(
         crate::execution::commands::RunRegistry::default(),
     ));

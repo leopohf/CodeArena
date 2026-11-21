@@ -34,6 +34,9 @@ pub struct Config {
     pub node_path: Option<PathBuf>,
     #[serde(default)]
     pub appearance: appearance::Appearance,
+    /// AI provider settings; the API key is in the system keychain, not here.
+    #[serde(default)]
+    pub ai: crate::ai::settings::AiConfig,
 }
 
 pub const MAX_NAME_CHARS: usize = 60;
