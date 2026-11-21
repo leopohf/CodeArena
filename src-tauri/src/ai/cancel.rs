@@ -1,4 +1,5 @@
 //! Cancellation of running generations. The frontend numbers each one.
+#![allow(dead_code)] // `stream` is wired into the generation commands in a later task
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -95,9 +96,11 @@ mod tests {
         tokio::time::timeout(Duration::from_millis(100), a.cancelled())
             .await
             .unwrap();
-        assert!(tokio::time::timeout(Duration::from_millis(50), b.cancelled())
-            .await
-            .is_err());
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), b.cancelled())
+                .await
+                .is_err()
+        );
         g.finish(1);
         g.cancel(1); // unknown generation: no-op
     }

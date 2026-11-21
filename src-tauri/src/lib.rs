@@ -36,6 +36,7 @@ pub fn run() {
             ai::commands::ai_key_delete,
             ai::commands::ai_key_set,
             ai::commands::ai_key_status,
+            ai::commands::ai_test_connection,
             ai::commands::config_set_ai,
             config::commands::config_get,
             config::commands::config_clear_shell,

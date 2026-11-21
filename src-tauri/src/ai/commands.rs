@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::State;
 
+use super::provider::test_connection;
 use super::secrets::{validate_key, SecretStore};
 use super::settings::{validate_ai, AiConfig, Provider};
 use crate::blocking::run_blocking;
@@ -60,6 +61,19 @@ pub async fn config_set_ai(state: State<'_, AppState>, ai: AiConfig) -> AppResul
     let saved = config.clone();
     run_blocking(move || save(&dir, &saved)).await?;
     Ok(config)
+}
+
+/// Checks the saved settings and key against the provider (no tokens spent).
+#[tauri::command]
+pub async fn ai_test_connection(
+    state: State<'_, AppState>,
+    store: State<'_, Arc<dyn SecretStore>>,
+) -> AppResult<String> {
+    let ai = state.config().ai;
+    let store = store.inner().clone();
+    let account = ai.provider.id();
+    let key = run_blocking(move || store.get(account)).await?;
+    test_connection(&ai, key).await
 }
 
 #[cfg(test)]

@@ -1,4 +1,5 @@
 //! Streaming HTTP clients shared by both providers.
+#![allow(dead_code)] // `stream` is wired into the generation commands in a later task
 
 use std::future::Future;
 use std::time::Duration;
@@ -142,6 +143,66 @@ impl Mapper {
             Mapper::OpenAi(m) => m.item(e),
         }
     }
+}
+
+/// Checks the settings without spending tokens: asks the provider for its
+/// model list (or for the one model, on Anthropic).
+pub async fn test_connection(c: &AiConfig, key: Option<String>) -> AppResult<String> {
+    let client = reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .timeout(CONNECT_TIMEOUT)
+        .build()
+        .map_err(|_| fail("No se pudo preparar la conexión con la IA."))?;
+    let req = match c.provider {
+        Provider::Anthropic => {
+            let key = key
+                .as_deref()
+                .ok_or_else(|| fail("Configura tu API key en Ajustes › IA."))?;
+            client
+                .get(format!("{}/v1/models/{}", c.base_url, c.model))
+                .header("x-api-key", key)
+                .header("anthropic-version", anthropic::VERSION)
+        }
+        Provider::Openai => {
+            if c.model.trim().is_empty() {
+                return Err(fail("Indica el modelo."));
+            }
+            let r = client.get(format!("{}/models", c.base_url));
+            match key.as_deref() {
+                Some(k) => r.bearer_auth(k),
+                None => r,
+            }
+        }
+    };
+    let resp = req.send().await.map_err(|_| connect_error(c))?;
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    let body = redact(&body, key.as_deref());
+    eprintln!("ai: connection test answered {status}");
+    if !status.is_success() {
+        return Err(AppError::Validation(http_error_message(
+            c.provider,
+            status.as_u16(),
+            &body,
+        )));
+    }
+    if c.provider == Provider::Openai {
+        let listed = serde_json::from_str::<Value>(&body)
+            .ok()
+            .and_then(|v| {
+                v["data"]
+                    .as_array()
+                    .map(|a| a.iter().any(|m| m["id"].as_str() == Some(c.model.as_str())))
+            })
+            .unwrap_or(false);
+        if !listed {
+            return Ok(format!(
+                "Conectado, pero el servidor no lista el modelo «{}».",
+                c.model
+            ));
+        }
+    }
+    Ok(format!("Conexión correcta. Modelo {} disponible.", c.model))
 }
 
 /// Streams the model's answer, calling `on_text` for each piece, and returns
@@ -319,7 +380,10 @@ mod tests {
         assert_eq!(b["model"], "claude-opus-5-5");
         assert_eq!(b["output_config"]["effort"], "medium");
         assert_eq!(b["output_config"]["format"]["type"], "json_schema");
-        assert_eq!(b["output_config"]["format"]["schema"], json!({"type":"object"}));
+        assert_eq!(
+            b["output_config"]["format"]["schema"],
+            json!({"type":"object"})
+        );
         assert_eq!(b["messages"][0]["content"], "usr");
         assert_eq!(b["system"], "sys");
     }
@@ -348,25 +412,43 @@ mod tests {
             assert_eq!(m(s, ""), "El servicio de IA no está disponible ahora.");
         }
         assert_eq!(m(418, ""), "Error del proveedor (418)");
-        let with = m(401, r#"{"type":"error","error":{"type":"x","message":"invalid x-api-key"}}"#);
+        let with = m(
+            401,
+            r#"{"type":"error","error":{"type":"x","message":"invalid x-api-key"}}"#,
+        );
         assert!(with.starts_with("La API key no es válida o no tiene permiso."));
         assert!(with.ends_with("invalid x-api-key"));
         let long = format!(r#"{{"error":{{"message":"{}"}}}}"#, "a".repeat(1000));
-        assert!(http_error_message(Provider::Openai, 400, &long).chars().count() < 360);
+        assert!(
+            http_error_message(Provider::Openai, 400, &long)
+                .chars()
+                .count()
+                < 360
+        );
         assert_eq!(m(400, "<html>nope</html>"), "Error del proveedor (400)");
     }
 
     #[tokio::test]
     async fn provider_streams_text() {
-        let mut pieces = vec![sse_head(), anthropic_delta("Hola"), anthropic_delta(", mundo")];
-        pieces.push(chunk("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"));
+        let mut pieces = vec![
+            sse_head(),
+            anthropic_delta("Hola"),
+            anthropic_delta(", mundo"),
+        ];
+        pieces.push(chunk(
+            "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+        ));
         pieces.push("0\r\n\r\n".into());
         let (url, req) = serve(pieces, false).await;
         let mut seen = Vec::new();
         let cancel = CancelToken::default();
-        let out = stream(&cfg(&url), Some("sk-ant-SECRET".into()), &prompt(), &cancel, |t| {
-            seen.push(t.to_string())
-        })
+        let out = stream(
+            &cfg(&url),
+            Some("sk-ant-SECRET".into()),
+            &prompt(),
+            &cancel,
+            |t| seen.push(t.to_string()),
+        )
         .await
         .unwrap();
         assert_eq!(out, "Hola, mundo");
@@ -381,7 +463,10 @@ mod tests {
     #[tokio::test]
     async fn provider_reports_401_without_the_key() {
         let (url, _) = serve(
-            plain("401 Unauthorized", r#"{"error":{"message":"bad key sk-ant-SECRET"}}"#),
+            plain(
+                "401 Unauthorized",
+                r#"{"error":{"message":"bad key sk-ant-SECRET"}}"#,
+            ),
             false,
         )
         .await;
@@ -405,18 +490,32 @@ mod tests {
             "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
         );
         let (url, _) = serve(vec![sse_head(), md, "0\r\n\r\n".into()], false).await;
-        let err = stream(&cfg(&url), Some("k".into()), &prompt(), &CancelToken::default(), |_| {})
-            .await
-            .unwrap_err();
-        assert!(err.to_string().starts_with("La respuesta de la IA está incompleta"));
+        let err = stream(
+            &cfg(&url),
+            Some("k".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        assert!(err
+            .to_string()
+            .starts_with("La respuesta de la IA está incompleta"));
 
         let refusal = chunk(
             "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"}}\n\ndata: {\"type\":\"message_stop\"}\n\n",
         );
         let (url, _) = serve(vec![sse_head(), refusal, "0\r\n\r\n".into()], false).await;
-        let err = stream(&cfg(&url), Some("k".into()), &prompt(), &CancelToken::default(), |_| {})
-            .await
-            .unwrap_err();
+        let err = stream(
+            &cfg(&url),
+            Some("k".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.to_string(), "La IA rechazó la solicitud.");
     }
 
@@ -425,9 +524,15 @@ mod tests {
         let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
         drop(l);
-        let err = stream(&cfg(&url), Some("k".into()), &prompt(), &CancelToken::default(), |_| {})
-            .await
-            .unwrap_err();
+        let err = stream(
+            &cfg(&url),
+            Some("k".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.to_string(), "No se pudo conectar con 127.0.0.1.");
     }
 
@@ -495,13 +600,22 @@ mod tests {
                 "0\r\n\r\n".into(),
             ];
             let (url, req) = serve(pieces, false).await;
-            let out = stream(&openai_cfg(&url), key.clone(), &prompt(), &CancelToken::default(), |_| {})
-                .await
-                .unwrap();
+            let out = stream(
+                &openai_cfg(&url),
+                key.clone(),
+                &prompt(),
+                &CancelToken::default(),
+                |_| {},
+            )
+            .await
+            .unwrap();
             assert_eq!(out, "Hola mundo");
             let req = req.await.unwrap().to_lowercase();
             assert!(req.starts_with("post /v1/chat/completions "));
-            assert_eq!(req.contains("authorization: bearer sk-secret"), key.is_some());
+            assert_eq!(
+                req.contains("authorization: bearer sk-secret"),
+                key.is_some()
+            );
             assert!(!req.contains("x-api-key"));
         }
     }
@@ -510,25 +624,120 @@ mod tests {
     async fn openai_error_payload_and_length_are_errors() {
         let err_ev = chunk("data: {\"error\":{\"message\":\"modelo caído\"}}\n\n");
         let (url, _) = serve(vec![sse_head(), err_ev, "0\r\n\r\n".into()], false).await;
-        let err = stream(&openai_cfg(&url), None, &prompt(), &CancelToken::default(), |_| {})
-            .await
-            .unwrap_err();
+        let err = stream(
+            &openai_cfg(&url),
+            None,
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.to_string(), "modelo caído");
 
-        let len = chunk("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n");
+        let len = chunk(
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n",
+        );
         let (url, _) = serve(vec![sse_head(), len, "0\r\n\r\n".into()], false).await;
-        let err = stream(&openai_cfg(&url), None, &prompt(), &CancelToken::default(), |_| {})
-            .await
-            .unwrap_err();
-        assert!(err.to_string().starts_with("La respuesta de la IA está incompleta"));
+        let err = stream(
+            &openai_cfg(&url),
+            None,
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        assert!(err
+            .to_string()
+            .starts_with("La respuesta de la IA está incompleta"));
     }
 
     #[tokio::test]
     async fn openai_stream_without_done_still_returns_the_text() {
-        let (url, _) = serve(vec![sse_head(), openai_delta("{}"), "0\r\n\r\n".into()], false).await;
-        let out = stream(&openai_cfg(&url), None, &prompt(), &CancelToken::default(), |_| {})
+        let (url, _) = serve(
+            vec![sse_head(), openai_delta("{}"), "0\r\n\r\n".into()],
+            false,
+        )
+        .await;
+        let out = stream(
+            &openai_cfg(&url),
+            None,
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap();
+        assert_eq!(out, "{}");
+    }
+
+    #[tokio::test]
+    async fn connection_test_ok_anthropic() {
+        let (url, req) = serve(plain("200 OK", r#"{"id":"claude-opus-5-5"}"#), false).await;
+        let msg = test_connection(&cfg(&url), Some("sk-ant-SECRET".into()))
             .await
             .unwrap();
-        assert_eq!(out, "{}");
+        assert_eq!(msg, "Conexión correcta. Modelo claude-opus-5-5 disponible.");
+        let req = req.await.unwrap().to_lowercase();
+        assert!(req.starts_with("get /v1/models/claude-opus-5-5 "));
+        assert!(req.contains("x-api-key: sk-ant-secret"));
+        assert!(req.contains("anthropic-version: 2026-10-21"));
+        assert!(!req.contains("anthropic-beta"));
+    }
+
+    #[tokio::test]
+    async fn connection_test_without_key_does_not_call() {
+        let err = test_connection(&cfg("http://127.0.0.1:9"), None)
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), "Configura tu API key en Ajustes › IA.");
+        let mut c = openai_cfg("http://127.0.0.1:9");
+        c.model.clear();
+        let err = test_connection(&c, None).await.unwrap_err();
+        assert_eq!(err.to_string(), "Indica el modelo.");
+    }
+
+    #[tokio::test]
+    async fn connection_test_401_is_spanish_and_keyless() {
+        let (url, _) = serve(
+            plain(
+                "401 Unauthorized",
+                r#"{"error":{"message":"bad key sk-ant-SECRET"}}"#,
+            ),
+            false,
+        )
+        .await;
+        let err = test_connection(&cfg(&url), Some("sk-ant-SECRET".into()))
+            .await
+            .unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.starts_with("La API key no es válida"), "{msg}");
+        assert!(!msg.contains("SECRET"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn connection_test_openai_model_listed_and_not_listed() {
+        let body = r#"{"data":[{"id":"llama3.1:8b"},{"id":"other"}]}"#;
+        let (url, req) = serve(plain("200 OK", body), false).await;
+        let msg = test_connection(&openai_cfg(&url), None).await.unwrap();
+        assert_eq!(msg, "Conexión correcta. Modelo llama3.1:8b disponible.");
+        let req = req.await.unwrap().to_lowercase();
+        assert!(req.starts_with("get /v1/models "));
+        assert!(!req.contains("authorization"));
+
+        let (url, req) = serve(plain("200 OK", r#"{"data":[{"id":"other"}]}"#), false).await;
+        let msg = test_connection(&openai_cfg(&url), Some("k".into()))
+            .await
+            .unwrap();
+        assert_eq!(
+            msg,
+            "Conectado, pero el servidor no lista el modelo «llama3.1:8b»."
+        );
+        assert!(req
+            .await
+            .unwrap()
+            .to_lowercase()
+            .contains("authorization: bearer k"));
     }
 }
