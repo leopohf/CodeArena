@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::anthropic::{self, anthropic_body};
 use super::cancel::CancelToken;
+use super::openai::openai_body;
 use super::settings::{AiConfig, Provider};
 use super::sse::{SseEvent, SseParser};
 use super::stream::{AnthropicStream, OpenAiStream, StreamItem};
@@ -117,7 +118,15 @@ fn request(
             }
             Ok(r)
         }
-        Provider::Openai => Err(fail("Proveedor no disponible todavía.")),
+        Provider::Openai => {
+            let mut r = client
+                .post(format!("{}/chat/completions", c.base_url))
+                .json(&openai_body(c, p));
+            if let Some(k) = key {
+                r = r.bearer_auth(k);
+            }
+            Ok(r)
+        }
     }
 }
 
@@ -193,6 +202,10 @@ pub async fn stream(
                 StreamItem::Ignore => {}
             }
         }
+    }
+    // Many OpenAI-compatible servers just close the stream without `[DONE]`.
+    if matches!(mapper, Mapper::OpenAi(_)) && !full.is_empty() {
+        return Ok(full);
     }
     Err(fail("Se perdió la conexión con la IA."))
 }
@@ -434,5 +447,88 @@ mod tests {
         assert!(first);
         assert!(matches!(err, AppError::Cancelled));
         assert!(started.elapsed() < Duration::from_millis(500));
+    }
+
+    fn openai_cfg(url: &str) -> AiConfig {
+        AiConfig {
+            provider: Provider::Openai,
+            model: "llama3.1:8b".into(),
+            base_url: format!("{url}/v1"),
+            temperature: None,
+        }
+    }
+
+    fn openai_delta(t: &str) -> String {
+        chunk(&format!(
+            "data: {}\n\n",
+            json!({"choices":[{"index":0,"delta":{"content":t},"finish_reason":null}]})
+        ))
+    }
+
+    #[test]
+    fn openai_body_includes_temperature_when_set() {
+        let mut c = openai_cfg("http://127.0.0.1:1");
+        let b = openai_body(&c, &prompt());
+        assert!(b.get("temperature").is_none());
+        assert!(b.get("response_format").is_none());
+        assert_eq!(b["max_tokens"], 16000);
+        assert_eq!(b["stream"], true);
+        assert_eq!(b["messages"][0]["role"], "system");
+        assert_eq!(b["messages"][1]["role"], "user");
+        assert_eq!(b["messages"][1]["content"], "usr");
+        let sys = b["messages"][0]["content"].as_str().unwrap();
+        assert!(sys.starts_with("sys"));
+        assert!(sys.contains(r#"{"type":"object"}"#));
+        c.temperature = Some(0.2);
+        let t = openai_body(&c, &prompt())["temperature"].as_f64().unwrap();
+        assert!((t - 0.2).abs() < 1e-6);
+    }
+
+    #[tokio::test]
+    async fn openai_streams_text_with_and_without_a_key() {
+        for key in [Some("sk-SECRET".to_string()), None] {
+            let pieces = vec![
+                sse_head(),
+                openai_delta("Hola"),
+                openai_delta(" mundo"),
+                chunk("data: [DONE]\n\n"),
+                "0\r\n\r\n".into(),
+            ];
+            let (url, req) = serve(pieces, false).await;
+            let out = stream(&openai_cfg(&url), key.clone(), &prompt(), &CancelToken::default(), |_| {})
+                .await
+                .unwrap();
+            assert_eq!(out, "Hola mundo");
+            let req = req.await.unwrap().to_lowercase();
+            assert!(req.starts_with("post /v1/chat/completions "));
+            assert_eq!(req.contains("authorization: bearer sk-secret"), key.is_some());
+            assert!(!req.contains("x-api-key"));
+        }
+    }
+
+    #[tokio::test]
+    async fn openai_error_payload_and_length_are_errors() {
+        let err_ev = chunk("data: {\"error\":{\"message\":\"modelo caído\"}}\n\n");
+        let (url, _) = serve(vec![sse_head(), err_ev, "0\r\n\r\n".into()], false).await;
+        let err = stream(&openai_cfg(&url), None, &prompt(), &CancelToken::default(), |_| {})
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), "modelo caído");
+
+        let len = chunk("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n");
+        let (url, _) = serve(vec![sse_head(), len, "0\r\n\r\n".into()], false).await;
+        let err = stream(&openai_cfg(&url), None, &prompt(), &CancelToken::default(), |_| {})
+            .await
+            .unwrap_err();
+        assert!(err.to_string().starts_with("La respuesta de la IA está incompleta"));
+    }
+
+    #[tokio::test]
+    async fn openai_stream_without_done_still_returns_the_text() {
+        let (url, _) = serve(vec![sse_head(), openai_delta("{}"), "0\r\n\r\n".into()], false).await;
+        let out = stream(&openai_cfg(&url), None, &prompt(), &CancelToken::default(), |_| {})
+            .await
+            .unwrap();
+        assert_eq!(out, "{}");
     }
 }

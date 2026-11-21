@@ -3,6 +3,7 @@
 pub mod anthropic;
 pub mod cancel;
 pub mod commands;
+pub mod openai;
 pub mod provider;
 pub mod secrets;
 pub mod settings;

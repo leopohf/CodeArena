@@ -79,6 +79,14 @@ impl OpenAiStream {
         let Ok(v) = serde_json::from_str::<Value>(&e.data) else {
             return StreamItem::Ignore;
         };
+        if let Some(err) = v.get("error") {
+            return StreamItem::Error(
+                err["message"]
+                    .as_str()
+                    .unwrap_or("Error del proveedor de IA.")
+                    .to_string(),
+            );
+        }
         let choice = &v["choices"][0];
         if choice["finish_reason"].as_str() == Some("length") {
             self.truncated = true;
@@ -158,6 +166,18 @@ mod tests {
         let stop = r#"{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"#;
         assert_eq!(s.item(&e(stop)), StreamItem::Ignore);
         assert_eq!(s.item(&e("[DONE]")), StreamItem::Done { truncated: false });
+    }
+
+    #[test]
+    fn openai_error_payload_is_error() {
+        let mut s = OpenAiStream::default();
+        let d = r#"{"error":{"message":"modelo caído","type":"server_error"}}"#;
+        assert_eq!(s.item(&e(d)), StreamItem::Error("modelo caído".into()));
+        let bare = r#"{"error":{}}"#;
+        assert_eq!(
+            s.item(&e(bare)),
+            StreamItem::Error("Error del proveedor de IA.".into())
+        );
     }
 
     #[test]
