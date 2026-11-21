@@ -1,0 +1,438 @@
+//! Streaming HTTP clients shared by both providers.
+
+use std::future::Future;
+use std::time::Duration;
+
+use futures_util::StreamExt;
+use serde_json::Value;
+
+use super::anthropic::{self, anthropic_body};
+use super::cancel::CancelToken;
+use super::settings::{AiConfig, Provider};
+use super::sse::{SseEvent, SseParser};
+use super::stream::{AnthropicStream, OpenAiStream, StreamItem};
+use crate::error::{AppError, AppResult};
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// Longest silence tolerated while a response is streaming.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
+const MAX_DETAIL: usize = 300;
+
+pub struct Prompt {
+    pub system: String,
+    pub user: String,
+    pub schema: Value,
+}
+
+fn fail(msg: &str) -> AppError {
+    AppError::Validation(msg.to_string())
+}
+
+/// The provider's own `error.message`, if the body has one.
+fn provider_detail(provider: Provider, body: &str) -> Option<String> {
+    let v: Value = serde_json::from_str(body).ok()?;
+    let msg = v["error"]["message"]
+        .as_str()
+        .or_else(|| v["error"].as_str())
+        .or_else(|| match provider {
+            Provider::Openai => v["message"].as_str(),
+            Provider::Anthropic => None,
+        })?
+        .trim();
+    (!msg.is_empty()).then(|| msg.chars().take(MAX_DETAIL).collect())
+}
+
+/// Spanish message for a failed HTTP status. Built only from the status and
+/// the response body, never from the request.
+pub fn http_error_message(provider: Provider, status: u16, body: &str) -> String {
+    let base = match status {
+        401 | 403 => "La API key no es válida o no tiene permiso.".to_string(),
+        404 => "No se encontró el modelo o la URL base.".to_string(),
+        429 => "Has alcanzado el límite de uso del proveedor. Espera un momento.".to_string(),
+        500..=599 => "El servicio de IA no está disponible ahora.".to_string(),
+        _ => format!("Error del proveedor ({status})"),
+    };
+    match provider_detail(provider, body) {
+        Some(d) => format!("{base} {d}"),
+        None => base,
+    }
+}
+
+/// An error body that echoes the key (some servers print a masked copy) must
+/// not reach the user.
+pub(super) fn redact(body: &str, key: Option<&str>) -> String {
+    match key {
+        Some(k) if !k.is_empty() => body.replace(k, "[clave]"),
+        _ => body.to_string(),
+    }
+}
+
+pub(super) fn host_of(url: &str) -> String {
+    reqwest::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_string))
+        .unwrap_or_else(|| "el servidor".to_string())
+}
+
+pub(super) fn connect_error(c: &AiConfig) -> AppError {
+    AppError::Validation(format!("No se pudo conectar con {}.", host_of(&c.base_url)))
+}
+
+pub(super) fn client() -> AppResult<reqwest::Client> {
+    reqwest::Client::builder()
+        .connect_timeout(CONNECT_TIMEOUT)
+        .build()
+        .map_err(|_| fail("No se pudo preparar la conexión con la IA."))
+}
+
+/// Awaits `fut` unless the generation is cancelled first (dropping `fut`
+/// closes the request).
+pub(super) async fn or_cancelled<T>(
+    cancel: &CancelToken,
+    fut: impl Future<Output = T>,
+) -> AppResult<T> {
+    tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(AppError::Cancelled),
+        v = fut => Ok(v),
+    }
+}
+
+fn request(
+    client: &reqwest::Client,
+    c: &AiConfig,
+    key: Option<&str>,
+    p: &Prompt,
+) -> AppResult<reqwest::RequestBuilder> {
+    match c.provider {
+        Provider::Anthropic => {
+            let key = key.ok_or_else(|| fail("Configura tu API key en Ajustes › IA."))?;
+            let mut r = client
+                .post(format!("{}/v1/messages", c.base_url))
+                .header("x-api-key", key)
+                .header("anthropic-version", anthropic::VERSION)
+                .json(&anthropic_body(c, p));
+            if anthropic::is_default_url(c) {
+                r = r.header("anthropic-beta", anthropic::BETA);
+            }
+            Ok(r)
+        }
+        Provider::Openai => Err(fail("Proveedor no disponible todavía.")),
+    }
+}
+
+enum Mapper {
+    Anthropic(AnthropicStream),
+    OpenAi(OpenAiStream),
+}
+
+impl Mapper {
+    fn item(&mut self, e: &SseEvent) -> StreamItem {
+        match self {
+            Mapper::Anthropic(m) => m.item(e),
+            Mapper::OpenAi(m) => m.item(e),
+        }
+    }
+}
+
+/// Streams the model's answer, calling `on_text` for each piece, and returns
+/// the whole text. Cancelling drops the request and returns `Cancelled`.
+pub async fn stream(
+    c: &AiConfig,
+    key: Option<String>,
+    p: &Prompt,
+    cancel: &CancelToken,
+    mut on_text: impl FnMut(&str),
+) -> AppResult<String> {
+    let client = client()?;
+    let req = request(&client, c, key.as_deref(), p)?;
+    let resp = or_cancelled(cancel, req.send())
+        .await?
+        .map_err(|_| connect_error(c))?;
+    let status = resp.status();
+    if !status.is_success() {
+        let body = or_cancelled(cancel, resp.text()).await?.unwrap_or_default();
+        let body = redact(&body, key.as_deref());
+        eprintln!("ai: provider answered {status}");
+        return Err(AppError::Validation(http_error_message(
+            c.provider,
+            status.as_u16(),
+            &body,
+        )));
+    }
+
+    let mut mapper = match c.provider {
+        Provider::Anthropic => Mapper::Anthropic(AnthropicStream::default()),
+        Provider::Openai => Mapper::OpenAi(OpenAiStream::default()),
+    };
+    let mut parser = SseParser::default();
+    let mut bytes = Box::pin(resp.bytes_stream());
+    let mut full = String::new();
+    loop {
+        let next = or_cancelled(cancel, tokio::time::timeout(IDLE_TIMEOUT, bytes.next())).await?;
+        let chunk = match next {
+            Err(_) => return Err(fail("La IA dejó de responder.")),
+            Ok(None) => break,
+            Ok(Some(Err(_))) => return Err(fail("Se perdió la conexión con la IA.")),
+            Ok(Some(Ok(b))) => b,
+        };
+        for event in parser.push(&chunk)? {
+            match mapper.item(&event) {
+                StreamItem::Text(t) => {
+                    full.push_str(&t);
+                    on_text(&t);
+                }
+                StreamItem::Done { truncated: true } => return Err(fail(
+                    "La respuesta de la IA está incompleta (límite de longitud). Prueba con una descripción más corta.",
+                )),
+                StreamItem::Done { truncated: false } => {
+                    eprintln!("ai: response complete, {} chars", full.chars().count());
+                    return Ok(full);
+                }
+                StreamItem::Error(m) => return Err(AppError::Validation(m)),
+                StreamItem::Ignore => {}
+            }
+        }
+    }
+    Err(fail("Se perdió la conexión con la IA."))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::AppError;
+    use serde_json::json;
+    use std::time::{Duration, Instant};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    fn prompt() -> Prompt {
+        Prompt {
+            system: "sys".into(),
+            user: "usr".into(),
+            schema: json!({"type":"object"}),
+        }
+    }
+
+    fn cfg(url: &str) -> AiConfig {
+        AiConfig {
+            base_url: url.into(),
+            ..AiConfig::default()
+        }
+    }
+
+    /// One-shot HTTP server: reads a request, sends it back through the
+    /// receiver, writes `pieces` raw and (unless `hold`) closes.
+    async fn serve(
+        pieces: Vec<String>,
+        hold: bool,
+    ) -> (String, tokio::sync::oneshot::Receiver<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut sock, _) = listener.accept().await.unwrap();
+            let mut buf = Vec::new();
+            let mut tmp = [0u8; 4096];
+            loop {
+                let n = sock.read(&mut tmp).await.unwrap();
+                buf.extend_from_slice(&tmp[..n]);
+                let text = String::from_utf8_lossy(&buf).to_string();
+                if let Some(i) = text.find("\r\n\r\n") {
+                    let len = text[..i]
+                        .lines()
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse::<usize>().unwrap())
+                        })
+                        .unwrap_or(0);
+                    if buf.len() >= i + 4 + len || n == 0 {
+                        break;
+                    }
+                }
+                if n == 0 {
+                    break;
+                }
+            }
+            let _ = tx.send(String::from_utf8_lossy(&buf).to_string());
+            for p in pieces {
+                sock.write_all(p.as_bytes()).await.unwrap();
+                sock.flush().await.unwrap();
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            if hold {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+            }
+            let _ = sock.shutdown().await;
+        });
+        (url, rx)
+    }
+
+    fn sse_head() -> String {
+        "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\nconnection: close\r\n\r\n".into()
+    }
+
+    fn chunk(s: &str) -> String {
+        format!("{:x}\r\n{}\r\n", s.len(), s)
+    }
+
+    fn plain(status: &str, body: &str) -> Vec<String> {
+        vec![format!(
+            "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        )]
+    }
+
+    fn anthropic_delta(t: &str) -> String {
+        chunk(&format!(
+            "event: content_block_delta\ndata: {}\n\n",
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":t}})
+        ))
+    }
+
+    #[test]
+    fn anthropic_body_has_no_sampling_params() {
+        let c = AiConfig {
+            temperature: Some(0.5),
+            ..AiConfig::default()
+        };
+        let b = anthropic_body(&c, &prompt());
+        for k in ["temperature", "top_p", "top_k"] {
+            assert!(b.get(k).is_none(), "{k}");
+        }
+        assert_eq!(b["max_tokens"], 32000);
+        assert_eq!(b["stream"], true);
+        assert_eq!(b["model"], "claude-opus-5-5");
+        assert_eq!(b["output_config"]["effort"], "medium");
+        assert_eq!(b["output_config"]["format"]["type"], "json_schema");
+        assert_eq!(b["output_config"]["format"]["schema"], json!({"type":"object"}));
+        assert_eq!(b["messages"][0]["content"], "usr");
+        assert_eq!(b["system"], "sys");
+    }
+
+    #[test]
+    fn anthropic_body_adds_fallbacks_only_on_default_url() {
+        assert_eq!(
+            anthropic_body(&AiConfig::default(), &prompt())["fallbacks"],
+            "default"
+        );
+        let b = anthropic_body(&cfg("http://127.0.0.1:9"), &prompt());
+        assert!(b.get("fallbacks").is_none());
+    }
+
+    #[test]
+    fn http_errors_map_to_spanish_messages() {
+        let m = |s, b| http_error_message(Provider::Anthropic, s, b);
+        assert_eq!(m(401, ""), "La API key no es válida o no tiene permiso.");
+        assert_eq!(m(403, ""), "La API key no es válida o no tiene permiso.");
+        assert_eq!(m(404, ""), "No se encontró el modelo o la URL base.");
+        assert_eq!(
+            m(429, ""),
+            "Has alcanzado el límite de uso del proveedor. Espera un momento."
+        );
+        for s in [500, 503, 529] {
+            assert_eq!(m(s, ""), "El servicio de IA no está disponible ahora.");
+        }
+        assert_eq!(m(418, ""), "Error del proveedor (418)");
+        let with = m(401, r#"{"type":"error","error":{"type":"x","message":"invalid x-api-key"}}"#);
+        assert!(with.starts_with("La API key no es válida o no tiene permiso."));
+        assert!(with.ends_with("invalid x-api-key"));
+        let long = format!(r#"{{"error":{{"message":"{}"}}}}"#, "a".repeat(1000));
+        assert!(http_error_message(Provider::Openai, 400, &long).chars().count() < 360);
+        assert_eq!(m(400, "<html>nope</html>"), "Error del proveedor (400)");
+    }
+
+    #[tokio::test]
+    async fn provider_streams_text() {
+        let mut pieces = vec![sse_head(), anthropic_delta("Hola"), anthropic_delta(", mundo")];
+        pieces.push(chunk("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"));
+        pieces.push("0\r\n\r\n".into());
+        let (url, req) = serve(pieces, false).await;
+        let mut seen = Vec::new();
+        let cancel = CancelToken::default();
+        let out = stream(&cfg(&url), Some("sk-ant-SECRET".into()), &prompt(), &cancel, |t| {
+            seen.push(t.to_string())
+        })
+        .await
+        .unwrap();
+        assert_eq!(out, "Hola, mundo");
+        assert_eq!(seen, ["Hola", ", mundo"]);
+        let req = req.await.unwrap().to_lowercase();
+        assert!(req.starts_with("post /v1/messages "));
+        assert!(req.contains("x-api-key: sk-ant-secret"));
+        assert!(req.contains("anthropic-version: 2026-10-21"));
+        assert!(!req.contains("anthropic-beta"));
+    }
+
+    #[tokio::test]
+    async fn provider_reports_401_without_the_key() {
+        let (url, _) = serve(
+            plain("401 Unauthorized", r#"{"error":{"message":"bad key sk-ant-SECRET"}}"#),
+            false,
+        )
+        .await;
+        let err = stream(
+            &cfg(&url),
+            Some("sk-ant-SECRET".into()),
+            &prompt(),
+            &CancelToken::default(),
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.starts_with("La API key no es válida"), "{msg}");
+        assert!(!msg.contains("SECRET"), "{msg}");
+    }
+
+    #[tokio::test]
+    async fn truncated_and_refused_responses_are_errors() {
+        let md = chunk(
+            "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+        );
+        let (url, _) = serve(vec![sse_head(), md, "0\r\n\r\n".into()], false).await;
+        let err = stream(&cfg(&url), Some("k".into()), &prompt(), &CancelToken::default(), |_| {})
+            .await
+            .unwrap_err();
+        assert!(err.to_string().starts_with("La respuesta de la IA está incompleta"));
+
+        let refusal = chunk(
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"refusal\"}}\n\ndata: {\"type\":\"message_stop\"}\n\n",
+        );
+        let (url, _) = serve(vec![sse_head(), refusal, "0\r\n\r\n".into()], false).await;
+        let err = stream(&cfg(&url), Some("k".into()), &prompt(), &CancelToken::default(), |_| {})
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), "La IA rechazó la solicitud.");
+    }
+
+    #[tokio::test]
+    async fn unreachable_host_names_only_the_host() {
+        let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+        drop(l);
+        let err = stream(&cfg(&url), Some("k".into()), &prompt(), &CancelToken::default(), |_| {})
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), "No se pudo conectar con 127.0.0.1.");
+    }
+
+    #[tokio::test]
+    async fn cancel_stops_the_stream() {
+        let (url, _) = serve(vec![sse_head(), anthropic_delta("uno")], true).await;
+        let cancel = CancelToken::default();
+        let c2 = cancel.clone();
+        let started = Instant::now();
+        let mut first = false;
+        let err = stream(&cfg(&url), Some("k".into()), &prompt(), &cancel, |_| {
+            first = true;
+            c2.cancel();
+        })
+        .await
+        .unwrap_err();
+        assert!(first);
+        assert!(matches!(err, AppError::Cancelled));
+        assert!(started.elapsed() < Duration::from_millis(500));
+    }
+}
