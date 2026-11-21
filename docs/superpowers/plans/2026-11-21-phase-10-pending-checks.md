@@ -1,6 +1,8 @@
 # Phase 10 — Pending Checks Plan
 
-> **Status: pending (2026-11-21, user's decision).** Phase 8 was verified live only with a local Ollama model; the user chose not to spend API credit then. This phase holds the checks that need the user: a real Anthropic run and Java Run from the UI. It changes code only if a check fails.
+> **Status: in progress.** Task 4 (Java) done 2026-11-21; Tasks 1–3 (Anthropic) pending, user's decision.
+>
+> **Origin (2026-11-21, user's decision):** Phase 8 was verified live only with a local Ollama model; the user chose not to spend API credit then. This phase holds the checks that need the user: a real Anthropic run and Java Run from the UI. It changes code only if a check fails.
 
 **Goal:** Confirm that the AI features work end to end against the real Anthropic API, and that a generated exercise runs in Java from the UI.
 
@@ -37,11 +39,11 @@
 
 ### Task 4: Java Run from the UI
 
-Manual steps are in the conversation of 2026-11-21 and repeated here:
-- [ ] Open the generated exercise (or any sample), switch "Lenguaje" to Java.
-- [ ] The editor shows `Solution.java` with the template; write a correct solution.
-- [ ] "Ejecutar" → visible cases pass; "Enviar" → score 100.
-- [ ] Break the solution on purpose (wrong result) → "Ejecutar" shows the failing case with expected vs obtained; a syntax error shows the compiler message with the line in `Solution.java`.
+**Done 2026-11-21 by the user** on the sample "Suma de dos números" (`two-sum`): Run passed, Submit 100, a wrong answer and a syntax error were reported correctly. Test files and the submission were removed afterwards.
+- [x] Open the generated exercise (or any sample), switch "Lenguaje" to Java.
+- [x] The editor shows `Solution.java` with the template; write a correct solution.
+- [x] "Ejecutar" → visible cases pass; "Enviar" → score 100.
+- [x] Break the solution on purpose (wrong result) → "Ejecutar" shows the failing case with expected vs obtained; a syntax error shows the compiler message with the line in `Solution.java`.
 
 ### Task 5: Cleanup and record
 
