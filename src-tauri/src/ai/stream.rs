@@ -5,7 +5,6 @@ use serde_json::Value;
 
 use super::sse::SseEvent;
 
-#[allow(dead_code)] // consumed by the stream client in a later task
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamItem {
     Text(String),
@@ -16,13 +15,11 @@ pub enum StreamItem {
 
 /// Anthropic Messages stream. Remembers a `max_tokens` stop reason until
 /// `message_stop`.
-#[allow(dead_code)] // consumed by the stream client in a later task
 #[derive(Debug, Default)]
 pub struct AnthropicStream {
     truncated: bool,
 }
 
-#[allow(dead_code)] // consumed by the stream client in a later task
 impl AnthropicStream {
     pub fn item(&mut self, e: &SseEvent) -> StreamItem {
         let Ok(v) = serde_json::from_str::<Value>(&e.data) else {
@@ -62,13 +59,11 @@ impl AnthropicStream {
 
 /// OpenAI chat-completions stream. Remembers `finish_reason: "length"`
 /// until `[DONE]`.
-#[allow(dead_code)] // consumed by the stream client in a later task
 #[derive(Debug, Default)]
 pub struct OpenAiStream {
     truncated: bool,
 }
 
-#[allow(dead_code)] // consumed by the stream client in a later task
 impl OpenAiStream {
     pub fn item(&mut self, e: &SseEvent) -> StreamItem {
         if e.data.trim() == "[DONE]" {

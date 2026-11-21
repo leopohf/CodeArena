@@ -3,7 +3,6 @@
 use crate::error::{AppError, AppResult};
 
 /// Maximum bytes held while waiting for a line or event to complete.
-#[allow(dead_code)] // used by the stream client in a later task
 const MAX_BUFFER: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,7 +11,6 @@ pub struct SseEvent {
     pub data: String,
 }
 
-#[allow(dead_code)] // used by the stream client in a later task
 #[derive(Debug, Default)]
 pub struct SseParser {
     /// Bytes of the current incomplete line (decoded only once complete,
@@ -24,7 +22,6 @@ pub struct SseParser {
     pending: usize,
 }
 
-#[allow(dead_code)] // used by the stream client in a later task
 impl SseParser {
     /// Feeds a network chunk; returns the events it completed.
     pub fn push(&mut self, chunk: &[u8]) -> AppResult<Vec<SseEvent>> {

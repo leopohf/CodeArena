@@ -7,9 +7,7 @@ use crate::error::{AppError, AppResult};
 use crate::exercises::model::{Difficulty, ExerciseFile};
 use crate::exercises::templates::Language;
 
-#[allow(dead_code)] // wired into generation in a later task
 pub const MAX_TOPIC_CHARS: usize = 60;
-#[allow(dead_code)] // wired into generation in a later task
 pub const MAX_DESCRIPTION_CHARS: usize = 1000;
 
 /// Rules for every request: language, allowed types, input shape, no expected values.
@@ -58,7 +56,6 @@ fn difficulty_name(d: Difficulty) -> &'static str {
 }
 
 /// Prompt that asks for a whole new exercise. Fails when the user's text is too long.
-#[allow(dead_code)] // wired into generation in a later task
 pub fn exercise_prompt(
     topic: &str,
     difficulty: Difficulty,
@@ -85,7 +82,6 @@ The `reference` field must be written in {}.",
 
 /// Prompt that asks for more inputs for an existing exercise (and a reference
 /// when `need_reference` is set).
-#[allow(dead_code)] // wired into generation in a later task
 pub fn cases_prompt(
     e: &ExerciseFile,
     existing_inputs: &[String],
@@ -126,7 +122,6 @@ fn object(props: Value, required: &[&str]) -> Value {
     json!({ "type": "object", "properties": props, "required": required, "additionalProperties": false })
 }
 
-#[allow(dead_code)] // wired into generation in a later task
 pub fn exercise_schema() -> Value {
     object(
         json!({
@@ -158,7 +153,6 @@ pub fn exercise_schema() -> Value {
 /// `reference` is always present (required) and nullable, matching the
 /// contract `"reference": "…" | null`; with `need_reference == false` the
 /// schema only admits null.
-#[allow(dead_code)] // wired into generation in a later task
 pub fn cases_schema(need_reference: bool) -> Value {
     let reference = if need_reference {
         json!({ "type": ["string", "null"] })

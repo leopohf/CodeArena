@@ -24,7 +24,6 @@ pub enum ReferenceOutcome {
 /// Runs `code` (class `Reference` / module `reference.ts`) once over all
 /// `inputs` with the harness watchdog. A compile or load error is an `Err`
 /// with the compiler / loader output; per-input problems are `Discarded`.
-#[allow(dead_code)] // called by the generation flow (Task 6)
 pub fn evaluate(
     function: &FunctionSpec,
     time_limit_ms: u64,

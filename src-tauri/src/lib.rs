@@ -33,6 +33,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ai::cancel::ai_cancel,
+            ai::commands::ai_generate_cases,
+            ai::commands::ai_generate_exercise,
             ai::commands::ai_key_delete,
             ai::commands::ai_key_set,
             ai::commands::ai_key_status,
@@ -52,6 +54,8 @@ pub fn run() {
             environment::commands::environment_status,
             execution::commands::solution_cancel,
             execution::commands::solution_run,
+            exercises::commands::exercise_add_cases,
+            exercises::commands::exercise_create,
             exercises::commands::exercise_get,
             exercises::commands::exercises_list,
             exercises::commands::solution_read,

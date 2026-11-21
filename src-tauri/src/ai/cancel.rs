@@ -1,5 +1,4 @@
 //! Cancellation of running generations. The frontend numbers each one.
-#![allow(dead_code)] // `stream` is wired into the generation commands in a later task
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -42,14 +41,12 @@ impl Generations {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    #[allow(dead_code)] // used by the generation commands in a later task
     pub fn register(&self, generation: u32) -> CancelToken {
         let token = CancelToken::default();
         self.map().insert(generation, token.clone());
         token
     }
 
-    #[allow(dead_code)] // used by the generation commands in a later task
     pub fn finish(&self, generation: u32) {
         self.map().remove(&generation);
     }

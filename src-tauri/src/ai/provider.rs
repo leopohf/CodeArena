@@ -1,5 +1,4 @@
 //! Streaming HTTP clients shared by both providers.
-#![allow(dead_code)] // `stream` is wired into the generation commands in a later task
 
 use std::future::Future;
 use std::time::Duration;
@@ -286,7 +285,7 @@ pub async fn stream(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::error::AppError;
     use serde_json::json;
@@ -311,7 +310,7 @@ mod tests {
 
     /// One-shot HTTP server: reads a request, sends it back through the
     /// receiver, writes `pieces` raw and (unless `hold`) closes.
-    async fn serve(
+    pub(crate) async fn serve(
         pieces: Vec<String>,
         hold: bool,
     ) -> (String, tokio::sync::oneshot::Receiver<String>) {
@@ -357,11 +356,11 @@ mod tests {
         (url, rx)
     }
 
-    fn sse_head() -> String {
+    pub(crate) fn sse_head() -> String {
         "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\nconnection: close\r\n\r\n".into()
     }
 
-    fn chunk(s: &str) -> String {
+    pub(crate) fn chunk(s: &str) -> String {
         format!("{:x}\r\n{}\r\n", s.len(), s)
     }
 

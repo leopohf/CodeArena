@@ -1,5 +1,4 @@
 //! Reads the AI's JSON answer into typed values.
-//! Not used by commands yet; see the per-item allows.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -11,7 +10,6 @@ use crate::exercises::types::DataType;
 /// The exercise document the AI returns (see the Phase 8 contracts).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-#[allow(dead_code)] // wired into generation in a later task
 pub struct GeneratedExercise {
     pub title: String,
     pub topic: String,
@@ -28,7 +26,6 @@ const INCOMPLETE: &str = "La respuesta de la IA está incompleta o no es JSON v�
 
 /// The JSON inside `text`: the whole text when it parses; else the content of
 /// the first ```json fence; else the first balanced `{…}` (string-aware).
-#[allow(dead_code)] // wired into generation in a later task
 pub fn extract_json(text: &str) -> Option<&str> {
     let trimmed = text.trim();
     if serde_json::from_str::<Value>(trimmed).is_ok() {
@@ -77,7 +74,6 @@ fn first_balanced_object(text: &str) -> Option<&str> {
 }
 
 /// Parses and checks the exercise document. Errors are Spanish and name the field.
-#[allow(dead_code)] // wired into generation in a later task
 pub fn parse_generated_exercise(text: &str) -> AppResult<GeneratedExercise> {
     let json = extract_json(text).ok_or_else(|| AppError::Validation(INCOMPLETE.to_string()))?;
     let doc: GeneratedExercise = serde_json::from_str(json).map_err(|e| {
@@ -97,9 +93,27 @@ pub fn parse_generated_exercise(text: &str) -> AppResult<GeneratedExercise> {
     Ok(doc)
 }
 
+/// The cases document the AI returns: new inputs and, when the exercise has
+/// none, a reference solution.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GeneratedCases {
+    pub inputs: Vec<String>,
+    #[serde(default)]
+    pub reference: Option<String>,
+}
+
+pub fn parse_generated_cases(text: &str) -> AppResult<GeneratedCases> {
+    let json = extract_json(text).ok_or_else(|| AppError::Validation(INCOMPLETE.to_string()))?;
+    serde_json::from_str(json).map_err(|e| {
+        AppError::Validation(format!(
+            "La respuesta de la IA no tiene el formato esperado: {e}"
+        ))
+    })
+}
+
 /// Checks each raw input (a JSON array as text) against the signature.
 /// Returns the valid argument lists and Spanish reasons for the discarded ones.
-#[allow(dead_code)] // wired into generation in a later task
 pub fn parse_inputs(raw: &[String], f: &FunctionSpec) -> (Vec<Vec<Value>>, Vec<String>) {
     let types: Vec<Option<DataType>> = f
         .parameters
@@ -207,6 +221,21 @@ mod tests {
             .to_string();
         assert!(e.contains("function.parameters[0].type"), "{e}");
         assert!(e.contains("object"), "{e}");
+    }
+
+    #[test]
+    fn parse_cases_document() {
+        let c = parse_generated_cases("```json\n{\"inputs\":[\"[1]\"],\"reference\":null}\n```")
+            .unwrap();
+        assert_eq!(c.inputs, ["[1]"]);
+        assert_eq!(c.reference, None);
+        let c = parse_generated_cases(r#"{"inputs":[],"reference":"r"}"#).unwrap();
+        assert_eq!(c.reference.as_deref(), Some("r"));
+        let e = parse_generated_cases(r#"{"inputs":"#)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("incompleta"), "{e}");
+        assert!(parse_generated_cases(r#"{"inputs":[],"extra":1}"#).is_err());
     }
 
     #[test]

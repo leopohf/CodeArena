@@ -1,5 +1,4 @@
 //! Anthropic Messages API (raw HTTP).
-#![allow(dead_code)] // `stream` is wired into the generation commands in a later task
 
 use serde_json::{json, Value};
 

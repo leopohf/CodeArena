@@ -1,5 +1,4 @@
 //! OpenAI-compatible chat completions (OpenAI, Ollama, LM Studio, …).
-#![allow(dead_code)] // `stream` is wired into the generation commands in a later task
 
 use serde_json::{json, Value};
 
