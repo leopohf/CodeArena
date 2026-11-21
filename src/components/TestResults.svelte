@@ -6,7 +6,16 @@
     report,
     running,
     error,
-  }: { report: RunReport | null; running: boolean; error: string | null } = $props()
+    numCases = null,
+    ongenerate,
+  }: {
+    report: RunReport | null
+    running: boolean
+    error: string | null
+    /** Cases in the exercise, when known. */
+    numCases?: number | null
+    ongenerate?: () => void
+  } = $props()
 
   const STATUS_ICON: Partial<Record<CaseStatus, string>> = {
     passed: '✓',
@@ -37,6 +46,18 @@
 <p class="visually-hidden" aria-live="polite">{announcement}</p>
 
 <div class="content">
+  {#if ongenerate}
+    {#if numCases === 0}
+      <div class="empty-cases">
+        <p>Este ejercicio todavía no tiene casos de prueba.</p>
+        <button type="button" class="generate-main" onclick={ongenerate}>Generar casos con IA</button>
+      </div>
+    {:else}
+      <div class="generate-bar">
+        <button type="button" class="generate-small" onclick={ongenerate}>Generar casos con IA</button>
+      </div>
+    {/if}
+  {/if}
   {#if running}
     <p class="message">Ejecutando…</p>
   {:else if error}
@@ -126,6 +147,49 @@
 </div>
 
 <style>
+  .generate-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 8px 24px 0;
+  }
+  .generate-small {
+    min-height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-soft);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .empty-cases {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 16px 24px 0;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    font-size: 14px;
+  }
+  .empty-cases p {
+    flex: 1;
+    margin: 0;
+  }
+  .generate-main {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
   .content {
     height: 100%;
     overflow: auto;
