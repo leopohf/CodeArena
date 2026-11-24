@@ -48,7 +48,7 @@ jobs:
           {
             echo "base=$base"
             echo "all=$(has '^\.github/workflows/ci\.yml$')"
-            echo "frontend=$(has '^(src/|index\.html$|package(-lock)?\.json$|(vite|svelte)\.config\.|tsconfig)')"
+            echo "frontend=$(has '^(src/|e2e/|index\.html$|package(-lock)?\.json$|(vite|svelte|playwright)\.config\.|tsconfig)')"
             echo "rust=$(has '^src-tauri/')"
           } >> "$GITHUB_OUTPUT"
 
@@ -93,6 +93,14 @@ jobs:
       # package.json or vite.config.ts changed).
       - run: npx vitest run --changed ${{ steps.changes.outputs.base }}
         if: steps.changes.outputs.all != 'true' && steps.changes.outputs.frontend == 'true'
+
+      # UI behaviour tests (Playwright, fake backend). The frontend does not
+      # depend on the OS, so one platform is enough.
+      - name: UI tests (Playwright)
+        if: runner.os == 'Linux' && (steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true')
+        run: |
+          npx playwright install --with-deps webkit chromium
+          npm run test:e2e
 
       # `cargo` needs dist/ to exist (tauri::generate_context embeds it).
       - run: npm run build

@@ -28,3 +28,7 @@ src-tauri/target/
 
 # Worktrees de agentes
 .claude/worktrees/
+
+# Playwright
+test-results/
+playwright-report/

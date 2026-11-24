@@ -1,0 +1,103 @@
+import { expect, test } from './fixtures/app'
+
+test.describe('Lista de ejercicios', () => {
+  test('muestra los ejercicios, su estado y el resumen', async ({ app, page }) => {
+    await app.open()
+
+    await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
+    await expect(page.getByText('Mostrando 4 de 4 ejercicios')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Suma de dos' })).toBeVisible()
+
+    const twoSum = page.getByRole('row').filter({ hasText: 'Suma de dos' })
+    await expect(twoSum.getByRole('img', { name: 'Resuelto' })).toBeVisible()
+    await expect(twoSum).toContainText('100')
+    const reverse = page.getByRole('row').filter({ hasText: 'Invertir cadena' })
+    await expect(reverse.getByRole('img', { name: 'Intentado' })).toBeVisible()
+    const paths = page.getByRole('row').filter({ hasText: 'Caminos en grafo' })
+    await expect(paths.getByRole('img', { name: 'Sin intentar' })).toBeVisible()
+  })
+
+  test('filtra por texto, tema y complejidad', async ({ app, page }) => {
+    await app.open()
+    const search = page.getByRole('searchbox', { name: 'Buscar ejercicio' })
+
+    await search.fill('cadena')
+    await expect(page.getByText('Mostrando 1 de 4 ejercicios')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Invertir cadena' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Suma de dos' })).toBeHidden()
+
+    await search.fill('')
+    await page.getByLabel('Tema').selectOption('Grafos')
+    await expect(page.getByText('Mostrando 1 de 4 ejercicios')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Caminos en grafo' })).toBeVisible()
+
+    await page.getByLabel('Complejidad').selectOption('easy')
+    await expect(page.getByText('No hay ejercicios con estos filtros.')).toBeVisible()
+  })
+
+  test('ordena por columna y deja al final los que tienen errores', async ({ app, page }) => {
+    await app.open()
+    const header = page.getByRole('columnheader', { name: 'Ejercicio' })
+    const titles = page.locator('tbody tr:not(.error-row) td:nth-child(2) .title > :first-child')
+
+    await header.getByRole('button').click()
+    await expect(header).toHaveAttribute('aria-sort', 'ascending')
+    await expect(titles).toHaveText(['Caminos en grafo', 'Invertir cadena', 'Suma de dos', 'broken'])
+
+    await header.getByRole('button').click()
+    await expect(header).toHaveAttribute('aria-sort', 'descending')
+    await expect(titles).toHaveText(['Suma de dos', 'Invertir cadena', 'Caminos en grafo', 'broken'])
+  })
+
+  test('un ejercicio con errores no se abre y muestra sus detalles', async ({ app, page }) => {
+    await app.open()
+    const row = page.getByRole('row').filter({ hasText: 'broken' })
+
+    await expect(row.getByText('Con errores')).toBeVisible()
+    await expect(row.getByRole('button', { name: 'broken' })).toHaveCount(0)
+    const message = page.getByText('exercise.yaml: falta el campo "title"')
+    await expect(message).toBeHidden()
+
+    await row.getByRole('button', { name: 'Ver detalles' }).click()
+    await expect(message).toBeVisible()
+    await row.getByRole('button', { name: 'Ocultar detalles' }).click()
+    await expect(message).toBeHidden()
+  })
+
+  test('avisa si falta el entorno y el aviso se puede cerrar', async ({ app, page }) => {
+    await app.open((s) => {
+      s.environment.java = { state: 'missing', path: null, version: null, required: '17', message: '' }
+    })
+    const banner = page.getByRole('status').filter({ hasText: 'Falta un JDK' })
+
+    await expect(banner).toContainText('no podrás ejecutar soluciones en Java')
+    await page.getByRole('button', { name: 'Cerrar aviso' }).click()
+    await expect(banner).toBeHidden()
+  })
+
+  test('el aviso del entorno abre Ajustes › Entorno', async ({ app, page }) => {
+    await app.open((s) => {
+      s.environment.node = { state: 'outdated', path: '/usr/bin/node', version: '18.0.0', required: '22.18', message: '' }
+    })
+
+    await page.getByRole('button', { name: 'Configurar entorno' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Ajustes' })
+    await expect(dialog.getByRole('button', { name: 'Entorno' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('muestra el error si no se pueden cargar los ejercicios', async ({ app, page }) => {
+    await app.open((s) => {
+      s.failures.exercises_list = { kind: 'io', message: 'Permiso denegado' }
+    })
+
+    await expect(page.getByRole('alert')).toHaveText('No se pudieron cargar los ejercicios: Permiso denegado')
+  })
+
+  test('avisa cuando la carpeta no tiene ejercicios', async ({ app, page }) => {
+    await app.open((s) => {
+      s.exercises = []
+    })
+
+    await expect(page.getByText('No hay ejercicios en /Users/test/Documents/CodeArena.')).toBeVisible()
+  })
+})
