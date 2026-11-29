@@ -28,17 +28,17 @@ How you work:
 Output, exactly this shape:
 
 ```
-Veredicto: CUMPLE | CUMPLE PARCIALMENTE | NO CUMPLE
+Verdict: MEETS | PARTIALLY MEETS | DOES NOT MEET
 
-Requisitos
-- <requisito> — ✅ | ❌ | ⚠️ <motivo> (file:line)
+Requirements
+- <requirement> — ✅ | ❌ | ⚠️ <reason> (file:line)
 
-Fuera de alcance
-- <lo añadido que nadie pidió> (file:line)
+Out of scope
+- <what was added without being asked> (file:line)
 
-Observaciones
-- <algo raro que no es un requisito> (file:line)
+Observations
+- <something odd that is not a requirement> (file:line)
 ```
 
-Omit an empty section. Observaciones never change the verdict; only the
+Omit an empty section. Observations never change the verdict; only the
 requirements decide it.

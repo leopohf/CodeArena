@@ -36,6 +36,6 @@ Rules:
   asked for a full audit.
 - No theoretical findings: each one needs a concrete path from input to impact.
 
-Output: findings ordered by severity (Crítica, Alta, Media, Baja), each with
+Output: findings ordered by severity (Critical, High, Medium, Low), each with
 file:line, the attack scenario, the impact, and what the fix must achieve (not
 the code). Then the dependency results, and what you did not review.
