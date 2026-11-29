@@ -6,7 +6,7 @@ description: Run CodeArena's full verification (frontend type check, build, Vite
 # Verify CodeArena
 
 Run the steps in order and stop at the first failure. Redirect long output to
-a file (scratchpad or `.superpowers/`) and read only its tail.
+a file in the scratchpad and read only its tail.
 
 1. Rust toolchain on this shell's PATH: `source "$HOME/.cargo/env"`
    (inside an agent worktree sandbox use `PATH="$HOME/.cargo/bin:$PATH"`).
@@ -83,6 +83,27 @@ Text in `aria-live` regions is repeated in the DOM: scope the locator.
 `npx playwright test -g "<name>" --project=webkit` runs one test;
 `--repeat-each=3` catches flaky ones; on failure the trace is in
 `test-results/` (`npx playwright show-trace <zip>`).
+
+## Exploring the UI by hand (playwright-cli)
+
+To look at a screen or try a flow before writing its test, drive the same
+frontend and fake backend with `playwright-cli` (skill `playwright-cli`).
+Run it from the scratchpad: it writes snapshots to `./.playwright-cli/`.
+
+```bash
+npm run dev > <scratchpad>/vite.log 2>&1 &   # unless tauri dev already runs
+node .claude/skills/verify/mock-script.mjs <scratchpad>/mock.js
+cd <scratchpad>
+playwright-cli open --browser=webkit
+playwright-cli run-code "async page => { await page.addInitScript({ path: '<scratchpad>/mock.js' }); await page.goto('http://localhost:1420/') }"
+playwright-cli snapshot        # then click/fill/press by ref or "role=…"
+playwright-cli console error   # uncaught errors
+playwright-cli close; pkill -f "node.*vite"
+```
+
+Browser missing → `playwright-cli install-browser webkit` (the CLI keeps its
+own browsers, apart from those of `npx playwright install`). This is for
+exploring only: what you check by hand still needs a test in `e2e/`.
 
 The fake backend does not cover the real Rust side, the real terminal
 output, the CSP of `tauri.conf.json`, the window or the packaged app: those
