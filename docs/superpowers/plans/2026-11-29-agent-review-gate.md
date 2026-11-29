@@ -145,7 +145,7 @@ Content per the spec's "Agents" section; each gated agent:
 - scope `git diff main...HEAD` (whole branch);
 - ends with its exact verdict line and the full `git rev-parse HEAD`.
 
-- [ ] **Step 1: `qa`** (Opus): flows (e2e + native app), student-side edge cases, regressions, coverage report → missing tests; test files only; reject rules and out-of-scope list from the spec.
+- [ ] **Step 1: `qa`** (Opus): flows (e2e + native app), student-side edge cases, regressions, coverage report → missing tests; test files only; follows `.claude/rules/ponytail.md` for the tests it writes (smallest test that proves the case, reuse `e2e/fixtures`); reject rules and out-of-scope list from the spec.
 - [ ] **Step 2: `qa-performance`** (Sonnet; tools `Read, Grep, Glob, Bash`): targets and regression limits from Global Constraints; build `pnpm tauri build --bundles app`, `measure-ram.sh` with at least 2 runs, sizes, startup; returns the new `docs/performance.md` row; never edits files; states that noise alone never rejects.
 - [ ] **Step 3: `security`** (Opus; tools add `Write`): OWASP Desktop App Top 10 and OWASP Top 10 for LLM Applications; pen testing with payloads written only in the session scratchpad; attacks only on the local app and `~/Documents/CodeArena/`, listing and deleting what it creates; no real API keys sent anywhere; reject rules; boundary with `qa`.
 - [ ] **Step 4: `reviewer`**: `@ <sha>` on its verdict; no request/criteria/spec → `DOES NOT MEET` with "no request to judge against".
