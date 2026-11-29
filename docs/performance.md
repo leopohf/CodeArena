@@ -18,7 +18,7 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 
 ### How it is measured
 
-- **Binary and `.app`:** `ls -lh` / `du -sh` after `npm run tauri build -- --bundles app`.
+- **Binary and `.app`:** `ls -lh` / `du -sh` after `pnpm tauri build --bundles app`.
 - **RAM (from phase 4):** physical footprint (`footprint`, the figure Activity
   Monitor shows) of `codearena` and the WebKit processes that start with it,
   12 s after opening the app on the exercise list:

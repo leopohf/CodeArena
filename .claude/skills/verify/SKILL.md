@@ -11,17 +11,17 @@ a file in the scratchpad and read only its tail.
 1. Rust toolchain on this shell's PATH: `source "$HOME/.cargo/env"`
    (inside an agent worktree sandbox use `PATH="$HOME/.cargo/bin:$PATH"`).
 2. Frontend, from the repo root:
-   - `npm run check` → must end with `0 ERRORS 0 WARNINGS`.
-   - `npm test` → all Vitest tests pass.
-   - `npm run build` → must end with `✓ built`.
-   - `npm run test:e2e` → ends with `N passed` and no `failed` or `flaky`.
+   - `pnpm check` → must end with `0 ERRORS 0 WARNINGS`.
+   - `pnpm test` → all Vitest tests pass.
+   - `pnpm build` → must end with `✓ built`.
+   - `pnpm test:e2e` → ends with `N passed` and no `failed` or `flaky`.
      These are the UI behaviour tests (see "UI tests" below); browsers missing
-     → `npx playwright install webkit chromium` once.
+     → `pnpm exec playwright install webkit chromium` once.
 3. Backend, in `src-tauri/`:
    - `cargo clippy --all-targets -- -D warnings` → no output besides `Finished`.
    - `cargo test` → every `test result: ok`.
 4. The native app, only for what the UI tests cannot reach (see below):
-   - Start `npm run tauri dev` in the background, output to a log.
+   - Start `pnpm tauri dev` in the background, output to a log.
    - Wait until the log contains `target/debug/codearena` (the log has ANSI
      codes: match that substring, not the whole line).
    - Bring the app to the front, then capture only its window (Screen
@@ -64,7 +64,7 @@ a file in the scratchpad and read only its tail.
 
 Check UI changes here, not with screenshots of the app. `e2e/*.spec.ts`
 drive the Svelte frontend served by Vite (port 1420, reused if
-`npm run tauri dev` already runs) in WebKit, the engine of the macOS
+`pnpm tauri dev` already runs) in WebKit, the engine of the macOS
 webview, and in Chromium, with the Rust backend replaced by a fake one:
 
 - `e2e/fixtures/scenario.ts`: the data it serves (`defaultScenario()`).
@@ -80,9 +80,9 @@ webview, and in Chromium, with the Rust backend replaced by a fake one:
 Every UI change comes with a test that does what the student does (click,
 type, keys) and checks what they see, found by role and accessible name.
 Text in `aria-live` regions is repeated in the DOM: scope the locator.
-`npx playwright test -g "<name>" --project=webkit` runs one test;
+`pnpm exec playwright test -g "<name>" --project=webkit` runs one test;
 `--repeat-each=3` catches flaky ones; on failure the trace is in
-`test-results/` (`npx playwright show-trace <zip>`).
+`test-results/` (`pnpm exec playwright show-trace <zip>`).
 
 ## Exploring the UI by hand (playwright-cli)
 
@@ -91,7 +91,7 @@ frontend and fake backend with `playwright-cli` (skill `playwright-cli`).
 Run it from the scratchpad: it writes snapshots to `./.playwright-cli/`.
 
 ```bash
-npm run dev > <scratchpad>/vite.log 2>&1 &   # unless tauri dev already runs
+pnpm dev > <scratchpad>/vite.log 2>&1 &   # unless tauri dev already runs
 node .claude/skills/verify/mock-script.mjs <scratchpad>/mock.js
 cd <scratchpad>
 playwright-cli open --browser=webkit
@@ -102,7 +102,7 @@ playwright-cli close; pkill -f "node.*vite"
 ```
 
 Browser missing → `playwright-cli install-browser webkit` (the CLI keeps its
-own browsers, apart from those of `npx playwright install`). This is for
+own browsers, apart from those of `pnpm exec playwright install`). This is for
 exploring only: what you check by hand still needs a test in `e2e/`.
 
 The fake backend does not cover the real Rust side, the real terminal

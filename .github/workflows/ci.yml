@@ -58,10 +58,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
 
       # The execution tests compile and run real Java and TypeScript solutions.
       - uses: actions/setup-java@v4
@@ -80,18 +82,18 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
         if: steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true' || steps.changes.outputs.rust == 'true'
 
-      - run: npm run check
+      - run: pnpm check
         if: steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true'
 
-      - run: npm test
+      - run: pnpm test
         if: steps.changes.outputs.all == 'true'
 
       # Only the tests whose imports reach a changed file (all of them when
       # package.json or vite.config.ts changed).
-      - run: npx vitest run --changed ${{ steps.changes.outputs.base }}
+      - run: pnpm exec vitest run --changed ${{ steps.changes.outputs.base }}
         if: steps.changes.outputs.all != 'true' && steps.changes.outputs.frontend == 'true'
 
       # UI behaviour tests (Playwright, fake backend). The frontend does not
@@ -99,11 +101,11 @@ jobs:
       - name: UI tests (Playwright)
         if: runner.os == 'Linux' && (steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true')
         run: |
-          npx playwright install --with-deps webkit chromium
-          npm run test:e2e
+          pnpm exec playwright install --with-deps webkit chromium
+          pnpm test:e2e
 
       # `cargo` needs dist/ to exist (tauri::generate_context embeds it).
-      - run: npm run build
+      - run: pnpm build
         if: steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true' || steps.changes.outputs.rust == 'true'
 
       - name: Clippy
