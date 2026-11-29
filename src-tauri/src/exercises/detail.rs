@@ -18,6 +18,7 @@ pub struct ExerciseDetail {
     pub topic: String,
     pub difficulty: Difficulty,
     pub statement: String,
+    pub num_cases: usize,
 }
 
 impl ExerciseDetail {
@@ -28,6 +29,7 @@ impl ExerciseDetail {
             topic: e.topic.clone(),
             difficulty: e.difficulty,
             statement: e.statement.clone(),
+            num_cases: e.cases.len(),
         }
     }
 }
@@ -138,7 +140,11 @@ mod tests {
         let v = serde_json::to_value(detail).unwrap();
         let mut keys: Vec<_> = v.as_object().unwrap().keys().cloned().collect();
         keys.sort();
-        assert_eq!(keys, ["difficulty", "id", "statement", "title", "topic"]);
+        assert_eq!(
+            keys,
+            ["difficulty", "id", "numCases", "statement", "title", "topic"]
+        );
+        assert_eq!(v["numCases"], 2);
         assert_eq!(v["difficulty"], "medium");
         assert_eq!(v["title"], "Paréntesis balanceados");
     }
