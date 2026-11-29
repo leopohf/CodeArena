@@ -7,7 +7,7 @@ documents itself.
 | Folder | Event | What it does |
 |---|---|---|
 | [`review-gate/`](review-gate/README.md) | `SubagentStop` | Records the verdict of each reviewing agent (`qa`, `qa-performance`, `security`, `reviewer`) for the commit it reviewed. |
-| | `PreToolUse` | Blocks creating or merging a pull request until those agents have approved its exact head commit, and blocks writes to the approvals store. |
+| | `PreToolUse` | Blocks creating or merging a pull request until the reviewers assigned to the solution (`assign.mjs`) have approved it; after a change only the affected ones review again. Also blocks writes to the approvals store. |
 
 ## Conventions
 

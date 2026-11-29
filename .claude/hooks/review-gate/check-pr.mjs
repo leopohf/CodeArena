@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { git, isApproving, perfMatches, readApprovals } from './lib.mjs'
+import { git, isApproving, latestVerdict, readAssignment, scopeMatches } from './lib.mjs'
 
 // shortcut: commands are matched as text, so shell tricks (variables, quoting, gh
 // aliases) can slip past; GitHub branch protection is the real gate when needed.
@@ -71,6 +71,7 @@ export function checkGate(input, cwd, prHead) {
 
   const problems = []
   let sha
+  let branch
   if (target.action === 'create') {
     sha = git(['rev-parse', 'HEAD'], cwd)
     if (git(['status', '--porcelain'], cwd) !== '') problems.push('the working tree has uncommitted changes')
@@ -86,43 +87,52 @@ export function checkGate(input, cwd, prHead) {
     if (target.head !== undefined && target.head !== git(['rev-parse', '--abbrev-ref', 'HEAD'], cwd)) {
       problems.push(`head "${target.head}" is not the checked-out, approved branch`)
     }
+    branch = git(['rev-parse', '--abbrev-ref', 'HEAD'], cwd)
   } else {
-    sha = prHead(target.pr, cwd)
+    const head = prHead(target.pr, cwd)
+    sha = head.sha
+    branch = head.branch
     if (target.auto) problems.push('--auto is not allowed: later pushes would merge without approval')
     if (target.matchHead !== sha) {
       problems.push(`pin the approved commit: add --match-head-commit ${sha} (MCP: sha)`)
     }
   }
 
-  const base = tryGit(['merge-base', 'origin/main', sha], cwd) ?? tryGit(['merge-base', 'main', sha], cwd) ?? 'main'
-  const files = git(['diff', '--name-only', base, sha], cwd).split('\n').filter(Boolean)
-  const perf = perfMatches(files)
-  const required = ['qa', 'security', 'reviewer', ...(perf.length ? ['qa-performance'] : [])]
-
-  const approvals = readApprovals(cwd, sha)
-  const status = required.map((agent) => {
-    const line = approvals[agent]
-    if (!line) return { agent, ok: false, text: `${agent}: missing` }
-    const value = line.split(': ')[1]?.split(' @ ')[0]
-    return isApproving(agent, value)
-      ? { agent, ok: true, text: `${agent}: ok` }
-      : { agent, ok: false, text: `${agent}: rejected: ${line}` }
-  })
+  const assigned = readAssignment(cwd, branch)
+  if (!assigned) {
+    problems.push(`no reviewers assigned to ${branch}: run node .claude/hooks/review-gate/assign.mjs <agent>...`)
+  }
+  const status = (assigned ?? []).map((agent) => reviewStatus(cwd, agent, sha))
 
   const allow = problems.length === 0 && status.every((s) => s.ok)
   const message = [
-    `Agent review gate for ${target.action} at ${sha}:`,
+    `Agent review gate for ${target.action} at ${sha} (${branch}):`,
     ...status.map((s) => `  ${s.text}`),
     ...problems.map((p) => `  ${p}`),
-    ...(perf.length ? [`  qa-performance is required by: ${perf.join(', ')}`] : []),
-    ...(allow ? [] : ['Run the missing agents on this exact commit, then try again.']),
+    ...(allow ? [] : ['Run the reviewers listed above on this commit, then try again.']),
   ].join('\n')
   return { allow, message }
 }
 
+// An approval counts for `sha` when it is the agent's nearest verdict and nothing in
+// the agent's scope changed between the approved commit and `sha`.
+function reviewStatus(cwd, agent, sha) {
+  const verdict = latestVerdict(cwd, agent, sha)
+  if (!verdict) return { ok: false, text: `${agent}: missing` }
+  const value = verdict.line.split(': ')[1]?.split(' @ ')[0]
+  if (!isApproving(agent, value)) return { ok: false, text: `${agent}: rejected: ${verdict.line}` }
+  if (verdict.sha === sha) return { ok: true, text: `${agent}: ok` }
+  const changed = scopeMatches(agent, git(['diff', '--name-only', verdict.sha, sha], cwd).split('\n').filter(Boolean))
+  if (changed.length) {
+    return { ok: false, text: `${agent}: changed since ${verdict.sha.slice(0, 7)}: ${changed.slice(0, 5).join(', ')}` }
+  }
+  return { ok: true, text: `${agent}: ok (approved ${verdict.sha.slice(0, 7)}; later changes are outside its scope)` }
+}
+
 function ghPrHead(pr, cwd) {
-  const args = ['pr', 'view', ...(pr ? [pr] : []), '--json', 'headRefOid', '-q', '.headRefOid']
-  return execFileSync('gh', args, { cwd, encoding: 'utf8' }).trim()
+  const args = ['pr', 'view', ...(pr ? [pr] : []), '--json', 'headRefOid,headRefName']
+  const { headRefOid, headRefName } = JSON.parse(execFileSync('gh', args, { cwd, encoding: 'utf8' }))
+  return { sha: headRefOid, branch: headRefName }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

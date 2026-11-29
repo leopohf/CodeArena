@@ -6,14 +6,16 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { gateTarget, checkGate } from '../check-pr.mjs'
 import { recordVerdict } from '../record-verdict.mjs'
+import { writeAssignment } from '../lib.mjs'
 import { makeRepo } from './fixture.mjs'
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } })
 const CREATE = bash('gh pr create --fill')
 const noPr = () => { throw new Error('prHead must not be called for create') }
 
-// A repo whose main is pushed to a bare remote, plus a pushed feature branch.
-function pushedRepo(featureFile = 'src/lib/x.ts') {
+// A repo whose main is pushed to a bare remote, plus a pushed feature branch
+// whose reviewers are assigned (none when `assigned` is null).
+function pushedRepo(featureFile = 'src/lib/x.ts', assigned = ['qa', 'security', 'reviewer']) {
   const r = makeRepo()
   const remote = mkdtempSync(join(tmpdir(), 'gate-remote-'))
   execFileSync('git', ['init', '-q', '--bare', remote])
@@ -22,7 +24,15 @@ function pushedRepo(featureFile = 'src/lib/x.ts') {
   r.git('switch', '-q', '-c', 'feature')
   r.commit(featureFile, 'change\n')
   r.git('push', '-q', '-u', 'origin', 'feature')
+  if (assigned) writeAssignment(r.dir, 'feature', assigned)
   return r
+}
+
+// Commit on the feature branch and push it, so create is allowed to check it.
+function pushCommit(r, file) {
+  const sha = r.commit(file, `change ${Math.random()}\n`)
+  r.git('push', '-q')
+  return sha
 }
 
 function approve(r, agents, sha = r.sha()) {
@@ -91,27 +101,73 @@ test('blocks on a rejected approval', () => {
   assert.match(res.message, /security: rejected/)
 })
 
-test('requires performance when Cargo.lock changed', () => {
-  const r = pushedRepo('src-tauri/Cargo.lock')
+test('blocks create until reviewers are assigned', () => {
+  const r = pushedRepo('src/lib/x.ts', null)
   approve(r, ['qa', 'security', 'reviewer'])
   const res = checkGate(CREATE, r.dir, noPr)
   assert.equal(res.allow, false)
-  assert.match(res.message, /qa-performance: missing/)
-  assert.match(res.message, /src-tauri\/Cargo\.lock/)
-  approve(r, ['qa-performance'])
+  assert.match(res.message, /assign/)
+})
+
+test('requires exactly the assigned reviewers', () => {
+  const r = pushedRepo('src-tauri/Cargo.lock', ['reviewer'])
+  approve(r, ['reviewer'])
   assert.equal(checkGate(CREATE, r.dir, noPr).allow, true)
 })
 
-test('merge uses the PR head', () => {
+test('keeps an approval when later commits are outside its scope', () => {
+  const r = pushedRepo('src/lib/x.ts', ['qa', 'reviewer'])
+  approve(r, ['qa', 'reviewer'])
+  pushCommit(r, '.claude/agents/qa.md')
+  const res = checkGate(CREATE, r.dir, noPr)
+  assert.equal(res.allow, false)
+  assert.match(res.message, /qa: ok/)
+  assert.match(res.message, /reviewer: changed since/)
+  approve(r, ['reviewer'])
+  assert.equal(checkGate(CREATE, r.dir, noPr).allow, true)
+})
+
+test('voids an approval when later commits touch its scope', () => {
+  const r = pushedRepo('src/lib/x.ts', ['qa'])
+  approve(r, ['qa'])
+  pushCommit(r, 'src/lib/y.ts')
+  const res = checkGate(CREATE, r.dir, noPr)
+  assert.equal(res.allow, false)
+  assert.match(res.message, /qa: changed since .*src\/lib\/y\.ts/)
+})
+
+test('a newer rejection wins over an older approval', () => {
+  const r = pushedRepo('src/lib/x.ts', ['qa'])
+  approve(r, ['qa'])
+  pushCommit(r, 'docs/a.md')
+  recordVerdict({ agent_type: 'qa', last_assistant_message: `QA verdict: REJECTED @ ${r.sha()}`, cwd: r.dir })
+  pushCommit(r, 'docs/b.md')
+  const res = checkGate(CREATE, r.dir, noPr)
+  assert.equal(res.allow, false)
+  assert.match(res.message, /qa: rejected/)
+})
+
+test('an approval on rewritten history does not count', () => {
+  const r = pushedRepo('src/lib/x.ts', ['reviewer'])
+  approve(r, ['reviewer'])
+  r.git('commit', '-q', '--amend', '-m', 'rewritten')
+  r.git('push', '-q', '--force')
+  const res = checkGate(CREATE, r.dir, noPr)
+  assert.equal(res.allow, false)
+  assert.match(res.message, /reviewer: missing/)
+})
+
+test('merge uses the PR head and its branch assignment', () => {
   const r = pushedRepo()
   const approved = r.sha()
   approve(r, ['qa', 'security', 'reviewer'])
-  const merge = bash('gh pr merge 3 --squash')
-  assert.equal(checkGate(bash(`gh pr merge 3 --squash --match-head-commit ${approved}`), r.dir, (pr) => (assert.equal(pr, '3'), approved)).allow, true)
+  const head = (sha) => (pr) => (assert.equal(pr, '3'), { sha, branch: 'feature' })
+  assert.equal(checkGate(bash(`gh pr merge 3 --squash --match-head-commit ${approved}`), r.dir, head(approved)).allow, true)
   const other = r.commit('src/lib/z.ts', 'later\n')
-  const res = checkGate(merge, r.dir, () => other)
+  const res = checkGate(bash(`gh pr merge 3 --squash --match-head-commit ${other}`), r.dir, head(other))
   assert.equal(res.allow, false)
   assert.match(res.message, new RegExp(other))
+  assert.equal(checkGate(bash(`gh pr merge 3 --match-head-commit ${approved}`), r.dir, () => ({ sha: approved, branch: 'unassigned' })).allow, false)
 })
 
 test('Write and Edit are judged by the file they touch, not by their content', () => {
@@ -160,9 +216,9 @@ test('merge must pin the approved head commit and never auto-merge', () => {
   const r = pushedRepo()
   const sha = r.sha()
   approve(r, ['qa', 'security', 'reviewer'])
-  const head = () => sha
+  const head = () => ({ sha, branch: 'feature' })
   assert.equal(checkGate(bash(`gh pr merge 3 --squash --match-head-commit ${sha}`), r.dir, head).allow, true)
-  assert.equal(checkGate(bash(`gh pr merge --match-head-commit ${sha} 3`), r.dir, (pr) => (assert.equal(pr, '3'), sha)).allow, true)
+  assert.equal(checkGate(bash(`gh pr merge --match-head-commit ${sha} 3`), r.dir, (pr) => (assert.equal(pr, '3'), { sha, branch: 'feature' })).allow, true)
   assert.equal(checkGate(bash('gh pr merge 3 --squash'), r.dir, head).allow, false)
   assert.equal(checkGate(bash(`gh pr merge 3 --auto --match-head-commit ${sha}`), r.dir, head).allow, false)
   const mcpMerge = (extra) => ({ tool_name: 'mcp__github__merge_pull_request', tool_input: { pullNumber: 3, ...extra } })
