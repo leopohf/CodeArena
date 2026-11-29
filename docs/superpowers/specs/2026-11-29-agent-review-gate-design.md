@@ -1,7 +1,33 @@
 # Agent review gate for pull requests — Design
 
 Date: 2026-11-29
-Status: draft, pending approval
+Status: approved and implemented (2026-11-29); amended the same day, see below.
+
+## Amendments (2026-11-29, user decisions)
+
+These override the sections below where they disagree.
+
+1. **Approval is of the complete solution.** Reviewers judge the whole branch
+   (`git diff main...HEAD`); the SHA only identifies which version they
+   approved. When the solution changes after approval, **only the affected
+   reviewers review again**: an approval still counts for a later commit when
+   nothing in that reviewer's scope (`SCOPES` in `lib.mjs`) changed since the
+   approved commit, and the approved commit is an ancestor of the new one. The
+   `reviewer` is affected by any change. The agent's verdict nearest to the PR
+   head wins, so a newer rejection beats an older approval.
+2. **Reviewers are assigned per solution by the main session**, not always
+   required: `node .claude/hooks/review-gate/assign.mjs <agents>` records them
+   for the branch, at least one. The gate requires exactly the assigned ones
+   and blocks a PR whose branch has no assignment. There is no path-based
+   minimum: `PERF_PATHS` now only defines `qa-performance`'s scope. The PR
+   description says why each reviewer was assigned.
+3. **Commits follow git best practices and are always in English**:
+   `.claude/rules/git-commits.md`. Commits are still not gated.
+
+Also changed during implementation: a rejection is recorded even on a dirty
+tree (only approvals need a clean one); verdicts are read from the agent's
+`SubagentHandback` message in its transcript; the hook tests run with
+`node --test '.claude/hooks/*/tests/*.test.mjs'`.
 
 ## Intent
 
