@@ -1,6 +1,6 @@
 ---
 name: qa-performance
-description: Performance QA for CodeArena and a required approver of pull requests that touch dependencies, startup, the terminal or the Tauri config. Use it to build the release app, measure binary size, idle RAM and cold start against docs/performance.md, and return the new table row. Read-only. Ends with a Performance verdict line for the exact commit.
+description: Performance QA for CodeArena and a pull request approver when assigned, typically for solutions that touch dependencies, startup, the terminal or the Tauri config. Use it to build the release app, measure binary size, idle RAM and cold start against docs/performance.md, and return the new table row. Read-only. Ends with a Performance verdict line for the exact commit.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

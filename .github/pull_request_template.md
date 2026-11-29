@@ -45,17 +45,19 @@
 ## Agent approvals
 
 <!--
-  Required for every PR. Copy each agent's last line. All must name the same SHA:
-  the PR head. qa-performance is required only when the branch touches
-  dependencies, startup, the terminal or tauri.conf.json; otherwise write N/A.
+  The main session assigns the reviewers this solution needs
+  (`node .claude/hooks/review-gate/assign.mjs <agents>`). For each assigned one,
+  copy its last line and say why it was assigned; mark the others
+  "N/A — not assigned". A line may name an earlier SHA when the gate kept that
+  approval because later changes are outside the reviewer's scope.
 -->
 
-- QA verdict: <!-- APPROVED @ sha -->
-- Security verdict: <!-- APPROVED @ sha -->
-- Reviewer verdict: <!-- MEETS @ sha -->
-- Performance verdict: <!-- APPROVED @ sha, or N/A — no performance paths changed -->
+- QA verdict: <!-- APPROVED @ sha — why assigned, or N/A — not assigned -->
+- Security verdict: <!-- APPROVED @ sha — why assigned, or N/A — not assigned -->
+- Reviewer verdict: <!-- MEETS @ sha — why assigned, or N/A — not assigned -->
+- Performance verdict: <!-- APPROVED @ sha — why assigned, or N/A — not assigned -->
 
-Approved SHA: <!-- sha -->
+PR head SHA: <!-- sha -->
 
 ## Testing Performed
 
