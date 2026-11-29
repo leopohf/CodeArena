@@ -21,7 +21,7 @@ export default defineConfig({
     // loaded on demand; the startup chunk stays small.
     chunkSizeWarningLimit: 600,
   },
-  // Only the project tests: not those of worktrees in .claude/.
+  // Only the unit tests under src/ (Playwright specs live in e2e/).
   test: {
     include: ['src/**/*.test.ts'],
   },

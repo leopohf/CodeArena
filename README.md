@@ -94,6 +94,7 @@ can export the history to JSON or YAML.
 ```sh
 npm run check     # Svelte and TypeScript type check
 npm test          # frontend tests (Vitest)
+npm run test:e2e  # UI tests (Playwright; first run: npx playwright install webkit chromium)
 cd src-tauri
 cargo test        # backend tests (need a JDK and Node to run the execution tests)
 cargo clippy --all-targets -- -D warnings

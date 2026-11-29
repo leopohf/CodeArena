@@ -1,0 +1,157 @@
+// Data the fake backend serves. Each test starts from defaultScenario() and
+// changes only what it needs, so the shapes stay those of src/lib/types.ts.
+import type {
+  AppErrorPayload,
+  Config,
+  EnvironmentStatus,
+  ExerciseDetail,
+  ExerciseSummary,
+  Progress,
+  RunReport,
+} from '../../src/lib/types'
+
+export interface Scenario {
+  config: Config
+  exercises: ExerciseSummary[]
+  details: Record<string, ExerciseDetail>
+  /** Key: `${id}/${language}`. Updated by solution_write. */
+  solutions: Record<string, string>
+  progress: Progress
+  environment: EnvironmentStatus
+  /** What solution_run returns for each mode. */
+  reports: { run: RunReport; submit: RunReport }
+  /** Path progress_export resolves to; null = the dialog was cancelled. */
+  exportPath: string | null
+  /** Commands that reject with this payload instead of answering. */
+  failures: Record<string, AppErrorPayload>
+  /** Commands that answer only after this many ms. */
+  delays: Record<string, number>
+}
+
+const ok = (path: string, version: string, required: string) => ({
+  state: 'ok' as const,
+  path,
+  version,
+  required,
+  message: '',
+})
+
+export function defaultScenario(): Scenario {
+  return {
+    config: {
+      exercisesFolder: '/Users/test/Documents/CodeArena',
+      language: 'java',
+      name: 'Ana',
+      appearance: { theme: 'dark', monoFont: 'jetbrains', fontSize: 14 },
+      ai: { provider: 'anthropic', model: 'claude-sonnet-5-5', baseUrl: '', temperature: null },
+    },
+    exercises: [
+      { id: 'two-sum', title: 'Suma de dos', topic: 'Arreglos', difficulty: 'easy', numCases: 4, errors: [] },
+      { id: 'reverse', title: 'Invertir cadena', topic: 'Cadenas', difficulty: 'medium', numCases: 3, errors: [] },
+      { id: 'paths', title: 'Caminos en grafo', topic: 'Grafos', difficulty: 'hard', numCases: 5, errors: [] },
+      {
+        id: 'broken',
+        title: 'broken',
+        topic: '',
+        difficulty: null,
+        numCases: 0,
+        errors: ['exercise.yaml: falta el campo "title"'],
+      },
+    ],
+    details: {
+      'two-sum': {
+        id: 'two-sum',
+        title: 'Suma de dos',
+        topic: 'Arreglos',
+        difficulty: 'easy',
+        statement: 'Devuelve los **índices** de los dos números que suman `target`.',
+      },
+      reverse: {
+        id: 'reverse',
+        title: 'Invertir cadena',
+        topic: 'Cadenas',
+        difficulty: 'medium',
+        statement: 'Invierte la cadena recibida.',
+      },
+    },
+    solutions: {
+      'two-sum/java': 'class Solution {\n  int[] twoSum(int[] nums, int target) {\n    return null;\n  }\n}\n',
+      'two-sum/typescript': 'export function twoSum(nums: number[], target: number): number[] {\n  return []\n}\n',
+      'reverse/java': 'class Solution {}\n',
+      'reverse/typescript': '',
+    },
+    progress: {
+      version: 1,
+      submissions: [
+        {
+          exercise: 'reverse',
+          title: 'Invertir cadena',
+          date: '2026-11-20T10:00:00Z',
+          language: 'java',
+          passed: 1,
+          total: 3,
+          score: 33,
+          duration_ms: 120,
+        },
+        {
+          exercise: 'two-sum',
+          title: 'Suma de dos',
+          date: '2026-11-21T10:00:00Z',
+          language: 'java',
+          passed: 4,
+          total: 4,
+          score: 100,
+          duration_ms: 80,
+        },
+      ],
+      recovered_from: null,
+    },
+    environment: {
+      java: ok('/usr/bin/java', '21.0.2', '17'),
+      node: ok('/usr/local/bin/node', '22.18.0', '22.18'),
+    },
+    reports: {
+      run: {
+        mode: 'run',
+        language: 'java',
+        outcome: 'completed',
+        compileOutput: null,
+        cases: [
+          { number: 1, hidden: false, input: '[2,7,11,15], 9', expected: '[0,1]', actual: '[0,1]', status: 'passed', message: null, ms: 3 },
+          { number: 2, hidden: false, input: '[3,2,4], 6', expected: '[1,2]', actual: '[0,0]', status: 'failed', message: null, ms: 2 },
+        ],
+        passed: 1,
+        total: 2,
+        score: null,
+        durationMs: 34,
+        output: 'depurando...\n',
+        outputTruncated: false,
+        revealed: false,
+        progressError: null,
+      },
+      submit: {
+        mode: 'submit',
+        language: 'java',
+        outcome: 'completed',
+        compileOutput: null,
+        cases: [
+          { number: 1, hidden: false, input: '[2,7,11,15], 9', expected: '[0,1]', actual: '[0,1]', status: 'passed', message: null, ms: 3 },
+          { number: 2, hidden: false, input: '[3,2,4], 6', expected: '[1,2]', actual: '[1,2]', status: 'passed', message: null, ms: 2 },
+          { number: 3, hidden: true, input: null, expected: null, actual: null, status: 'passed', message: null, ms: 2 },
+          { number: 4, hidden: true, input: null, expected: null, actual: null, status: 'passed', message: null, ms: 1 },
+        ],
+        passed: 4,
+        total: 4,
+        score: 100,
+        durationMs: 1250,
+        output: '',
+        outputTruncated: false,
+        revealed: false,
+        progressError: null,
+      },
+    },
+    exportPath: '/Users/test/Downloads/progreso.json',
+    failures: {},
+    delays: {},
+  }
+}

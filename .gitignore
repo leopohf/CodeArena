@@ -26,5 +26,13 @@ dist-ssr
 # Tauri
 src-tauri/target/
 
-# Worktrees de agentes
-.claude/worktrees/
+# Superpowers (working files and worktrees)
+.superpowers/
+.worktrees/
+
+# Playwright
+test-results/
+playwright-report/
+
+# playwright-cli (snapshots, screenshots)
+.playwright-cli/

@@ -1,0 +1,149 @@
+import { expect, test } from './fixtures/app'
+
+test.describe('Pantalla del ejercicio', () => {
+  test.beforeEach(async ({ app, page }) => {
+    await app.open()
+    await page.getByRole('button', { name: 'Suma de dos' }).click()
+    await expect(page.getByRole('heading', { name: 'Suma de dos', level: 1 })).toBeVisible()
+  })
+
+  test('muestra el enunciado y la solución guardada', async ({ page }) => {
+    const statement = page.getByRole('region', { name: 'Enunciado' })
+    await expect(statement.locator('strong')).toHaveText('índices')
+    await expect(statement.locator('code')).toHaveText('target')
+
+    const editor = page.getByRole('region', { name: 'Editor de código' })
+    await expect(editor.getByText('Solution.java')).toBeVisible()
+    await expect(editor.locator('.cm-content')).toContainText('int[] twoSum(int[] nums, int target)')
+    await expect(editor.getByText('Guardado')).toBeVisible()
+  })
+
+  test('guarda lo que se escribe en el editor', async ({ app, page }) => {
+    const editor = page.getByRole('region', { name: 'Editor de código' })
+    await editor.locator('.cm-content').click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type('// hola')
+
+    await expect(editor.getByText('Cambios sin guardar')).toBeVisible()
+    await expect(editor.getByText('Guardado')).toBeVisible()
+    const saved = (await app.state()).solutions['two-sum/java']
+    expect(saved).toContain('// hola')
+    const writes = await app.calls('solution_write')
+    expect(writes.at(-1)?.args).toMatchObject({ id: 'two-sum', language: 'java' })
+  })
+
+  test('muestra el error si no se puede guardar', async ({ app, page }) => {
+    await app.update((s) => {
+      s.failures.solution_write = { kind: 'io', message: 'Disco lleno' }
+    })
+    await page.locator('.cm-content').click()
+    await page.keyboard.type('x')
+
+    await expect(page.getByRole('alert')).toHaveText('No se pudo guardar: Disco lleno')
+  })
+
+  test('Ejecutar muestra los casos visibles', async ({ app, page }) => {
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+
+    const panel = page.getByRole('region', { name: 'Panel de resultados' })
+    await expect(panel.getByText('Casos visibles')).toBeVisible()
+    await expect(panel.locator('.summary')).toHaveText('1 de 2 casos superados · 34 ms')
+    // The same summary is announced to screen readers.
+    await expect(panel.locator('p[aria-live="polite"]')).toHaveText('1 de 2 casos superados · 34 ms')
+    const failed = panel.getByRole('row').filter({ hasText: '[3,2,4], 6' })
+    await expect(failed).toContainText('[0,0]')
+    await expect(failed).toContainText('Fallido')
+    await expect(panel.getByText('depurando...')).toBeVisible()
+
+    const runs = await app.calls('solution_run')
+    expect(runs).toHaveLength(1)
+    expect(runs[0].args).toMatchObject({ id: 'two-sum', language: 'java', mode: 'run' })
+  })
+
+  test('Enviar muestra la puntuación y oculta los casos ocultos', async ({ page }) => {
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click()
+
+    const panel = page.getByRole('region', { name: 'Panel de resultados' })
+    await expect(panel.getByText('Puntuación')).toBeVisible()
+    await expect(panel.locator('.summary')).toHaveText('4 de 4 casos superados · 1,3 s')
+    await expect(panel.getByText('Caso oculto')).toHaveCount(2)
+  })
+
+  test('los atajos de teclado ejecutan y envían', async ({ app, page }) => {
+    await page.locator('.cm-content').click()
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(page.getByText('Casos visibles')).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+Shift+Enter')
+    await expect(page.getByText('Puntuación')).toBeVisible()
+
+    const modes = (await app.calls('solution_run')).map((c) => c.args.mode)
+    expect(modes).toEqual(['run', 'submit'])
+  })
+
+  test('mientras se ejecuta, los botones se desactivan', async ({ app, page }) => {
+    await app.update((s) => {
+      s.delays.solution_run = 800
+    })
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+
+    await expect(page.locator('.message')).toHaveText('Ejecutando…')
+    await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled()
+    await expect(page.getByLabel('Lenguaje')).toBeDisabled()
+    await expect(page.getByText('Casos visibles')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled()
+  })
+
+  test('muestra el error de compilación', async ({ app, page }) => {
+    await app.update((s) => {
+      s.reports.run = {
+        ...s.reports.run,
+        outcome: 'compile_error',
+        compileOutput: 'Solution.java:3: error: missing return statement',
+        cases: [],
+        passed: 0,
+      }
+    })
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+
+    await expect(page.getByRole('heading', { name: 'No compila' })).toBeVisible()
+    await expect(page.getByText('missing return statement')).toBeVisible()
+  })
+
+  test('cambiar de lenguaje abre la otra solución y lo recuerda', async ({ app, page }) => {
+    await page.getByLabel('Lenguaje').selectOption('typescript')
+
+    const editor = page.getByRole('region', { name: 'Editor de código' })
+    await expect(editor.getByText('solution.ts')).toBeVisible()
+    await expect(editor.locator('.cm-content')).toContainText('export function twoSum')
+    await expect.poll(async () => (await app.state()).config.language).toBe('typescript')
+  })
+
+  test('el botón Ejercicios vuelve a la lista', async ({ page }) => {
+    await page.getByRole('link', { name: 'Ejercicios' }).click()
+    await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
+  })
+
+  test('la pestaña Terminal abre una shell en la carpeta del ejercicio', async ({ app, page }) => {
+    await page.getByRole('tab', { name: 'Terminal' }).click()
+
+    await expect(page.getByRole('tab', { name: 'Terminal' })).toHaveAttribute('aria-selected', 'true')
+    await expect.poll(async () => (await app.calls('pty_spawn')).length).toBe(1)
+    expect((await app.calls('pty_spawn'))[0].args).toMatchObject({ id: 'two-sum' })
+
+    // Arrow keys move between the tabs (the terminal takes the focus when it opens).
+    await page.getByRole('tab', { name: 'Terminal' }).focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByRole('tab', { name: 'Casos de prueba' })).toBeFocused()
+    await expect(page.getByRole('tab', { name: 'Casos de prueba' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+test('muestra el error si el ejercicio no se puede abrir', async ({ app, page }) => {
+  await app.open((s) => {
+    s.failures.exercise_get = { kind: 'validation', message: 'exercise.yaml no es válido' }
+  })
+  await page.getByRole('button', { name: 'Suma de dos' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('No se pudo abrir el ejercicio: exercise.yaml no es válido')
+})
