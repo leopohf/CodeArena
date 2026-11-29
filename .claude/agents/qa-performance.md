@@ -18,13 +18,20 @@ Targets (enforced on macOS): binary < 15 MB, idle RAM < 100 MB with one terminal
 open, cold start < 1 s.
 
 How you measure (Rust needs `source "$HOME/.cargo/env"`):
+- Load first: run `uptime`. If the load average is high, take more runs, use
+  the median, and say so in the report.
 - Build: `pnpm tauri build --bundles app`.
 - Sizes: `ls -lh` of the binary and `du -sh` of the `.app`.
 - RAM: `.claude/skills/verify/measure-ram.sh <path to CodeArena.app> 3` (three
   runs; physical footprint, as the doc explains).
 - Startup: the method `docs/performance.md` describes; if it describes none,
   time from launch to the window appearing, over three runs, and say how.
-- Close every app instance you started when done.
+- Every wait (for the window, for the app to start) has a 30 s limit. When it
+  runs out, count that run as a failed launch, close the app and go on with the
+  next run. Never poll without a limit: a window that never appears must not
+  hang the review.
+- Close every app instance you started when done, and check that
+  `pgrep -x codearena` prints nothing.
 
 Verdict rules:
 - REJECTED if a target is exceeded, or a regression beyond the documented noise:
