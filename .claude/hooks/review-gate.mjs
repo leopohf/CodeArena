@@ -5,17 +5,48 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { git, isApproving, perfMatches, readApprovals } from './lib.mjs'
 
-export function gateTarget({ tool_name, tool_input = {} }) {
-  if (tool_name === 'Bash') {
-    const m = /\bgh\s+pr\s+(create|merge)\b(.*)/.exec(tool_input.command ?? '')
-    if (!m) return null
-    if (m[1] === 'create') return { action: 'create', pr: null }
-    const pr = m[2].split(/[\s;&|]+/).find((arg) => arg && !arg.startsWith('-')) ?? null
-    return { action: 'merge', pr }
+// shortcut: commands are matched as text, so shell tricks (variables, quoting, gh
+// aliases) can slip past; GitHub branch protection is the real gate when needed.
+// Only at the start of a command segment, so text that merely mentions it passes.
+const START = String.raw`(?:^|[;&|(]\s*)(?:\S*/)?gh\s+`
+const PR_CMD = new RegExp(`${START}pr\\s+(create|new|merge)\\b([^;&|\\n]*)`, 'm')
+const API_CMD = new RegExp(`${START}api\\b([^;&|\\n]*)`, 'm')
+const VALUE_FLAGS = new Set(['-t', '--subject', '-b', '--body', '-F', '--body-file', '-R', '--repo', '-A', '--author-email', '--match-head-commit'])
+
+function parseMerge(args) {
+  const tokens = args.trim().split(/\s+/).filter(Boolean)
+  let pr = null
+  let matchHead = null
+  for (let i = 0; i < tokens.length; i++) {
+    const [flag, inline] = tokens[i].split('=')
+    if (flag === '--match-head-commit') matchHead = inline ?? tokens[i + 1] ?? null
+    if (VALUE_FLAGS.has(flag) && inline === undefined) i++
+    else if (!flag.startsWith('-') && pr === null) pr = flag
   }
-  if (/__create_pull_request$/.test(tool_name)) return { action: 'create', pr: null }
-  if (/__merge_pull_request$/.test(tool_name)) return { action: 'merge', pr: String(tool_input.pullNumber) }
+  return { pr, matchHead, auto: tokens.includes('--auto') }
+}
+
+function parseTarget({ tool_name, tool_input = {} }) {
+  if (JSON.stringify(tool_input).includes('agent-approvals')) return { action: 'tamper' }
+  if (tool_name === 'Bash') {
+    const command = tool_input.command ?? ''
+    const m = PR_CMD.exec(command)
+    if (m && m[1] === 'merge') return { action: 'merge', ...parseMerge(m[2]) }
+    if (m) return { action: 'create', pr: null, args: m[2], command }
+    const api = API_CMD.exec(command)
+    if (api && /pulls/.test(api[1]) && /\/merge\b|-X\s*(POST|PUT|PATCH)|--method\s+(POST|PUT|PATCH)|\s(-f|-F|--field|--raw-field|--input)\b/.test(api[1])) {
+      return { action: 'api' }
+    }
+    return null
+  }
+  if (/__create_pull_request$/.test(tool_name)) return { action: 'create', pr: null, head: tool_input.head }
+  if (/__merge_pull_request$/.test(tool_name)) return { action: 'merge', pr: String(tool_input.pullNumber), matchHead: tool_input.sha ?? null, auto: false }
   return null
+}
+
+export function gateTarget(input) {
+  const target = parseTarget(input)
+  return target && (target.action === 'create' || target.action === 'merge') ? { action: target.action, pr: target.pr } : null
 }
 
 function tryGit(args, cwd) {
@@ -27,8 +58,14 @@ function tryGit(args, cwd) {
 }
 
 export function checkGate(input, cwd, prHead) {
-  const target = gateTarget(input)
+  const target = parseTarget(input)
   if (!target) return { allow: true, message: '' }
+  if (target.action === 'tamper') {
+    return { allow: false, message: 'Agent review gate: only the SubagentStop hook may touch agent-approvals.' }
+  }
+  if (target.action === 'api') {
+    return { allow: false, message: 'Agent review gate: create or merge PRs with gh pr create / gh pr merge, not gh api, so the approvals can be checked.' }
+  }
 
   const problems = []
   let sha
@@ -38,8 +75,21 @@ export function checkGate(input, cwd, prHead) {
     const upstream = tryGit(['rev-parse', '@{u}'], cwd)
     if (!upstream) problems.push('the branch has no upstream: push it first')
     else if (upstream !== sha) problems.push('HEAD is not pushed: the PR would not contain the approved commit')
+    if (/(^|\s)(--head|-H|--repo|-R)(\s|=|$)/.test(target.args ?? '')) {
+      problems.push('--head and --repo are not allowed: create the PR from the checked-out, approved branch')
+    }
+    if (/(?:^|[;&|(]\s*)cd\s|\bgit\s+-C\s/m.test(target.command ?? '')) {
+      problems.push('run it from the repository without cd or git -C, so the gate checks the same branch')
+    }
+    if (target.head !== undefined && target.head !== git(['rev-parse', '--abbrev-ref', 'HEAD'], cwd)) {
+      problems.push(`head "${target.head}" is not the checked-out, approved branch`)
+    }
   } else {
     sha = prHead(target.pr, cwd)
+    if (target.auto) problems.push('--auto is not allowed: later pushes would merge without approval')
+    if (target.matchHead !== sha) {
+      problems.push(`pin the approved commit: add --match-head-commit ${sha} (MCP: sha)`)
+    }
   }
 
   const base = tryGit(['merge-base', 'origin/main', sha], cwd) ?? tryGit(['merge-base', 'main', sha], cwd) ?? 'main'

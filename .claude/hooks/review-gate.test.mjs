@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -107,9 +107,65 @@ test('merge uses the PR head', () => {
   const approved = r.sha()
   approve(r, ['qa', 'security', 'reviewer'])
   const merge = bash('gh pr merge 3 --squash')
-  assert.equal(checkGate(merge, r.dir, (pr) => (assert.equal(pr, '3'), approved)).allow, true)
+  assert.equal(checkGate(bash(`gh pr merge 3 --squash --match-head-commit ${approved}`), r.dir, (pr) => (assert.equal(pr, '3'), approved)).allow, true)
   const other = r.commit('src/lib/z.ts', 'later\n')
   const res = checkGate(merge, r.dir, () => other)
   assert.equal(res.allow, false)
   assert.match(res.message, new RegExp(other))
+})
+
+// Final review fixes.
+test('C1: blocks tools that touch the approvals store', () => {
+  assert.equal(checkGate(bash('echo x > .git/agent-approvals/abc/qa'), '/nonexistent', noPr).allow, false)
+  assert.equal(checkGate({ tool_name: 'Write', tool_input: { file_path: '/r/.git/agent-approvals/abc/qa', content: 'x' } }, '/nonexistent', noPr).allow, false)
+  assert.equal(checkGate({ tool_name: 'Write', tool_input: { file_path: '/r/src/a.ts', content: 'x' } }, '/nonexistent', noPr).allow, true)
+})
+
+test('I1: a rejection on a dirty tree still replaces an approval', () => {
+  const r = pushedRepo()
+  approve(r, ['qa', 'security', 'reviewer'])
+  writeFileSync(join(r.dir, 'new.test.ts'), 'pending\n')
+  assert.equal(recordVerdict({ agent_type: 'qa', last_assistant_message: `QA verdict: REJECTED @ ${r.sha()}`, cwd: r.dir }).recorded, true)
+  rmSync(join(r.dir, 'new.test.ts'))
+  const res = checkGate(CREATE, r.dir, noPr)
+  assert.equal(res.allow, false)
+  assert.match(res.message, /qa: rejected/)
+})
+
+test('I2: gates gh pr new and PR-changing gh api calls', () => {
+  assert.deepEqual(gateTarget(bash('gh pr new --fill')), { action: 'create', pr: null })
+  assert.equal(checkGate(bash('gh api repos/o/r/pulls -f head=x -f base=main'), '/nonexistent', noPr).allow, false)
+  assert.equal(checkGate(bash('gh api -X PUT repos/o/r/pulls/3/merge'), '/nonexistent', noPr).allow, false)
+  assert.equal(checkGate(bash('gh api repos/o/r/pulls/3'), '/nonexistent', noPr).allow, true)
+})
+
+test('I3: blocks create for another branch, repo or directory', () => {
+  const r = pushedRepo()
+  approve(r, ['qa', 'security', 'reviewer'])
+  for (const cmd of ['gh pr create --head other --fill', 'gh pr create -H other', 'gh pr create -R o/r', 'cd ../x && gh pr create', 'git -C ../x push && gh pr create']) {
+    assert.equal(checkGate(bash(cmd), r.dir, noPr).allow, false, cmd)
+  }
+  const mcp = (head) => ({ tool_name: 'mcp__github__create_pull_request', tool_input: { head, base: 'main' } })
+  assert.equal(checkGate(mcp('feature'), r.dir, noPr).allow, true)
+  assert.equal(checkGate(mcp('other'), r.dir, noPr).allow, false)
+})
+
+test('I4: merge must pin the approved head commit and never auto-merge', () => {
+  const r = pushedRepo()
+  const sha = r.sha()
+  approve(r, ['qa', 'security', 'reviewer'])
+  const head = () => sha
+  assert.equal(checkGate(bash(`gh pr merge 3 --squash --match-head-commit ${sha}`), r.dir, head).allow, true)
+  assert.equal(checkGate(bash(`gh pr merge --match-head-commit ${sha} 3`), r.dir, (pr) => (assert.equal(pr, '3'), sha)).allow, true)
+  assert.equal(checkGate(bash('gh pr merge 3 --squash'), r.dir, head).allow, false)
+  assert.equal(checkGate(bash(`gh pr merge 3 --auto --match-head-commit ${sha}`), r.dir, head).allow, false)
+  const mcpMerge = (extra) => ({ tool_name: 'mcp__github__merge_pull_request', tool_input: { pullNumber: 3, ...extra } })
+  assert.equal(checkGate(mcpMerge({ sha }), r.dir, head).allow, true)
+  assert.equal(checkGate(mcpMerge({}), r.dir, head).allow, false)
+})
+
+test('M1: mentions of the commands in text are not gated', () => {
+  assert.equal(gateTarget(bash('git commit -m "docs: how gh pr create is gated"')), null)
+  assert.equal(gateTarget(bash('grep -rn "gh pr merge" .')), null)
+  assert.deepEqual(gateTarget(bash('git push && gh pr create --fill')), { action: 'create', pr: null })
 })

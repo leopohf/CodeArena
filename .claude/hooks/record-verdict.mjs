@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { GATED_AGENTS, approvalsDir, git, parseVerdict } from './lib.mjs'
+import { GATED_AGENTS, approvalsDir, git, isApproving, parseVerdict } from './lib.mjs'
 
 export function recordVerdict({ agent_type, last_assistant_message, cwd }) {
   if (!GATED_AGENTS.includes(agent_type)) return { recorded: false, reason: `${agent_type} is not a gated agent` }
@@ -11,7 +11,8 @@ export function recordVerdict({ agent_type, last_assistant_message, cwd }) {
   if (!verdict) return { recorded: false, reason: `${agent_type}: no verdict line with a full commit SHA` }
   const head = git(['rev-parse', 'HEAD'], cwd)
   if (verdict.sha !== head) return { recorded: false, reason: `${agent_type}: verdict is for ${verdict.sha}, HEAD is ${head}` }
-  if (git(['status', '--porcelain'], cwd) !== '') {
+  // Only an approval needs a clean tree: a rejection must always void an earlier approval.
+  if (isApproving(agent_type, verdict.value) && git(['status', '--porcelain'], cwd) !== '') {
     return { recorded: false, reason: `${agent_type}: the working tree has uncommitted changes` }
   }
   const dir = join(approvalsDir(cwd), head)
