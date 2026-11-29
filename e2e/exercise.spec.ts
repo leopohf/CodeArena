@@ -18,6 +18,12 @@ test.describe('Pantalla del ejercicio', () => {
     await expect(editor.getByText('Guardado')).toBeVisible()
   })
 
+  test('muestra el logo en la cabecera', async ({ page }) => {
+    const header = page.getByRole('banner')
+    await expect(header.getByRole('img', { name: 'CodeArena' })).toBeVisible()
+    await expect(header.getByRole('link', { name: 'Ejercicios' })).toBeVisible()
+  })
+
   test('guarda lo que se escribe en el editor', async ({ app, page }) => {
     const editor = page.getByRole('region', { name: 'Editor de código' })
     await editor.locator('.cm-content').click()

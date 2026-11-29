@@ -17,6 +17,17 @@ test.describe('Lista de ejercicios', () => {
     await expect(paths.getByRole('img', { name: 'Sin intentar' })).toBeVisible()
   })
 
+  test('la barra lateral marca la sección abierta', async ({ app, page }) => {
+    await app.open()
+    const nav = page.getByRole('navigation', { name: 'Navegación principal' })
+    await expect(nav.getByText('CodeArena')).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Ejercicios' })).toHaveAttribute('aria-current', 'page')
+
+    await nav.getByRole('link', { name: 'Mi progreso' }).click()
+    await expect(nav.getByRole('link', { name: 'Mi progreso' })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Ejercicios' })).not.toHaveAttribute('aria-current', 'page')
+  })
+
   test('filtra por texto, tema y complejidad', async ({ app, page }) => {
     await app.open()
     const search = page.getByRole('searchbox', { name: 'Buscar ejercicio' })
