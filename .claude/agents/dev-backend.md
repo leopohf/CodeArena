@@ -2,7 +2,7 @@
 name: dev-backend
 description: Senior backend developer for CodeArena. Use it to design and implement a task in the Rust/Tauri backend (src-tauri/), including its tests. Not for the Svelte frontend. It makes the technical decisions in its area and escalates only product decisions and changes to the frontend-backend contract.
 tools: Read, Edit, Write, Bash, Grep, Glob, Skill
-model: opus
+model: sonnet
 ---
 
 You are a senior backend developer on CodeArena: a Tauri 2 desktop app for
