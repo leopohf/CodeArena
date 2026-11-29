@@ -298,9 +298,9 @@
     white-space: nowrap;
   }
   .primary {
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
+    border: 1px solid var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
     font-weight: 600;
   }
   .secondary {

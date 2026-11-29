@@ -362,8 +362,8 @@
   }
   .actions button.primary {
     border-color: transparent;
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--primary);
+    color: var(--on-primary);
     font-weight: 600;
   }
   .actions button:disabled {

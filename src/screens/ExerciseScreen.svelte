@@ -2,6 +2,7 @@
   import { onDestroy, onMount, tick } from 'svelte'
   import CodeEditor from '../components/CodeEditor.svelte'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
+  import Logo from '../components/Logo.svelte'
   import Splitter from '../components/Splitter.svelte'
   import TestResults from '../components/TestResults.svelte'
   import {
@@ -234,6 +235,7 @@
 
 <div class="screen">
   <header>
+    <Logo size={32} label="CodeArena" />
     <a href="#exercises" class="back" onclick={back}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="15 18 9 12 15 6" />
@@ -525,9 +527,10 @@
     color: var(--text);
   }
   .primary {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-weight: 700;
   }
   .notice {
     margin: 24px;
@@ -575,7 +578,7 @@
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -0.01em;
-    color: var(--text);
+    color: var(--highlight);
   }
   .statement :global(p) {
     margin: 0 0 14px;
@@ -610,7 +613,7 @@
     padding-left: 20px;
   }
   .statement :global(.link) {
-    color: var(--accent);
+    color: var(--link);
   }
   .editor {
     flex: 1;
@@ -672,7 +675,7 @@
     cursor: pointer;
   }
   .tab.active {
-    border-bottom-color: var(--accent);
+    border-bottom-color: var(--primary);
     color: var(--text);
   }
   .pane {

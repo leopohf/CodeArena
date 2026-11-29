@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1d212a"/>
-      <stop offset="1" stop-color="#0e1014"/>
+    <linearGradient id="bg" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#004d98"/>
+      <stop offset="1" stop-color="#a50044"/>
     </linearGradient>
   </defs>
-  <!-- macOS icon grid: 824 px body centred on the 1024 canvas. -->
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
-  <rect x="100.5" y="100.5" width="823" height="823" rx="184.5" fill="none" stroke="#343a47" stroke-width="3"/>
-  <g fill="none" stroke="#7ab4ff" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
-    <polyline points="400 352 240 512 400 672"/>
-    <polyline points="624 352 784 512 624 672"/>
-    <line x1="560" y1="320" x2="464" y2="704" stroke="#4fd18b"/>
+  <!-- macOS icon grid: 824 px body centred on the 1024 canvas. Same mark as src/components/Logo.svelte. -->
+  <rect x="100" y="100" width="824" height="824" rx="206" fill="url(#bg)"/>
+  <g transform="translate(512 512) scale(7.04) translate(-48 -48)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="32,30 14,48 32,66" stroke="#ffffff" stroke-width="9"/>
+    <polyline points="64,30 82,48 64,66" stroke="#ffffff" stroke-width="9"/>
+    <line x1="38" y1="70" x2="58" y2="26" stroke="#edbb00" stroke-width="8"/>
+    <polyline points="47,33 58,26 60,39" stroke="#edbb00" stroke-width="8"/>
   </g>
 </svg>

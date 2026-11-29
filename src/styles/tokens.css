@@ -17,6 +17,18 @@
   --text-faint: #5d6575;
   --accent: #7ab4ff;
   --on-accent: #0e1014;
+  /* Brand: blue and maroon from the logo, yellow for the main action. */
+  --brand: #004d98;
+  --brand-border: #2f6fb8;
+  --on-brand: #ffffff;
+  --brand-alt: #a50044;
+  --on-brand-alt: #ffffff;
+  --primary: #edbb00;
+  --primary-hover: #ffd54a;
+  --on-primary: #0e1014;
+  --link: #edbb00;
+  --link-hover: #ffd54a;
+  --highlight: #edbb00;
   --ok: #4fd18b;
   --ok-bg: #143224;
   --ok-text: #6fe0a2;
@@ -57,6 +69,18 @@
   --text-faint: #8a92a2;
   --accent: #1f5fbf;
   --on-accent: #ffffff;
+  --brand: #004d98;
+  --brand-border: #004d98;
+  --on-brand: #ffffff;
+  --brand-alt: #a50044;
+  --on-brand-alt: #ffffff;
+  --primary: #edbb00;
+  --primary-hover: #f5c92e;
+  --on-primary: #14171c;
+  /* Yellow text is unreadable on white: links and titles use the brand blue. */
+  --link: #004d98;
+  --link-hover: #003a73;
+  --highlight: #004d98;
   --ok: #1e8a52;
   --ok-bg: #ddf3e6;
   --ok-text: #14663b;

@@ -54,9 +54,9 @@
   const theme = EditorView.theme({
     '&': { height: '100%', backgroundColor: 'var(--bg)', color: 'var(--text)', fontSize: 'var(--code-size, 14px)' },
     '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '24px' },
-    '.cm-content': { padding: '16px 0', caretColor: 'var(--accent)' },
+    '.cm-content': { padding: '16px 0', caretColor: 'var(--primary)' },
     '.cm-line': { padding: '0 20px 0 8px' },
-    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--primary)', borderLeftWidth: '2px' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
       backgroundColor: 'var(--selected)',
     },

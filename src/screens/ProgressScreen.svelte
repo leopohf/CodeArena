@@ -342,15 +342,15 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--selected);
-    color: var(--accent);
+    background: var(--brand-alt);
+    color: var(--on-brand-alt);
     font-size: 28px;
     font-weight: 700;
   }
   .initial {
     font-size: 28px;
     font-weight: 700;
-    color: var(--accent);
+    color: var(--on-brand-alt);
   }
   .headings {
     display: flex;
@@ -568,13 +568,14 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--accent);
+    color: var(--link);
     font: inherit;
     font-weight: 600;
     text-align: left;
     cursor: pointer;
   }
   .link:hover {
+    color: var(--link-hover);
     text-decoration: underline;
   }
   .title {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { shortcutLabel } from '../lib/shortcuts'
+  import Logo from './Logo.svelte'
 
   export type Section = 'list' | 'progress'
 
@@ -17,10 +18,8 @@
 
 <nav aria-label="Navegación principal">
   <div class="logo">
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <polyline points="8 6 2 12 8 18" /><polyline points="16 6 22 12 16 18" />
-    </svg>
-    <span>CodeArena</span>
+    <Logo size={32} />
+    <span>Code<span class="arena">Arena</span></span>
   </div>
   <a
     href="#exercises"
@@ -39,7 +38,7 @@
     onclick={(e) => go(e, 'progress')}
   >
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" />
+      <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
     </svg>
     Mi progreso
   </a>
@@ -72,8 +71,8 @@
     font-weight: 700;
     letter-spacing: -0.01em;
   }
-  .logo svg {
-    color: var(--accent);
+  .arena {
+    color: var(--highlight);
   }
   a,
   .settings {
@@ -101,8 +100,8 @@
     cursor: pointer;
   }
   a[aria-current='page'] {
-    background: var(--selected);
-    color: var(--text);
+    background: var(--brand);
+    color: var(--on-brand);
     font-weight: 600;
   }
 </style>

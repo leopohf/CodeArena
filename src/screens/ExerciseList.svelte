@@ -303,10 +303,10 @@
     padding: 0 18px;
     border: 0;
     border-radius: var(--radius);
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--primary);
+    color: var(--on-primary);
     font: inherit;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
   }
   .filters {
@@ -502,14 +502,15 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--text);
+    color: var(--link);
     font: inherit;
     font-weight: 600;
     text-align: left;
     cursor: pointer;
   }
   .open:hover {
-    color: var(--accent);
+    color: var(--link-hover);
+    text-decoration: underline;
   }
   .has-errors {
     padding: 3px 8px;
