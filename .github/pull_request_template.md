@@ -35,12 +35,27 @@
 
 ## Quality & Verification Checklist
 
-- [ ] **Tests**: All automated unit & integration tests pass (`pnpm test` / `mvn verify`).
-- [ ] **Coverage**: Maintained or exceeded **90% line and branch coverage** across modified projects.
-- [ ] **Lint**: Linters and formatters pass with zero errors (`pnpm lint`).
+- [ ] **Frontend**: `pnpm check`, `pnpm test:coverage` and `pnpm test:e2e` pass.
+- [ ] **Backend**: `cargo clippy --all-targets -- -D warnings` and `cargo llvm-cov --fail-under-lines 86` pass.
+- [ ] **Coverage**: Coverage thresholds pass (ratchet: raise them when coverage grows, never lower them).
 - [ ] **Branch Sync**: Branch is rebased onto the latest `main` with no merge conflicts.
 - [ ] **Commit Convention**: Commit messages adhere to Conventional Commits.
 - [ ] **Documentation**: Relevant `README.md` files updated if applicable.
+
+## Agent approvals
+
+<!--
+  Required for every PR. Copy each agent's last line. All must name the same SHA:
+  the PR head. qa-performance is required only when the branch touches
+  dependencies, startup, the terminal or tauri.conf.json; otherwise write N/A.
+-->
+
+- QA verdict: <!-- APPROVED @ sha -->
+- Security verdict: <!-- APPROVED @ sha -->
+- Reviewer verdict: <!-- MEETS @ sha -->
+- Performance verdict: <!-- APPROVED @ sha, or N/A — no performance paths changed -->
+
+Approved SHA: <!-- sha -->
 
 ## Testing Performed
 
