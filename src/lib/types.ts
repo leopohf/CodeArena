@@ -18,6 +18,7 @@ export interface ExerciseDetail {
   topic: string
   difficulty: Difficulty
   statement: string
+  numCases: number
 }
 
 export type ThemeChoice = 'system' | 'dark' | 'light'

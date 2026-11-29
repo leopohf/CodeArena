@@ -65,6 +65,7 @@ export function defaultScenario(): Scenario {
         topic: 'Arreglos',
         difficulty: 'easy',
         statement: 'Devuelve los **índices** de los dos números que suman `target`.',
+        numCases: 4,
       },
       reverse: {
         id: 'reverse',
@@ -72,6 +73,7 @@ export function defaultScenario(): Scenario {
         topic: 'Cadenas',
         difficulty: 'medium',
         statement: 'Invierte la cadena recibida.',
+        numCases: 3,
       },
     },
     solutions: {

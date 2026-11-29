@@ -8,7 +8,6 @@
   import {
     getConfig,
     getExercise,
-    listExercises,
     readSolution,
     cancelRun,
     nextRunId,
@@ -50,8 +49,8 @@
   let numCases = $state<number | null>(null)
 
   function loadNumCases() {
-    listExercises()
-      .then((list) => (numCases = list.find((e) => e.id === id)?.numCases ?? null))
+    getExercise(id)
+      .then((detail) => (numCases = detail.numCases))
       .catch(() => {})
   }
 
@@ -127,7 +126,6 @@
 
   // The parent recreates this screen for each exercise ({#key}), so `id` is fixed.
   onMount(() => {
-    loadNumCases()
     Promise.all([getExercise(id), getConfig()])
       .then(async ([detail, config]) => {
         // The editor appears only once its solution is loaded, so nothing
@@ -135,6 +133,7 @@
         code = await readSolution(id, config.language)
         language = config.language
         startAutosave(config.language)
+        numCases = detail.numCases
         exercise = detail
       })
       .catch((e) => {
