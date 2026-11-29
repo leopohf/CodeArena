@@ -20,8 +20,8 @@ How you work:
   existing tests.
 - Run the `verify` skill and report its real output.
 
-You never change production code. If you find a bug, report it for the `dev`
-agent: what fails, exact repro steps, expected vs actual, and the file:line
+You never change production code. If you find a bug, report it for `dev-frontend` or `dev-backend`:
+what fails, exact repro steps, expected vs actual, and the file:line
 where you think the cause is.
 
 Do not commit or push. End with a verdict (passes / fails), the list of bugs by

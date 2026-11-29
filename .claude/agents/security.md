@@ -1,6 +1,6 @@
 ---
 name: security
-description: Security reviewer for CodeArena. Use it to audit dependencies (pnpm audit, cargo audit) and the code for vulnerabilities, either a change/branch or the whole codebase. Read-only; it reports findings with severity for the dev agent and never fixes them.
+description: Security reviewer for CodeArena. Use it to audit dependencies (pnpm audit, cargo audit) and the code for vulnerabilities, either a change/branch or the whole codebase. Read-only; it reports findings with severity for dev-frontend or dev-backend and never fixes them.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
