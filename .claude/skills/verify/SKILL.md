@@ -8,7 +8,8 @@ description: Run CodeArena's full verification (frontend type check, build, Vite
 Run the steps in order and stop at the first failure. Redirect long output to
 a file in the scratchpad and read only its tail.
 
-1. Rust toolchain on this shell's PATH: `source "$HOME/.cargo/env"`.
+1. Rust toolchain on this shell's PATH: `source "$HOME/.cargo/env"`
+   (inside an agent worktree sandbox use `PATH="$HOME/.cargo/bin:$PATH"`).
 2. Frontend, from the repo root:
    - `npm run check` → must end with `0 ERRORS 0 WARNINGS`.
    - `npm test` → all Vitest tests pass.
@@ -109,6 +110,5 @@ output, the CSP of `tauri.conf.json`, the window or the packaged app: those
 are `cargo test` plus step 4, only when the change touches them.
 
 Report each step's result with the output line that proves it. If something
-fails, do not wave it through: name the step and the error, then find the root
-cause before fixing: reproduce the failure, isolate what causes it, and add a
-test that fails without the fix.
+fails, do not wave it through: name the step and the error, then follow
+superpowers:systematic-debugging.

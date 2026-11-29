@@ -26,6 +26,10 @@ dist-ssr
 # Tauri
 src-tauri/target/
 
+# Superpowers (working files and worktrees)
+.superpowers/
+.worktrees/
+
 # Playwright
 test-results/
 playwright-report/
