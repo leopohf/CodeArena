@@ -12,14 +12,18 @@ a file in the scratchpad and read only its tail.
    (inside an agent worktree sandbox use `PATH="$HOME/.cargo/bin:$PATH"`).
 2. Frontend, from the repo root:
    - `pnpm check` → must end with `0 ERRORS 0 WARNINGS`.
-   - `pnpm test` → all Vitest tests pass.
+   - `pnpm test:coverage` → all Vitest tests pass and no `ERROR: Coverage`
+     line (thresholds in `vite.config.ts`).
    - `pnpm build` → must end with `✓ built`.
    - `pnpm test:e2e` → ends with `N passed` and no `failed` or `flaky`.
      These are the UI behaviour tests (see "UI tests" below); browsers missing
      → `pnpm exec playwright install webkit chromium` once.
 3. Backend, in `src-tauri/`:
    - `cargo clippy --all-targets -- -D warnings` → no output besides `Finished`.
-   - `cargo test` → every `test result: ok`.
+   - `cargo llvm-cov --fail-under-lines 86 --summary-only` → every
+     `test result: ok` and exit 0 (the line-coverage threshold; keep it equal
+     to the one in `.github/workflows/ci.yml`). Missing → once:
+     `cargo install cargo-llvm-cov --locked && rustup component add llvm-tools-preview`.
 4. The native app, only for what the UI tests cannot reach (see below):
    - Start `pnpm tauri dev` in the background, output to a log.
    - Wait until the log contains `target/debug/codearena` (the log has ANSI

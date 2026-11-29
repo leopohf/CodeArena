@@ -24,5 +24,11 @@ export default defineConfig({
   // Only the unit tests under src/ (Playwright specs live in e2e/).
   test: {
     include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**'],
+      // Ratchet: the measured baseline on 2026-11-29; raise, never lower.
+      thresholds: { lines: 18, branches: 24 },
+    },
   },
 })
