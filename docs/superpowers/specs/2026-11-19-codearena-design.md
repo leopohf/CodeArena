@@ -33,8 +33,7 @@ User profile).
 - Real terminal (PTY) built into the exercise screen.
 - Local student progress, exportable to JSON or YAML.
 - Generate with AI: new exercises and test cases. *(Postponed on 2026-11-20 at
-  the user's request: not part of the first release; plan kept in
-  `docs/superpowers/plans/2026-11-20-phase-8-ai.md`.)*
+  the user's request: not part of the first release; later implemented in phase 8.)*
 - Check and install the environment (JDK, Node.js) through scripts.
 
 **Non-goals (for now)**
@@ -377,7 +376,7 @@ tests; it stops for review.
    for now** (user's decision), leaving the configuration ready to add it;
    verification of the performance criteria.
 10. **Pending checks:** a real Anthropic run of both AI flows and Java Run
-   from the UI (`docs/superpowers/plans/2026-11-21-phase-10-pending-checks.md`).
+   from the UI.
 
 ## 13. Identity
 

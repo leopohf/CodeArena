@@ -6,10 +6,9 @@ description: Run CodeArena's full verification (frontend type check, build, Vite
 # Verify CodeArena
 
 Run the steps in order and stop at the first failure. Redirect long output to
-a file (scratchpad or `.superpowers/`) and read only its tail.
+a file in the scratchpad and read only its tail.
 
-1. Rust toolchain on this shell's PATH: `source "$HOME/.cargo/env"`
-   (inside an agent worktree sandbox use `PATH="$HOME/.cargo/bin:$PATH"`).
+1. Rust toolchain on this shell's PATH: `source "$HOME/.cargo/env"`.
 2. Frontend, from the repo root:
    - `npm run check` → must end with `0 ERRORS 0 WARNINGS`.
    - `npm test` → all Vitest tests pass.
@@ -84,10 +83,32 @@ Text in `aria-live` regions is repeated in the DOM: scope the locator.
 `--repeat-each=3` catches flaky ones; on failure the trace is in
 `test-results/` (`npx playwright show-trace <zip>`).
 
+## Exploring the UI by hand (playwright-cli)
+
+To look at a screen or try a flow before writing its test, drive the same
+frontend and fake backend with `playwright-cli` (skill `playwright-cli`).
+Run it from the scratchpad: it writes snapshots to `./.playwright-cli/`.
+
+```bash
+npm run dev > <scratchpad>/vite.log 2>&1 &   # unless tauri dev already runs
+node .claude/skills/verify/mock-script.mjs <scratchpad>/mock.js
+cd <scratchpad>
+playwright-cli open --browser=webkit
+playwright-cli run-code "async page => { await page.addInitScript({ path: '<scratchpad>/mock.js' }); await page.goto('http://localhost:1420/') }"
+playwright-cli snapshot        # then click/fill/press by ref or "role=…"
+playwright-cli console error   # uncaught errors
+playwright-cli close; pkill -f "node.*vite"
+```
+
+Browser missing → `playwright-cli install-browser webkit` (the CLI keeps its
+own browsers, apart from those of `npx playwright install`). This is for
+exploring only: what you check by hand still needs a test in `e2e/`.
+
 The fake backend does not cover the real Rust side, the real terminal
 output, the CSP of `tauri.conf.json`, the window or the packaged app: those
 are `cargo test` plus step 4, only when the change touches them.
 
 Report each step's result with the output line that proves it. If something
-fails, do not wave it through: name the step and the error, then follow
-superpowers:systematic-debugging.
+fails, do not wave it through: name the step and the error, then find the root
+cause before fixing: reproduce the failure, isolate what causes it, and add a
+test that fails without the fix.
