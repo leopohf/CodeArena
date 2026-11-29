@@ -34,7 +34,7 @@ gh pr create / merge     ──PreToolUse───▶ check-pr.mjs ──reads�
 | File | Role |
 |---|---|
 | `lib.mjs` | Shared: verdict patterns and parsing, the approvals store location, `PERF_PATHS`. |
-| `record-verdict.mjs` | `SubagentStop` hook. Records a verdict only when its SHA is `HEAD`; an approval also needs a clean working tree, while a rejection is always recorded so it voids an earlier approval. Always exits 0. |
+| `record-verdict.mjs` | `SubagentStop` hook. Finds the verdict line in the agent's own words: its last message or, since subagents hand their report back through a `SubagentHandback` tool call, that call's `message` in the agent transcript (other tool calls are ignored). Records a verdict only when its SHA is `HEAD`; an approval also needs a clean working tree, while a rejection is always recorded so it voids an earlier approval. Always exits 0. |
 | `check-pr.mjs` | `PreToolUse` hook (`Bash`, `Write`, `Edit`, `NotebookEdit`, GitHub MCP create/merge). Exit 2 blocks the call; the reason goes to stderr. |
 | `tests/` | `node:test` suites on throwaway git repos (`fixture.mjs`). |
 

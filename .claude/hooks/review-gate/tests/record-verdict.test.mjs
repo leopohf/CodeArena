@@ -88,3 +88,33 @@ test('needsPerformance', () => {
   assert.equal(needsPerformance(['package.json']), true)
   assert.equal(needsPerformance(['docs/package.json']), false)
 })
+
+// Real subagents hand their report back through a SubagentHandback tool call,
+// so the verdict is in the transcript, not in last_assistant_message.
+function transcript(r, entries) {
+  const file = join(r.dir, '..', `${r.dir.split('/').pop()}-agent.jsonl`)
+  writeFileSync(file, entries.map((content) => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content } })).join('\n') + '\n')
+  return file
+}
+
+test('reads the verdict from the SubagentHandback message in the transcript', () => {
+  const r = makeRepo()
+  const line = `QA verdict: APPROVED @ ${r.sha()}`
+  const path = transcript(r, [
+    [{ type: 'text', text: 'working' }],
+    [{ type: 'tool_use', name: 'SubagentHandback', input: { message: `report\n${line}` } }],
+  ])
+  const res = recordVerdict({ agent_type: 'qa', last_assistant_message: '', agent_transcript_path: path, cwd: r.dir })
+  assert.equal(res.recorded, true)
+  assert.equal(readApprovals(r.dir, r.sha()).qa, line)
+})
+
+test('ignores verdict text inside other tool calls', () => {
+  const r = makeRepo()
+  const path = transcript(r, [
+    [{ type: 'tool_use', name: 'Bash', input: { command: `echo "QA verdict: APPROVED @ ${r.sha()}"` } }],
+  ])
+  const res = recordVerdict({ agent_type: 'qa', last_assistant_message: '', agent_transcript_path: path, cwd: r.dir })
+  assert.equal(res.recorded, false)
+  assert.deepEqual(readApprovals(r.dir, r.sha()), {})
+})
