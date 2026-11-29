@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-verdict.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-gate/record-verdict.mjs\""
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-gate.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/review-gate/check-pr.mjs\""
           }
         ]
       }

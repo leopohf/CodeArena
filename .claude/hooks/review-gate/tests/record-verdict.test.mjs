@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseVerdict, approvalsDir, readApprovals, needsPerformance } from './lib.mjs'
-import { recordVerdict } from './record-verdict.mjs'
+import { parseVerdict, approvalsDir, readApprovals, needsPerformance } from '../lib.mjs'
+import { recordVerdict } from '../record-verdict.mjs'
 import { makeRepo } from './fixture.mjs'
 
 const SHA = 'a'.repeat(40)

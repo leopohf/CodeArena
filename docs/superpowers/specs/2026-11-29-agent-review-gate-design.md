@@ -167,7 +167,7 @@ no dependencies) *(Claude's call: Node is already required by the project)*.
 
 ### 1. Record — `SubagentStop`
 
-When an agent stops, `record-verdict.mjs`:
+When an agent stops, `review-gate/record-verdict.mjs`:
 1. Reads the stopped agent's type and final message from the hook input. If
    the type is not one of the four gated agents, it exits.
 2. Finds the verdict line; extracts value and SHA.
@@ -184,7 +184,7 @@ to the user before building anything else.
 
 ### 2. Enforce — `PreToolUse`
 
-`review-gate.mjs` runs before:
+`review-gate/check-pr.mjs` runs before:
 - Bash commands that contain `gh pr create` or `gh pr merge`;
 - `mcp__github__create_pull_request` and `mcp__github__merge_pull_request`.
 

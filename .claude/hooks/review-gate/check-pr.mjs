@@ -27,7 +27,9 @@ function parseMerge(args) {
 }
 
 function parseTarget({ tool_name, tool_input = {} }) {
-  if (JSON.stringify(tool_input).includes('agent-approvals')) return { action: 'tamper' }
+  // Bash is judged by its command; Write/Edit by the file they touch, so docs may name the store.
+  const touched = tool_name === 'Bash' ? tool_input.command ?? '' : tool_input.file_path ?? tool_input.notebook_path ?? ''
+  if (touched.includes('agent-approvals')) return { action: 'tamper' }
   if (tool_name === 'Bash') {
     const command = tool_input.command ?? ''
     const m = PR_CMD.exec(command)

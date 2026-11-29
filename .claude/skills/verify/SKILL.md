@@ -15,7 +15,7 @@ a file in the scratchpad and read only its tail.
    - `pnpm test:coverage` → all Vitest tests pass and no `ERROR: Coverage`
      line (thresholds in `vite.config.ts`).
    - `pnpm build` → must end with `✓ built`.
-   - `node --test '.claude/hooks/*.test.mjs'` → `fail 0` (the agent review gate
+   - `node --test '.claude/hooks/*/tests/*.test.mjs'` → `fail 0` (the agent review gate
      hooks).
    - `pnpm test:e2e` → ends with `N passed` and no `failed` or `flaky`.
      These are the UI behaviour tests (see "UI tests" below); browsers missing

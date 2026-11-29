@@ -4,8 +4,8 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { gateTarget, checkGate } from './review-gate.mjs'
-import { recordVerdict } from './record-verdict.mjs'
+import { gateTarget, checkGate } from '../check-pr.mjs'
+import { recordVerdict } from '../record-verdict.mjs'
 import { makeRepo } from './fixture.mjs'
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } })
@@ -114,14 +114,20 @@ test('merge uses the PR head', () => {
   assert.match(res.message, new RegExp(other))
 })
 
-// Final review fixes.
-test('C1: blocks tools that touch the approvals store', () => {
+test('Write and Edit are judged by the file they touch, not by their content', () => {
+  const store = 'agent-' + 'approvals'
+  const write = (file_path, content) => ({ tool_name: 'Write', tool_input: { file_path, content } })
+  assert.equal(checkGate(write('/r/.claude/hooks/README.md', `verdicts live in .git/${store}/`), '/nonexistent', noPr).allow, true)
+  assert.equal(checkGate({ tool_name: 'Edit', tool_input: { file_path: `/r/.git/${store}/x/qa`, old_string: 'a', new_string: 'b' } }, '/nonexistent', noPr).allow, false)
+})
+
+test('blocks tools that touch the approvals store', () => {
   assert.equal(checkGate(bash('echo x > .git/agent-approvals/abc/qa'), '/nonexistent', noPr).allow, false)
   assert.equal(checkGate({ tool_name: 'Write', tool_input: { file_path: '/r/.git/agent-approvals/abc/qa', content: 'x' } }, '/nonexistent', noPr).allow, false)
   assert.equal(checkGate({ tool_name: 'Write', tool_input: { file_path: '/r/src/a.ts', content: 'x' } }, '/nonexistent', noPr).allow, true)
 })
 
-test('I1: a rejection on a dirty tree still replaces an approval', () => {
+test('a rejection on a dirty tree still replaces an approval', () => {
   const r = pushedRepo()
   approve(r, ['qa', 'security', 'reviewer'])
   writeFileSync(join(r.dir, 'new.test.ts'), 'pending\n')
@@ -132,14 +138,14 @@ test('I1: a rejection on a dirty tree still replaces an approval', () => {
   assert.match(res.message, /qa: rejected/)
 })
 
-test('I2: gates gh pr new and PR-changing gh api calls', () => {
+test('gates gh pr new and PR-changing gh api calls', () => {
   assert.deepEqual(gateTarget(bash('gh pr new --fill')), { action: 'create', pr: null })
   assert.equal(checkGate(bash('gh api repos/o/r/pulls -f head=x -f base=main'), '/nonexistent', noPr).allow, false)
   assert.equal(checkGate(bash('gh api -X PUT repos/o/r/pulls/3/merge'), '/nonexistent', noPr).allow, false)
   assert.equal(checkGate(bash('gh api repos/o/r/pulls/3'), '/nonexistent', noPr).allow, true)
 })
 
-test('I3: blocks create for another branch, repo or directory', () => {
+test('blocks create for another branch, repo or directory', () => {
   const r = pushedRepo()
   approve(r, ['qa', 'security', 'reviewer'])
   for (const cmd of ['gh pr create --head other --fill', 'gh pr create -H other', 'gh pr create -R o/r', 'cd ../x && gh pr create', 'git -C ../x push && gh pr create']) {
@@ -150,7 +156,7 @@ test('I3: blocks create for another branch, repo or directory', () => {
   assert.equal(checkGate(mcp('other'), r.dir, noPr).allow, false)
 })
 
-test('I4: merge must pin the approved head commit and never auto-merge', () => {
+test('merge must pin the approved head commit and never auto-merge', () => {
   const r = pushedRepo()
   const sha = r.sha()
   approve(r, ['qa', 'security', 'reviewer'])
@@ -164,7 +170,7 @@ test('I4: merge must pin the approved head commit and never auto-merge', () => {
   assert.equal(checkGate(mcpMerge({}), r.dir, head).allow, false)
 })
 
-test('M1: mentions of the commands in text are not gated', () => {
+test('mentions of the commands in text are not gated', () => {
   assert.equal(gateTarget(bash('git commit -m "docs: how gh pr create is gated"')), null)
   assert.equal(gateTarget(bash('grep -rn "gh pr merge" .')), null)
   assert.deepEqual(gateTarget(bash('git push && gh pr create --fill')), { action: 'create', pr: null })
