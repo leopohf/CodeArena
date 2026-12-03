@@ -15,7 +15,7 @@ other or to the user; each reports back to the main session.
            │  main session commits (git-commits.md) and pushes the branch
            │
  3 VALIDATE│  assigned reviewers on the complete solution:
-           │  qa · security · reviewer · qa-performance
+           │  qa · qa-performance  ─▶ commit their output ─▶ security · reviewer
            │      any REJECTED ─▶ back to 2; only affected reviewers re-run
            │
  4 PR      │  gh pr create / gh pr merge --match-head-commit <sha>  (review gate)
@@ -66,6 +66,11 @@ Choosing reviewers (write the reason for each in the PR description):
 
 - Commit and push before reviewing: agents refuse a dirty working tree, and
   verdicts are tied to the commit they reviewed.
+- Order: `qa` and `qa-performance` first, then commit what they hand back
+  (`qa`'s new tests, `qa-performance`'s row in `docs/performance.md`), then
+  `security` and `reviewer` last. Any commit voids `reviewer`'s approval, and
+  tests under `src/` or `src-tauri/` void `security`'s: run them first and
+  they run twice.
 - Pass the `reviewer` the request, the product-owner's criteria or the spec.
 - Within each step reviewers can run in parallel: they take turns on port
   1420 through the queue in the `verify` skill. Run `qa-performance` alone
