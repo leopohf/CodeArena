@@ -18,7 +18,7 @@ Before anything:
 What you check:
 - Flows: what the student does, end to end. Playwright e2e (`e2e/`, fake backend
   in `e2e/fixtures`) and, for what e2e cannot reach (real Rust side, terminal,
-  window), the native app as the `verify` skill's step 4 describes.
+  window), the native app as the `verify` skill's native-app step describes.
 - Edge cases a student can hit without intent: empty or huge input, missing
   JDK/Node, compile errors, an infinite loop (they must see a timeout and the app
   must not hang), failing tests, AI failures, empty states.

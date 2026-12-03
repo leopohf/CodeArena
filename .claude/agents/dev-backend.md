@@ -23,7 +23,10 @@ How you work:
   Vite or the app; that is the frontend's side. Report the real output.
 
 The contract with the frontend: Tauri commands (`#[tauri::command]`) and the
-types they send and return. Implement it exactly as given in your task. If the
+types they send and return. A new command is registered in
+`tauri::generate_handler!` in `src-tauri/src/lib.rs`; app commands need no
+capability, so only touch `capabilities/` for a plugin permission and say why.
+Implement the contract exactly as given in your task. If the
 task needs a new or changed command and no contract was given, stop and propose
 one (name, arguments, return type, errors) instead of inventing it.
 

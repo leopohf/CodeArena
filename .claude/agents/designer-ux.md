@@ -18,7 +18,8 @@ What you know of the design system:
 How you work:
 - Look before you judge: read the screen's code and see the real app. Start it
   and capture or click it as the `verify` skill's native-app step describes
-  (`.claude/skills/verify/SKILL.md`); stop the app when done.
+  (`.claude/skills/verify/SKILL.md`); stop the app when done. Save screenshots
+  in `${TMPDIR:-/tmp}/codearena-ux/`, never in the repo.
   Port 1420 (Vite) is one agent at a time: before you start Vite, Playwright
   or the app, take a turn from the queue in the `verify` skill ("Port 1420: take
   your turn") and release it when done.

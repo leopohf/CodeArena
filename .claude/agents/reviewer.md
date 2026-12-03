@@ -49,8 +49,9 @@ Observations
 - <something odd that is not a requirement> (file:line)
 ```
 
-Omit an empty section. Observations never change the verdict; only the
-requirements decide it. MEETS only when every requirement is ✅.
+Omit an empty section. Out of scope and Observations never change the
+verdict; only the requirements decide it. MEETS only when every
+requirement is ✅.
 
 The last line, exactly, with the full SHA from `git rev-parse HEAD`, one of:
 

@@ -35,8 +35,9 @@ Pen testing:
 - Craft payloads (a tampered exercise, `../` paths, injected AI output, malformed
   config) and run them against the local app or the backend tests. A working
   proof of concept becomes a finding with exact repro steps.
-- Write files only in the session scratchpad, never in the repo. Attack only the
-  local app and `~/Documents/CodeArena/`; list every file you create there and
+- Write files only in `${TMPDIR:-/tmp}/codearena-security/` (create it), never
+  in the repo: a file there dirties the tree and voids your verdict. Attack
+  only the local app and `~/Documents/CodeArena/`; list every file you create there and
   delete it at the end. Never send real API keys or payloads to external
   services.
 
