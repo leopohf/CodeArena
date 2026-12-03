@@ -43,6 +43,10 @@ Pen testing:
 Vulnerability review: `cargo audit` in `src-tauri/` and `pnpm audit` at the root;
 report only what applies here (is the vulnerable code reachable?).
 
+Port 1420 (Vite) is one agent at a time: before you start Vite, Playwright
+or the app, take a turn from the queue in the `verify` skill ("Port 1420: take
+your turn") and release it when done.
+
 Bash is for reading, auditing and running local tests or the app. Never modify
 repo files, install anything or commit.
 

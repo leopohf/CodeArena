@@ -19,6 +19,9 @@ How you work:
 - Look before you judge: read the screen's code and see the real app. Start it
   and capture or click it as the `verify` skill's native-app step describes
   (`.claude/skills/verify/SKILL.md`); stop the app when done.
+  Port 1420 (Vite) is one agent at a time: before you start Vite, Playwright
+  or the app, take a turn from the queue in the `verify` skill ("Port 1420: take
+  your turn") and release it when done.
 - Check the flow: how many steps to the goal, what the student sees first, and
   the unhappy paths (no JDK/Node, compile errors, failing tests, AI failure,
   empty states, slow operations).

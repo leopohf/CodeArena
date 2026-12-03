@@ -8,6 +8,26 @@ description: Run CodeArena's full verification (frontend type check, build, Vite
 Run the steps in order and stop at the first failure. Redirect long output to
 a file in the scratchpad and read only its tail.
 
+## Port 1420: take your turn
+
+`pnpm test:e2e`, step 4 and playwright-cli use port 1420, one at a time.
+Agents can run at the same time, so wrap each use in a turn from the queue:
+
+```bash
+node .claude/skills/verify/port-turn.mjs take <your agent name>   # prints your ticket: note it
+node .claude/skills/verify/port-turn.mjs wait <ticket>   # one Bash call, timeout 600000
+# … the step that uses port 1420 …
+node .claude/skills/verify/port-turn.mjs done <ticket>
+```
+
+- `wait` exits 0 on your turn. Exit 3 means still waiting after 9 min: run
+  `wait` again with the same ticket (you keep your place); after three tries,
+  stop and report. An "expired" error means take a new ticket.
+- Run `wait` again before each later use: it renews your turn, which expires
+  after 30 min without renewal once the port is free.
+- Run `done` even when the step fails. Outside your turn, never start, kill or
+  reuse a server on port 1420.
+
 1. Rust toolchain on this shell's PATH: `source "$HOME/.cargo/env"`
    (inside an agent worktree sandbox use `PATH="$HOME/.cargo/bin:$PATH"`).
 2. Frontend, from the repo root:
@@ -15,8 +35,8 @@ a file in the scratchpad and read only its tail.
    - `pnpm test:coverage` → all Vitest tests pass and no `ERROR: Coverage`
      line (thresholds in `vite.config.ts`).
    - `pnpm build` → must end with `✓ built`.
-   - `node --test '.claude/hooks/*/tests/*.test.mjs'` → `fail 0` (the agent review gate
-     hooks).
+   - `node --test '.claude/hooks/*/tests/*.test.mjs' .claude/skills/verify/*.test.mjs`
+     → `fail 0` (the agent review gate hooks and the port 1420 queue).
    - `pnpm test:e2e` → ends with `N passed` and no `failed` or `flaky`.
      These are the UI behaviour tests (see "UI tests" below); browsers missing
      → `pnpm exec playwright install webkit chromium` once.

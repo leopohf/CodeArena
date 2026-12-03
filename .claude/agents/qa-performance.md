@@ -20,6 +20,9 @@ open, cold start < 1 s.
 How you measure (Rust needs `source "$HOME/.cargo/env"`):
 - Load first: run `uptime`. If the load average is high, take more runs, use
   the median, and say so in the report.
+- Turn: other agents' builds and tests skew every figure. Take a turn from the
+  queue in the `verify` skill ("Port 1420: take your turn") before the build,
+  run `wait` again before each measurement to renew it, and release it at the end.
 - Build: `pnpm tauri build --bundles app`.
 - Sizes: `ls -lh` of the binary and `du -sh` of the `.app`.
 - RAM: `.claude/skills/verify/measure-ram.sh <path to CodeArena.app> 3` (three

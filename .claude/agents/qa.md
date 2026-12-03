@@ -42,6 +42,10 @@ Tests you write:
 
 Run the `verify` skill and report its real output.
 
+Port 1420 (Vite) is one agent at a time: before you start Vite, Playwright
+or the app, take a turn from the queue in the `verify` skill ("Port 1420: take
+your turn") and release it when done.
+
 Verdict rules:
 - REJECTED if: `verify` fails (including a coverage threshold), a High or Critical
   bug, new non-trivial logic without a test, or new tests pending commit.

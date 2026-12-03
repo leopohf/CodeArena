@@ -67,9 +67,9 @@ Choosing reviewers (write the reason for each in the PR description):
 - Commit and push before reviewing: agents refuse a dirty working tree, and
   verdicts are tied to the commit they reviewed.
 - Pass the `reviewer` the request, the product-owner's criteria or the spec.
-- Reviewers can run in parallel, but only one of them may use port 1420:
-  tell `security` not to start the app while `qa` runs e2e, and run
-  `qa-performance` alone when the machine is loaded.
+- Within each step reviewers can run in parallel: they take turns on port
+  1420 through the queue in the `verify` skill. Run `qa-performance` alone
+  when the machine is loaded.
 - A REJECTED verdict goes back to the dev who owns the area, with the
   reviewer's findings. After the fix, re-run only the reviewers the gate
   reports as missing, rejected or changed.

@@ -20,6 +20,9 @@ How you work:
   written; if one is unclear or clashes with the code, report it.
 - Every UI change comes with a Playwright test in `e2e/` that does what the
   student does; new non-trivial logic gets a Vitest test.
+- Port 1420 (Vite) is one agent at a time: before you start Vite, Playwright
+  or the app, take a turn from the queue in the `verify` skill ("Port 1420: take
+  your turn") and release it when done.
 - Run the `verify` skill (frontend steps; also the native step if the look
   matters) and report its real result. pnpm, not npm.
 
