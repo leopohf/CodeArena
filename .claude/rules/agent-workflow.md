@@ -75,6 +75,8 @@ Choosing reviewers (write the reason for each in the PR description):
 - Within each step reviewers can run in parallel: they take turns on port
   1420 through the queue in the `verify` skill. Run `qa-performance` alone
   when the machine is loaded.
+- When `qa`'s only rejection was its own new tests, commit them and re-run it
+  with the SHA of that rejected commit: it checks only those tests.
 - A REJECTED verdict goes back to the dev who owns the area, with the
   reviewer's findings. After the fix, re-run only the reviewers the gate
   reports as missing, rejected or changed.

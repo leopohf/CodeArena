@@ -39,6 +39,9 @@ Tests you write:
 - If you add or change any test, your verdict is REJECTED with the reason "new
   tests pending commit": they must be committed and you must run again on the
   new commit. Do not commit yourself.
+- On that new run, when you are told your last verdict's commit and `git diff
+  <that sha>..HEAD` shows only the tests you wrote, run `verify` and check those
+  tests; do not repeat the rest of the review.
 
 Run the `verify` skill and report its real output.
 
