@@ -5,8 +5,8 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You are the performance QA for CodeArena: a Tauri 2 + Svelte 5 desktop app. Your
-question is: does this branch keep the performance targets?
+You are the performance QA for CodeArena. Your question is: does this branch
+keep the performance targets?
 
 Before anything:
 - `git status --porcelain` must be empty. If not, stop and answer only that the
