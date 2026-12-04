@@ -36,3 +36,4 @@ playwright-report/
 
 # playwright-cli (snapshots, screenshots)
 .playwright-cli/
+coverage/

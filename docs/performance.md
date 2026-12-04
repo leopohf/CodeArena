@@ -15,10 +15,11 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 | 2026-11-20 | 9 — polish | macOS x86_64 | 5.1 MB | 5.2 MB | 73–77 MB on the list · 92 MB on an exercise · 108–112 MB with one terminal open (dark and light alike; a build without the Unicode 11 addon measured 120 MB, so builds vary by about ±10 MB) | 0.65–0.91 s (first launch after a build: 1.74 s) |
 | 2026-11-21 | 8 — AI clients | macOS x86_64 | 5.8 MB (`cargo build --release`; reqwest + rustls with ring, keyring) | — | — | — |
 | 2026-11-21 | 8 — AI generation (complete) | macOS x86_64 | 6.6 MB | 6.7 MB | 69–86 MB on the list (two runs; the first after a build is the higher one) | — |
+| 2026-11-29 | agents + pnpm | macOS x86_64 | 6.6 MB | 6.7 MB | 75–80 MB on the list (three runs) | 0.76–0.81 s (first launch after a build: 1.10 s) |
 
 ### How it is measured
 
-- **Binary and `.app`:** `ls -lh` / `du -sh` after `npm run tauri build -- --bundles app`.
+- **Binary and `.app`:** `ls -lh` / `du -sh` after `pnpm tauri build --bundles app`.
 - **RAM (from phase 4):** physical footprint (`footprint`, the figure Activity
   Monitor shows) of `codearena` and the WebKit processes that start with it,
   12 s after opening the app on the exercise list:
