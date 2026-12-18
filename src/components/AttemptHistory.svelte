@@ -1,10 +1,22 @@
 <script lang="ts">
-  import { attemptState, formatAttemptDate, type AttemptState } from '../lib/history'
+  import { attemptAction as action, attemptState, formatAttemptDate, type AttemptState } from '../lib/history'
   import { STATUS_LABEL, formatMs } from '../lib/results'
   import { formatClock } from '../lib/timed'
-  import { LANGUAGE_LABEL, type Attempt } from '../lib/types'
+  import { LANGUAGE_LABEL, type Attempt, type Language } from '../lib/types'
 
-  let { attempts, error }: { attempts: Attempt[] | null; error: string | null } = $props()
+  let {
+    attempts,
+    error,
+    language,
+    onview,
+    onrestore,
+  }: {
+    attempts: Attempt[] | null
+    error: string | null
+    language: Language
+    onview: (a: Attempt) => void
+    onrestore: (a: Attempt) => void
+  } = $props()
 
   // The student's pick; null follows the newest attempt, also after a new run.
   let picked = $state<number | null>(null)
@@ -14,7 +26,6 @@
   })
   const sel = $derived(attempts?.find((a) => a.number === picked) ?? attempts?.[0])
 
-  const action = (a: Attempt) => (a.mode === 'submit' ? 'Enviar' : 'Ejecutar')
   const pill: Record<AttemptState, string> = { Error: 'err', Superado: 'ok', Parcial: 'warn', Fallido: 'err' }
   const limitLabel = (a: Attempt) => `${Math.round((a.timeLimitSec ?? 0) / 60)}m`
 
@@ -82,6 +93,15 @@
       </ul>
       {#if sel.note}
         <p class="note">{sel.note}</p>
+      {/if}
+      <div class="actions">
+        <button type="button" class="btn" onclick={() => onview(sel)}>Ver código de esta ejecución</button>
+        <button type="button" class="btn" disabled={sel.language !== language} onclick={() => onrestore(sel)}>
+          Restaurar en el editor
+        </button>
+      </div>
+      {#if sel.language !== language}
+        <p class="muted small">Esta ejecución es de {LANGUAGE_LABEL[sel.language]}: cambia el lenguaje del editor para restaurarla.</p>
       {/if}
     </div>
   </div>
@@ -272,5 +292,26 @@
     font-family: var(--font-mono);
     font-size: 12px;
     line-height: 1.5;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .btn {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 </style>
