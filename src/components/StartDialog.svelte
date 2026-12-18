@@ -41,7 +41,8 @@
     if (!items.length) return
     const first = items[0]
     const last = items[items.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
+    // The dialog itself takes focus when its background is clicked.
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
       e.preventDefault()
       last.focus()
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -278,7 +279,7 @@
     gap: 8px;
   }
   .option {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 14px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);

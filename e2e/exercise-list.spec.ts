@@ -103,6 +103,16 @@ test.describe('Lista de ejercicios', () => {
     await expect(page.getByRole('heading', { name: 'Invertir cadena', level: 1 })).toBeVisible()
   })
 
+  test('Shift+Tab no sale del diálogo tras pulsar su fondo', async ({ app, page }) => {
+    await app.open()
+    await page.getByRole('button', { name: 'Invertir cadena' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Invertir cadena' })
+
+    await dialog.getByText('¿Cómo quieres resolverlo?').click()
+    await page.keyboard.press('Shift+Tab')
+    await expect(dialog.getByRole('button', { name: 'Comenzar', exact: true })).toBeFocused()
+  })
+
   test('cancelar o Escape cierran el diálogo y devuelven el foco', async ({ app, page }) => {
     await app.open()
     const title = page.getByRole('button', { name: 'Invertir cadena' })
