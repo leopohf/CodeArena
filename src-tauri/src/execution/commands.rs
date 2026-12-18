@@ -12,7 +12,9 @@ use super::tools::ToolOverrides;
 use crate::blocking::run_blocking;
 use crate::error::{AppResult, Context};
 use crate::exercises::detail::load;
+use crate::exercises::solutions::read_solution;
 use crate::exercises::templates::Language;
+use crate::progress::attempts::{attempt_from, AttemptStore, Timed};
 use crate::progress::store::{ProgressStore, Submission};
 use crate::progress::time::now_rfc3339;
 use crate::state::AppState;
@@ -108,22 +110,30 @@ impl RunRegistry {
 pub async fn solution_run(
     state: State<'_, AppState>,
     progress: State<'_, Arc<ProgressStore>>,
+    attempts: State<'_, Arc<AttemptStore>>,
     runs: State<'_, Arc<RunRegistry>>,
     run: u32,
     id: String,
     language: Language,
     mode: RunMode,
+    timed: Option<Timed>,
 ) -> AppResult<RunReport> {
     let config = state.config();
     let overrides = ToolOverrides::from(&config);
     let folder = config.exercises_folder;
     let store = progress.inner().clone();
+    let history = attempts.inner().clone();
     let registry = runs.inner().clone();
     let cancel = registry.start(run);
     let result = run_blocking(move || {
         let reveal = should_reveal(&store, &id, mode);
         let mut report = run_exercise(&folder, &id, language, mode, reveal, &overrides, &cancel)?;
         finalize_reveal(&mut report);
+        // The history is secondary: a failure here never fails the run.
+        let code = read_solution(&folder, &id, language).unwrap_or_default();
+        if let Err(e) = history.record(&id, attempt_from(&report, code, timed)) {
+            eprintln!("Could not record the attempt: {e}");
+        }
         // A compile error is not a submission: nothing ran.
         let ran = matches!(report.outcome, Outcome::Completed | Outcome::TimedOut);
         if mode == RunMode::Submit && ran {

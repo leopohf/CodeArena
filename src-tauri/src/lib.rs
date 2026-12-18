@@ -60,6 +60,7 @@ pub fn run() {
             exercises::commands::exercises_list,
             exercises::commands::solution_read,
             exercises::commands::solution_write,
+            progress::attempts::attempts_list,
             progress::commands::progress_export,
             progress::commands::progress_get,
             pty::commands::pty_ack,
@@ -112,6 +113,9 @@ fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(std::sync::Arc::new(ProgressStore::new(
         &paths.app_data_dir()?,
     )));
+    app.manage(std::sync::Arc::new(
+        crate::progress::attempts::AttemptStore::new(&paths.app_data_dir()?),
+    ));
     app.manage(PtyManager::default());
     app.manage(crate::ai::cancel::Generations::default());
     app.manage::<std::sync::Arc<dyn crate::ai::secrets::SecretStore>>(std::sync::Arc::new(
