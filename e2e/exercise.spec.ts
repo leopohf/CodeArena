@@ -265,6 +265,75 @@ test.describe('Pestaña Historial', () => {
     await expect.poll(async () => (await app.calls('solution_run')).length).toBe(1)
     expect((await app.calls('solution_run'))[0].args.timed).toBeNull()
   })
+
+  test.describe('código de una ejecución', () => {
+    const editorOf = (page: Page) => page.getByRole('region', { name: 'Editor de código' })
+    const openHistory = async (app: App, page: Page, edit?: Parameters<App['open']>[0]) => {
+      await app.open(edit)
+      await page.getByRole('button', { name: 'Suma de dos' }).click()
+      await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
+      await page.getByRole('tab', { name: /Historial/ }).click()
+    }
+
+    test('ver el código no toca el editor y se vuelve a él', async ({ app, page }) => {
+      await openHistory(app, page)
+      await editorOf(page).locator('.cm-content').click()
+      await page.keyboard.type('// mio')
+      await page.getByRole('button', { name: /#2/ }).click()
+      await page.getByRole('button', { name: 'Ver código de esta ejecución' }).click()
+
+      const code = page.getByRole('region', { name: 'Código de la ejecución #2' })
+      await expect(code).toContainText('class Solution {}')
+      await expect(editorOf(page)).toContainText('Solo lectura')
+      await expect(editorOf(page)).toContainText('Ejecución #2 · Ejecutar')
+      await expect(editorOf(page)).toContainText('1/2 casos · Parcial')
+      await expect(page.getByRole('button', { name: 'Volver a mi código' })).toBeFocused()
+      await expect(editorOf(page).locator('.cm-content')).toBeHidden()
+
+      await page.getByRole('button', { name: 'Volver a mi código' }).click()
+      await expect(code).toHaveCount(0)
+      await expect(editorOf(page).locator('.cm-content')).toContainText('// mio')
+      await expect(editorOf(page).locator('.cm-content')).toBeFocused()
+    })
+
+    test('restaurar reemplaza el código en un solo paso deshacible', async ({ app, page }) => {
+      await openHistory(app, page)
+      const content = editorOf(page).locator('.cm-content')
+      await page.getByRole('button', { name: /#2/ }).click()
+      await page.getByRole('button', { name: 'Restaurar en el editor' }).click()
+
+      await expect(content).toHaveText('class Solution {}')
+      await expect(content).toBeFocused()
+      await expect(editorOf(page).getByText('Guardado')).toBeVisible()
+      expect((await app.state()).solutions['two-sum/java']).toBe('class Solution {}')
+
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect(content).toContainText('int[] twoSum(int[] nums, int target)')
+      await expect(editorOf(page).getByText('Guardado')).toBeVisible()
+      expect((await app.state()).solutions['two-sum/java']).toContain('twoSum')
+    })
+
+    test('restaurar desde el aviso de solo lectura sale de la vista', async ({ app, page }) => {
+      await openHistory(app, page)
+      await page.getByRole('button', { name: 'Ver código de esta ejecución' }).click()
+      await editorOf(page).getByRole('button', { name: 'Restaurar en el editor' }).click()
+      await expect(page.getByRole('button', { name: 'Volver a mi código' })).toHaveCount(0)
+      await expect(editorOf(page).locator('.cm-content')).toHaveText('class Solution {}')
+    })
+
+    test('no restaura el código de otro lenguaje', async ({ app, page }) => {
+      await openHistory(app, page, (s) => {
+        s.attempts['two-sum'][0].language = 'typescript'
+      })
+      await expect(page.getByRole('button', { name: 'Restaurar en el editor' })).toBeDisabled()
+      await expect(page.getByText('Esta ejecución es de TypeScript')).toBeVisible()
+
+      await page.getByRole('button', { name: 'Ver código de esta ejecución' }).click()
+      await expect(editorOf(page).getByText('solution.ts')).toBeVisible()
+      await expect(editorOf(page).getByRole('button', { name: 'Restaurar en el editor' })).toBeDisabled()
+      expect(await app.calls('solution_write')).toHaveLength(0)
+    })
+  })
 })
 
 test('muestra el error si el ejercicio no se puede abrir', async ({ app, page }) => {
