@@ -2,6 +2,7 @@
 // changes only what it needs, so the shapes stay those of src/lib/types.ts.
 import type {
   AppErrorPayload,
+  Attempt,
   Config,
   EnvironmentStatus,
   ExerciseDetail,
@@ -17,6 +18,8 @@ export interface Scenario {
   /** Key: `${id}/${language}`. Updated by solution_write. */
   solutions: Record<string, string>
   progress: Progress
+  /** Run history per exercise id, newest first. solution_run adds to it. */
+  attempts: Record<string, Attempt[]>
   environment: EnvironmentStatus
   /** What solution_run returns for each mode. */
   reports: { run: RunReport; submit: RunReport }
@@ -108,6 +111,64 @@ export function defaultScenario(): Scenario {
         },
       ],
       recovered_from: null,
+    },
+    attempts: {
+      'two-sum': [
+        {
+          number: 3,
+          date: '2020-11-18T12:00:00Z',
+          mode: 'submit',
+          language: 'java',
+          outcome: 'completed',
+          cases: [1, 2, 3, 4].map((number) => ({ number, status: 'passed' as const })),
+          passed: 4,
+          total: 4,
+          score: 100,
+          durationMs: 80,
+          note: null,
+          code: 'class Solution {}',
+          timeUsedSec: 125,
+          timeLimitSec: 600,
+        },
+        {
+          number: 2,
+          date: '2020-11-17T12:00:00Z',
+          mode: 'run',
+          language: 'java',
+          outcome: 'completed',
+          cases: [
+            { number: 1, status: 'passed' },
+            { number: 2, status: 'failed' },
+          ],
+          passed: 1,
+          total: 2,
+          score: 50,
+          durationMs: 34,
+          note: 'El caso 2 devuelve [0,0].',
+          code: 'class Solution {}',
+          timeUsedSec: null,
+          timeLimitSec: null,
+        },
+        {
+          number: 1,
+          date: '2020-11-16T12:00:00Z',
+          mode: 'run',
+          language: 'java',
+          outcome: 'compile_error',
+          cases: [
+            { number: 1, status: 'not_run' },
+            { number: 2, status: 'not_run' },
+          ],
+          passed: 0,
+          total: 2,
+          score: 0,
+          durationMs: 5,
+          note: 'Solution.java:3: error',
+          code: 'class Solution {',
+          timeUsedSec: null,
+          timeLimitSec: null,
+        },
+      ],
     },
     environment: {
       java: ok('/usr/bin/java', '21.0.2', '17'),

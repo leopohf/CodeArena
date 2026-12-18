@@ -1,4 +1,5 @@
-import { expect, test } from './fixtures/app'
+import type { Page } from '@playwright/test'
+import { expect, test, type App } from './fixtures/app'
 
 test.describe('Pantalla del ejercicio', () => {
   test.beforeEach(async ({ app, page }) => {
@@ -141,8 +142,128 @@ test.describe('Pantalla del ejercicio', () => {
     // Arrow keys move between the tabs (the terminal takes the focus when it opens).
     await page.getByRole('tab', { name: 'Terminal' }).focus()
     await page.keyboard.press('ArrowLeft')
+    await expect(page.getByRole('tab', { name: /Historial/ })).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
     await expect(page.getByRole('tab', { name: 'Casos de prueba' })).toBeFocused()
     await expect(page.getByRole('tab', { name: 'Casos de prueba' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+test.describe('Pestaña Historial', () => {
+  const openExercise = async (app: App, page: Page, name = 'Suma de dos') => {
+    await app.open()
+    await page.getByRole('button', { name }).click()
+    await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+  }
+
+  test('lista las ejecuciones guardadas y muestra la última', async ({ app, page }) => {
+    await openExercise(app, page)
+    await expect(page.getByRole('tab', { name: /Historial/ }).getByLabel('3 ejecuciones')).toBeVisible()
+    await page.getByRole('tab', { name: /Historial/ }).click()
+
+    const rows = page.getByRole('list', { name: 'Historial de ejecuciones' }).getByRole('button')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.nth(0)).toContainText('#3')
+    await expect(rows.nth(0)).toContainText('18 nov')
+    await expect(rows.nth(0)).toContainText('Enviar')
+    await expect(rows.nth(0)).toContainText('4/4')
+    await expect(rows.nth(0)).toContainText('02:05 / 10m')
+    await expect(rows.nth(0)).toContainText('Superado')
+    await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'true')
+    await expect(rows.nth(1)).toContainText('Sin límite')
+    await expect(rows.nth(1)).toContainText('Parcial')
+    await expect(rows.nth(2)).toContainText('Error')
+    await expect(page.getByRole('heading', { name: 'Ejecución #3 · Enviar' })).toBeVisible()
+    await expect(page.getByText('Resuelto en 02:05 de 10:00 (con tiempo límite)')).toBeVisible()
+  })
+
+  test('al elegir otra ejecución cambia el detalle', async ({ app, page }) => {
+    await openExercise(app, page)
+    await page.getByRole('tab', { name: /Historial/ }).click()
+    await page.getByRole('button', { name: /#2/ }).click()
+
+    await expect(page.getByRole('button', { name: /#2/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: /#3/ })).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('heading', { name: 'Ejecución #2 · Ejecutar' })).toBeVisible()
+    await expect(page.getByText('Intento sin límite de tiempo')).toBeVisible()
+    await expect(page.getByText('El caso 2 devuelve [0,0].')).toBeVisible()
+    await expect(page.getByLabel('Caso 1: superado')).toBeVisible()
+    await expect(page.getByLabel('Caso 2: fallido')).toBeVisible()
+
+    await page.getByRole('button', { name: /#1/ }).click()
+    await expect(page.getByLabel('Caso 1: no ejecutado')).toBeVisible()
+  })
+
+  test('se abre con las flechas del teclado', async ({ app, page }) => {
+    await openExercise(app, page)
+    await page.getByRole('tab', { name: 'Casos de prueba' }).focus()
+    await page.keyboard.press('ArrowRight')
+
+    await expect(page.getByRole('tab', { name: /Historial/ })).toBeFocused()
+    await expect(page.getByRole('tab', { name: /Historial/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('list', { name: 'Historial de ejecuciones' })).toBeVisible()
+  })
+
+  test('una ejecución nueva aparece arriba del historial', async ({ app, page }) => {
+    await openExercise(app, page)
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+    await expect(page.getByRole('tab', { name: /Historial/ }).getByLabel('4 ejecuciones')).toBeVisible()
+    await page.getByRole('tab', { name: /Historial/ }).click()
+
+    const rows = page.getByRole('list', { name: 'Historial de ejecuciones' }).getByRole('button')
+    await expect(rows).toHaveCount(4)
+    await expect(rows.first()).toContainText('#4')
+    await expect(rows.first()).toContainText('Hoy')
+    await expect(rows.first()).toContainText('Parcial')
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('un ejercicio sin ejecuciones muestra el estado vacío', async ({ app, page }) => {
+    await openExercise(app, page, 'Invertir cadena')
+    await page.getByRole('tab', { name: /Historial/ }).click()
+    await expect(page.getByText('Todavía no hay ejecuciones de este ejercicio.')).toBeVisible()
+  })
+
+  test('si el historial no carga, avisa sin romper el resto', async ({ app, page }) => {
+    await app.open((s) => {
+      s.failures.attempts_list = { kind: 'io', message: 'historial ilegible' }
+    })
+    await page.getByRole('button', { name: 'Suma de dos' }).click()
+    await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
+    await page.getByRole('tab', { name: /Historial/ }).click()
+
+    await expect(page.getByRole('alert')).toHaveText('No se pudo cargar el historial: historial ilegible')
+    await page.getByRole('tab', { name: 'Casos de prueba' }).click()
+    await expect(page.getByRole('button', { name: 'Ejecutar', exact: true })).toBeEnabled()
+  })
+
+  test('en modo con tiempo la ejecución envía el tiempo usado', async ({ app, page }) => {
+    await page.clock.install()
+    await app.open()
+    await page.getByRole('button', { name: 'Suma de dos' }).click()
+    await page.getByRole('radio', { name: /Con tiempo límite/ }).check()
+    await page.getByRole('button', { name: 'Comenzar · 10 min' }).click()
+    await expect(page.getByRole('timer')).toBeVisible()
+
+    await page.clock.runFor('01:30')
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+    await expect.poll(async () => (await app.calls('solution_run')).length).toBe(1)
+    // The fake clock may be a second off depending on the browser.
+    const timed = (await app.calls('solution_run'))[0].args.timed as { usedSec: number; limitSec: number }
+    expect(timed.limitSec).toBe(600)
+    expect(timed.usedSec).toBeGreaterThanOrEqual(90)
+    expect(timed.usedSec).toBeLessThanOrEqual(92)
+
+    await page.getByRole('tab', { name: /Historial/ }).click()
+    await expect(page.getByRole('list', { name: 'Historial de ejecuciones' }).getByRole('button').first()).toContainText(' / 10m')
+  })
+
+  test('en modo libre la ejecución no envía tiempo', async ({ app, page }) => {
+    await openExercise(app, page)
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+    await expect.poll(async () => (await app.calls('solution_run')).length).toBe(1)
+    expect((await app.calls('solution_run'))[0].args.timed).toBeNull()
   })
 })
 
