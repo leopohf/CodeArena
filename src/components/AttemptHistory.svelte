@@ -1,6 +1,6 @@
 <script lang="ts">
   import { attemptState, formatAttemptDate, type AttemptState } from '../lib/history'
-  import { formatMs } from '../lib/results'
+  import { STATUS_LABEL, formatMs } from '../lib/results'
   import { formatClock } from '../lib/timed'
   import { LANGUAGE_LABEL, type Attempt } from '../lib/types'
 
@@ -71,7 +71,11 @@
       <p class="clock" class:timed={sel.timeUsedSec !== null}>{clock(sel)}</p>
       <ul class="chips" aria-label="Resultado por caso">
         {#each sel.cases as c (c.number)}
-          <li class:ok={c.status === 'passed'} aria-label="Caso {c.number}: {c.status === 'passed' ? 'superado' : 'fallido'}">
+          <li
+            class:ok={c.status === 'passed'}
+            class:idle={c.status === 'not_run'}
+            aria-label="Caso {c.number}: {STATUS_LABEL[c.status].toLowerCase()}"
+          >
             {c.number}
           </li>
         {/each}
@@ -121,7 +125,7 @@
   }
   .row {
     width: 100%;
-    min-height: 40px;
+    min-height: 44px;
     display: grid;
     grid-template-columns: 44px 96px 80px 52px 52px 104px minmax(0, 1fr);
     gap: 12px;
@@ -253,6 +257,10 @@
   .chips li.ok {
     background: var(--ok-bg);
     color: var(--ok-text);
+  }
+  .chips li.idle {
+    background: var(--surface-raised);
+    color: var(--text-muted);
   }
   .note {
     margin: 0;

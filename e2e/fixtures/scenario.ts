@@ -155,7 +155,10 @@ export function defaultScenario(): Scenario {
           mode: 'run',
           language: 'java',
           outcome: 'compile_error',
-          cases: [],
+          cases: [
+            { number: 1, status: 'not_run' },
+            { number: 2, status: 'not_run' },
+          ],
           passed: 0,
           total: 2,
           score: 0,

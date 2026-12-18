@@ -23,5 +23,6 @@ describe('attemptState', () => {
     expect(attemptState({ ...base, passed: 4 })).toBe('Superado')
     expect(attemptState(base)).toBe('Parcial')
     expect(attemptState({ ...base, passed: 0 })).toBe('Fallido')
+    expect(attemptState({ ...base, passed: 0, total: 0 })).toBe('Fallido')
   })
 })

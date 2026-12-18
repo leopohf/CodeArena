@@ -237,7 +237,7 @@
       currentRun = nextRunId()
       const limitSec = (minutes ?? 0) * 60
       const timed = minutes && startedAt !== null
-        ? { usedSec: limitSec - remainingSeconds(startedAt, minutes, Date.now()), limitSec }
+        ? { usedSec: Math.max(0, limitSec - remainingSeconds(startedAt, minutes, Date.now())), limitSec }
         : null
       report = await runSolution(currentRun, id, language, mode, timed)
     } catch (e) {

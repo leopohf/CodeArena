@@ -18,6 +18,6 @@ export type AttemptState = 'Error' | 'Superado' | 'Parcial' | 'Fallido'
 
 export function attemptState(a: Attempt): AttemptState {
   if (a.outcome === 'compile_error') return 'Error'
-  if (a.passed === a.total) return 'Superado'
+  if (a.total > 0 && a.passed === a.total) return 'Superado'
   return a.passed > 0 ? 'Parcial' : 'Fallido'
 }

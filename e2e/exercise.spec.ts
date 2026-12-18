@@ -190,6 +190,9 @@ test.describe('Pestaña Historial', () => {
     await expect(page.getByText('El caso 2 devuelve [0,0].')).toBeVisible()
     await expect(page.getByLabel('Caso 1: superado')).toBeVisible()
     await expect(page.getByLabel('Caso 2: fallido')).toBeVisible()
+
+    await page.getByRole('button', { name: /#1/ }).click()
+    await expect(page.getByLabel('Caso 1: no ejecutado')).toBeVisible()
   })
 
   test('se abre con las flechas del teclado', async ({ app, page }) => {
