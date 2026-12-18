@@ -60,6 +60,20 @@ test.describe('Lista de ejercicios', () => {
     await expect(titles).toHaveText(['Suma de dos', 'Invertir cadena', 'Caminos en grafo', 'broken'])
   })
 
+  test('muestra el tiempo máximo y ordena por él', async ({ app, page }) => {
+    await app.open()
+    const header = page.getByRole('columnheader', { name: 'Tiempo máx.' })
+    const times = page.locator('tbody tr:not(.error-row) td:nth-child(5)')
+
+    await header.getByRole('button').click()
+    await expect(header).toHaveAttribute('aria-sort', 'ascending')
+    await expect(times).toHaveText(['10 min', '30 min', '45 min', '—'])
+
+    await header.getByRole('button').click()
+    await expect(header).toHaveAttribute('aria-sort', 'descending')
+    await expect(times).toHaveText(['45 min', '30 min', '10 min', '—'])
+  })
+
   test('un ejercicio con errores no se abre y muestra sus detalles', async ({ app, page }) => {
     await app.open()
     const row = page.getByRole('row').filter({ hasText: 'broken' })

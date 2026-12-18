@@ -8,8 +8,9 @@ function ex(
   topic: string,
   difficulty: Difficulty | null,
   errors: string[] = [],
+  maxMinutes: number | null = 30,
 ): ExerciseSummary {
-  return { id, title, topic, difficulty, numCases: 1, errors }
+  return { id, title, topic, difficulty, numCases: 1, maxMinutes, errors }
 }
 
 const noFilters: Filters = { text: '', topic: null, difficulty: null }
@@ -75,6 +76,16 @@ describe('exercise-list', () => {
     ])
     expect(sortExercises(list, 'score', 'asc', scores).map((e) => e.id)).toEqual(['a', 'c', 'b', 'n'])
     expect(sortExercises(list, 'score', 'desc', scores).map((e) => e.id)).toEqual(['b', 'c', 'a', 'n'])
+  })
+
+  it('sorts_by_max_time_asc_and_desc', () => {
+    const list = [
+      ex('a', 'A', 'T', 'medium', [], 30),
+      ex('b', 'B', 'T', 'easy', [], 10),
+      ex('c', 'C', 'T', 'hard', [], 45),
+    ]
+    expect(sortExercises(list, 'time', 'asc').map((e) => e.id)).toEqual(['b', 'a', 'c'])
+    expect(sortExercises(list, 'time', 'desc').map((e) => e.id)).toEqual(['c', 'a', 'b'])
   })
 
   it('sort_does_not_mutate_the_input', () => {

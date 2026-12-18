@@ -30,7 +30,7 @@ function ex(
   difficulty: Difficulty | null,
   errors: string[] = [],
 ): ExerciseSummary {
-  return { id, title: id.toUpperCase(), topic, difficulty, numCases: 1, errors }
+  return { id, title: id.toUpperCase(), topic, difficulty, numCases: 1, maxMinutes: 30, errors }
 }
 
 const D1 = '2026-11-17T10:00:00Z'

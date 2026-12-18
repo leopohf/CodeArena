@@ -22,6 +22,8 @@ pub struct ExerciseSummary {
     pub topic: String,
     pub difficulty: Option<Difficulty>,
     pub num_cases: usize,
+    /// Solving time for timed mode; `None` when the file cannot be read.
+    pub max_minutes: Option<u32>,
     pub errors: Vec<String>,
 }
 
@@ -61,6 +63,7 @@ fn summarize(id: String, path: &Path) -> ExerciseSummary {
     match read_text(path).and_then(|text| parse(&text)) {
         Ok(e) => ExerciseSummary {
             errors: validate(&e),
+            max_minutes: Some(e.solving_minutes()),
             id,
             title: e.title,
             topic: e.topic,
@@ -73,6 +76,7 @@ fn summarize(id: String, path: &Path) -> ExerciseSummary {
             topic: String::new(),
             difficulty: None,
             num_cases: 0,
+            max_minutes: None,
             errors: vec![format!("{EXERCISE_FILE}: {problem}")],
         },
     }
@@ -111,6 +115,7 @@ mod tests {
                 topic: "Pilas".into(),
                 difficulty: Some(Difficulty::Medium),
                 num_cases: 2,
+                max_minutes: Some(30),
                 errors: vec![],
             }]
         );

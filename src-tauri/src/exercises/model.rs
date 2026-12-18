@@ -18,10 +18,24 @@ pub struct ExerciseFile {
     pub function: FunctionSpec,
     #[serde(default)]
     pub time_limit_ms: Option<u64>,
+    /// Solving time for timed mode, in minutes. Not the per-run `time_limit_ms`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_minutes: Option<u32>,
     #[serde(default)]
     pub templates: Option<Templates>,
     #[serde(default)]
     pub cases: Vec<TestCase>,
+}
+
+impl ExerciseFile {
+    /// `max_minutes`, or a default by difficulty when the file has none.
+    pub fn solving_minutes(&self) -> u32 {
+        self.max_minutes.unwrap_or(match self.difficulty {
+            Difficulty::Easy => 15,
+            Difficulty::Medium => 30,
+            Difficulty::Hard => 45,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,5 +111,15 @@ mod tests {
         assert!(!e.contains('\n') && !e.contains("-->"), "{e}");
         assert!(!e.contains(" at line "), "{e}");
         assert!(!e.contains('\\'), "quotes must not be escaped: {e}");
+    }
+
+    #[test]
+    fn solving_minutes_uses_file_value_or_difficulty_default() {
+        let base = crate::exercises::fixtures::base();
+        assert_eq!(parse(&base).unwrap().solving_minutes(), 30);
+        let hard = parse(&base.replace("difficulty: medium", "difficulty: hard")).unwrap();
+        assert_eq!(hard.solving_minutes(), 45);
+        let set = parse(&format!("{base}max_minutes: 12\n")).unwrap();
+        assert_eq!(set.solving_minutes(), 12);
     }
 }

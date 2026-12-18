@@ -9,6 +9,8 @@ export interface ExerciseSummary {
   topic: string
   difficulty: Difficulty | null
   numCases: number
+  /** Solving time for timed mode; null when the exercise cannot be read. */
+  maxMinutes: number | null
   errors: string[]
 }
 

@@ -26,6 +26,7 @@
     { key: 'title', label: 'Ejercicio' },
     { key: 'topic', label: 'Tema' },
     { key: 'difficulty', label: 'Complejidad' },
+    { key: 'time', label: 'Tiempo máx.' },
     { key: 'score', label: 'Mejor puntuación', right: true },
   ]
 
@@ -158,6 +159,7 @@
           <col />
           <col class="c-topic" />
           <col class="c-difficulty" />
+          <col class="c-time" />
           <col class="c-score" />
         </colgroup>
         <thead>
@@ -240,13 +242,14 @@
               <td>
                 {#if e.difficulty}<DifficultyBadge difficulty={e.difficulty} />{/if}
               </td>
+              <td class="mono">{e.maxMinutes === null ? '—' : `${e.maxMinutes} min`}</td>
               <td class="right mono">{best.get(e.id) ?? '—'}</td>
             </tr>
             {#if hasErrors}
               <!-- Always in the DOM so aria-controls points at a real element. -->
               <tr class="error-row" hidden={!expanded.has(e.id)}>
                 <td></td>
-                <td colspan="4">
+                <td colspan="5">
                   <ul id="errors-{row}">
                     {#each e.errors as message, i (i)}
                       <li>{message}</li>
@@ -407,7 +410,7 @@
   /* Fixed widths: expanding a row's errors does not shift the columns. */
   table {
     width: 100%;
-    min-width: 760px;
+    min-width: 960px;
     border-collapse: collapse;
     table-layout: fixed;
   }
@@ -419,6 +422,9 @@
   }
   .c-difficulty {
     width: 180px;
+  }
+  .c-time {
+    width: 150px;
   }
   .c-score {
     width: 220px;
