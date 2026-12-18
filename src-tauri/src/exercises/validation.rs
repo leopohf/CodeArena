@@ -142,6 +142,12 @@ pub fn validate(e: &ExerciseFile) -> Vec<String> {
         }
     }
 
+    if let Some(m) = e.max_minutes {
+        if !(1..=180).contains(&m) {
+            errors.push("max_minutes: debe estar entre 1 y 180".to_string());
+        }
+    }
+
     for (i, case) in e.cases.iter().enumerate() {
         let path = format!("cases[{i}]");
         if case.input.len() != parameter_types.len() {
@@ -272,6 +278,24 @@ mod tests {
             errors(&format!("{}time_limit_ms: 50\n", base())),
             vec!["time_limit_ms: debe estar entre 100 y 10000"]
         );
+    }
+
+    #[test]
+    fn max_minutes_out_of_range() {
+        assert_eq!(
+            errors(&format!("{}max_minutes: 0\n", base())),
+            vec!["max_minutes: debe estar entre 1 y 180"]
+        );
+        assert_eq!(
+            errors(&format!("{}max_minutes: 181\n", base())),
+            vec!["max_minutes: debe estar entre 1 y 180"]
+        );
+        for ok in [1, 180] {
+            assert_eq!(
+                errors(&format!("{}max_minutes: {ok}\n", base())),
+                Vec::<String>::new()
+            );
+        }
     }
 
     #[test]

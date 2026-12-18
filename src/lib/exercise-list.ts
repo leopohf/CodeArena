@@ -1,6 +1,6 @@
 import type { Difficulty, ExerciseSummary } from './types'
 
-export type Column = 'title' | 'topic' | 'difficulty' | 'score'
+export type Column = 'title' | 'topic' | 'difficulty' | 'time' | 'score'
 
 export interface Filters {
   text: string
@@ -40,6 +40,8 @@ function compare(
     case 'score':
       // Both attempted here: unattempted ones are placed by sortExercises.
       return (scores.get(a.id) ?? 0) - (scores.get(b.id) ?? 0) || byTitle(a, b)
+    case 'time':
+      return (a.maxMinutes ?? 0) - (b.maxMinutes ?? 0) || byTitle(a, b)
     case 'topic':
       return a.topic.localeCompare(b.topic, 'es') || byTitle(a, b)
     case 'difficulty': {

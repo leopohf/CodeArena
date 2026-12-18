@@ -123,6 +123,7 @@ function:
     - { name: s, type: string }
   returns: boolean
 time_limit_ms: 2000          # per case; optional, defaults to 2000
+max_minutes: 30              # solving time for timed mode; optional, 1-180, defaults by difficulty (easy 15, medium 30, hard 45)
 templates:                   # optional; if missing, generated from the signature
   java: |
     public class Solution {

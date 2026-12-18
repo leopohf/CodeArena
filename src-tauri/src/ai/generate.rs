@@ -185,6 +185,7 @@ pub fn build_draft(
         statement: g.statement,
         function: g.function,
         time_limit_ms: Some(DEFAULT_TIME_LIMIT_MS),
+        max_minutes: None,
         templates: Some(g.templates),
         cases,
     };

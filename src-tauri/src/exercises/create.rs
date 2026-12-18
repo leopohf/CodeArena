@@ -265,6 +265,7 @@ mod tests {
                 returns: "int".into(),
             },
             time_limit_ms: Some(2000),
+            max_minutes: None,
             templates: Some(Templates {
                 java: Some("public class Solution {}\n".into()),
                 typescript: Some("export function doble(n: number): number { return 0; }\n".into()),

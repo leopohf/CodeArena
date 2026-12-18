@@ -22,6 +22,8 @@ pub struct ExerciseSummary {
     pub topic: String,
     pub difficulty: Option<Difficulty>,
     pub num_cases: usize,
+    /// Solving time for timed mode; `None` when the file cannot be read.
+    pub max_minutes: Option<u32>,
     pub errors: Vec<String>,
 }
 
@@ -59,20 +61,26 @@ pub fn list(folder: &Path) -> AppResult<Vec<ExerciseSummary>> {
 
 fn summarize(id: String, path: &Path) -> ExerciseSummary {
     match read_text(path).and_then(|text| parse(&text)) {
-        Ok(e) => ExerciseSummary {
-            errors: validate(&e),
-            id,
-            title: e.title,
-            topic: e.topic,
-            difficulty: Some(e.difficulty),
-            num_cases: e.cases.len(),
-        },
+        Ok(e) => {
+            let errors = validate(&e);
+            ExerciseSummary {
+                // An invalid max_minutes (e.g. 0) must not show as a real time.
+                max_minutes: errors.is_empty().then(|| e.solving_minutes()),
+                errors,
+                id,
+                title: e.title,
+                topic: e.topic,
+                difficulty: Some(e.difficulty),
+                num_cases: e.cases.len(),
+            }
+        }
         Err(problem) => ExerciseSummary {
             title: id.clone(),
             id,
             topic: String::new(),
             difficulty: None,
             num_cases: 0,
+            max_minutes: None,
             errors: vec![format!("{EXERCISE_FILE}: {problem}")],
         },
     }
@@ -111,9 +119,23 @@ mod tests {
                 topic: "Pilas".into(),
                 difficulty: Some(Difficulty::Medium),
                 num_cases: 2,
+                max_minutes: Some(30),
                 errors: vec![],
             }]
         );
+    }
+
+    #[test]
+    fn list_hides_max_time_of_exercise_with_validation_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        write(
+            dir.path(),
+            "a",
+            format!("{}max_minutes: 0\n", base()).as_bytes(),
+        );
+        let a = &list(dir.path()).unwrap()[0];
+        assert_eq!(a.max_minutes, None);
+        assert!(!a.errors.is_empty());
     }
 
     #[test]
