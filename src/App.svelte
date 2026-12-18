@@ -103,6 +103,7 @@
       {#key view.id}
         <ExerciseScreen
           id={view.id}
+          minutes={view.minutes ?? null}
           onback={() => (view = { name: 'list' })}
           onsettings={() => (settings = 'ai')}
           refresh={settingsClosed}
