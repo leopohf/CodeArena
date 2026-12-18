@@ -155,3 +155,63 @@ test('muestra el error si el ejercicio no se puede abrir', async ({ app, page })
 
   await expect(page.getByRole('alert')).toHaveText('No se pudo abrir el ejercicio: exercise.yaml no es válido')
 })
+
+test.describe('Modo con tiempo', () => {
+  test.beforeEach(async ({ app, page }) => {
+    await page.clock.install()
+    await app.open()
+    await page.getByRole('button', { name: 'Invertir cadena' }).click()
+    await page.getByRole('radio', { name: /Con tiempo límite/ }).check()
+    await page.getByRole('button', { name: '10 min', exact: true }).click()
+    await page.getByRole('button', { name: 'Comenzar · 10 min' }).click()
+    await expect(page.getByRole('heading', { name: 'Invertir cadena', level: 1 })).toBeVisible()
+  })
+
+  test('la cuenta atrás baja y se vuelve urgente en los últimos 5 minutos', async ({ page }) => {
+    const timer = page.getByRole('timer')
+    await expect(timer).toHaveAttribute('aria-label', 'Tiempo restante: 10:00')
+    await expect(timer).toContainText('de 10:00')
+
+    await page.clock.runFor('04:30')
+    await expect(timer).toHaveAttribute('aria-label', 'Tiempo restante: 05:30')
+    await expect(timer).not.toHaveClass(/urgent/)
+
+    await page.clock.runFor('00:30')
+    await expect(timer).toHaveAttribute('aria-label', 'Tiempo restante: 05:00')
+    await expect(timer).toHaveClass(/urgent/)
+  })
+
+  test('al agotarse el tiempo envía la última versión y bloquea Ejecutar y Enviar', async ({ app, page }) => {
+    await page.clock.runFor('10:00')
+
+    await expect(page.getByRole('timer')).toHaveAttribute('aria-label', 'Tiempo agotado')
+    await expect(page.getByRole('status').filter({ hasText: 'Se acabó el tiempo' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Ejecutar', exact: true })).toBeDisabled()
+    await expect.poll(async () => (await app.calls('solution_run')).map((c) => c.args.mode)).toEqual(['submit'])
+  })
+
+  test('si una ejecución está en curso, envía al terminar', async ({ app, page }) => {
+    await app.update((s) => {
+      s.delays.solution_run = 60_000
+    })
+    await page.clock.runFor('09:30')
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+    await expect(page.locator('.message')).toHaveText('Ejecutando…')
+
+    await page.clock.runFor('00:30')
+    await expect(page.getByRole('timer')).toHaveAttribute('aria-label', 'Tiempo agotado')
+    expect((await app.calls('solution_run')).map((c) => c.args.mode)).toEqual(['run'])
+
+    await page.clock.runFor('01:00')
+    await expect.poll(async () => (await app.calls('solution_run')).map((c) => c.args.mode)).toEqual(['run', 'submit'])
+  })
+})
+
+test('sin límite de tiempo no hay cuenta atrás', async ({ app, page }) => {
+  await app.open()
+  await page.getByRole('button', { name: 'Suma de dos' }).click()
+  await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Suma de dos', level: 1 })).toBeVisible()
+  await expect(page.getByRole('timer')).toHaveCount(0)
+})
