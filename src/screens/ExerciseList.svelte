@@ -436,19 +436,19 @@
     table-layout: fixed;
   }
   .c-status {
-    width: 96px;
+    width: 80px;
   }
   .c-topic {
-    width: 200px;
+    width: 160px;
   }
   .c-difficulty {
-    width: 180px;
+    width: 160px;
   }
   .c-time {
     width: 150px;
   }
   .c-score {
-    width: 220px;
+    width: 200px;
   }
   thead tr {
     text-align: left;
