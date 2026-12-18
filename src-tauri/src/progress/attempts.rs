@@ -11,6 +11,7 @@ use tauri::State;
 use super::time::now_rfc3339;
 use crate::blocking::run_blocking;
 use crate::error::{AppError, AppResult};
+use crate::execution::compare::score;
 use crate::execution::report::{CaseStatus, Outcome, RunMode, RunReport};
 use crate::exercises::detail::exercise_dir;
 use crate::exercises::templates::Language;
@@ -162,11 +163,14 @@ fn note(report: &RunReport) -> Option<String> {
         return Some(format!("Caso {n} (oculto): no superado."));
     }
     let expected = case.expected.as_deref().unwrap_or_default();
-    let actual = case
-        .actual
-        .as_deref()
-        .or(case.message.as_deref())
-        .unwrap_or_default();
+    let Some(actual) = case.actual.as_deref().or(case.message.as_deref()) else {
+        let why = match case.status {
+            CaseStatus::Timeout => "tiempo excedido",
+            CaseStatus::Error => "error",
+            _ => "no superado",
+        };
+        return Some(format!("Caso {n}: {why}."));
+    };
     Some(format!(
         "Caso {n}: se esperaba {expected} y se obtuvo {actual}."
     ))
@@ -189,7 +193,7 @@ pub fn attempt_from(report: &RunReport, code: String, timed: Option<Timed>) -> A
             .collect(),
         passed: report.passed,
         total: report.total,
-        score: (report.passed * 100).checked_div(report.total).unwrap_or(0) as u32,
+        score: score(report.passed, report.total),
         duration_ms: report.duration_ms,
         note: note(report),
         code,
@@ -319,6 +323,9 @@ mod tests {
             attempt(&r).note.as_deref(),
             Some("Caso 2: se esperaba 4 y se obtuvo boom.")
         );
+        r.cases[1].message = None;
+        r.cases[1].status = CaseStatus::Timeout;
+        assert_eq!(attempt(&r).note.as_deref(), Some("Caso 2: tiempo excedido."));
 
         r.cases.remove(1);
         assert_eq!(
@@ -335,13 +342,13 @@ mod tests {
     }
 
     #[test]
-    fn score_is_floored_and_zero_without_cases() {
+    fn score_matches_the_report_rounding_and_is_zero_without_cases() {
         let r = report(vec![
             case(1, false, CaseStatus::Passed),
-            case(2, false, CaseStatus::Failed),
+            case(2, false, CaseStatus::Passed),
             case(3, false, CaseStatus::Failed),
         ]);
-        assert_eq!(attempt(&r).score, 33);
+        assert_eq!(attempt(&r).score, 67);
         assert_eq!(attempt(&report(vec![])).score, 0);
     }
 

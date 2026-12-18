@@ -127,10 +127,11 @@ pub async fn solution_run(
     let cancel = registry.start(run);
     let result = run_blocking(move || {
         let reveal = should_reveal(&store, &id, mode);
+        // Snapshot before running: autosave may change the file during a slow run.
+        let code = read_solution(&folder, &id, language).unwrap_or_default();
         let mut report = run_exercise(&folder, &id, language, mode, reveal, &overrides, &cancel)?;
         finalize_reveal(&mut report);
         // The history is secondary: a failure here never fails the run.
-        let code = read_solution(&folder, &id, language).unwrap_or_default();
         if let Err(e) = history.record(&id, attempt_from(&report, code, timed)) {
             eprintln!("Could not record the attempt: {e}");
         }
