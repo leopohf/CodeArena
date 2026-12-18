@@ -68,8 +68,30 @@ export function installTauriMock(scenario: Scenario) {
       case 'solution_write':
         s.solutions[`${String(args.id)}/${String(args.language)}`] = args.code as string
         return null
-      case 'solution_run':
-        return s.reports[args.mode as 'run' | 'submit']
+      case 'solution_run': {
+        const report = s.reports[args.mode as 'run' | 'submit']
+        const timed = args.timed as { usedSec: number; limitSec: number } | null
+        const list = (s.attempts[args.id as string] ??= [])
+        list.unshift({
+          number: list.length + 1,
+          date: new Date().toISOString(),
+          mode: report.mode,
+          language: report.language,
+          outcome: report.outcome,
+          cases: report.cases.map((c) => ({ number: c.number, status: c.status })),
+          passed: report.passed,
+          total: report.total,
+          score: report.score ?? Math.floor((report.passed / report.total) * 100),
+          durationMs: report.durationMs,
+          note: null,
+          code: s.solutions[`${String(args.id)}/${String(args.language)}`] ?? '',
+          timeUsedSec: timed?.usedSec ?? null,
+          timeLimitSec: timed?.limitSec ?? null,
+        })
+        return report
+      }
+      case 'attempts_list':
+        return s.attempts[args.id as string] ?? []
       case 'solution_cancel':
         return null
       case 'config_set_language':

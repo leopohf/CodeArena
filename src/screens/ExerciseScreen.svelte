@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte'
+  import AttemptHistory from '../components/AttemptHistory.svelte'
   import CodeEditor from '../components/CodeEditor.svelte'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
   import Logo from '../components/Logo.svelte'
@@ -8,6 +9,7 @@
   import {
     getConfig,
     getExercise,
+    listAttempts,
     readSolution,
     cancelRun,
     nextRunId,
@@ -24,6 +26,7 @@
     LANGUAGE_LABEL,
     SOLUTION_FILE,
     type AppErrorPayload,
+    type Attempt,
     type ExerciseDetail,
     type Language,
     type RunMode,
@@ -66,6 +69,18 @@
     loadNumCases()
   }
 
+  type Tab = 'cases' | 'history' | 'terminal'
+  const TABS: Tab[] = ['cases', 'history', 'terminal']
+
+  function loadAttempts() {
+    listAttempts(id)
+      .then((list) => {
+        attempts = list
+        attemptsError = null
+      })
+      .catch((e) => (attemptsError = message(e)))
+  }
+
   let exercise = $state<ExerciseDetail | null>(null)
   let language = $state<Language>('java')
   let code = $state('')
@@ -82,7 +97,9 @@
   let runError = $state<string | null>(null)
   // Bottom panel tab. The terminal (xterm) is loaded the first time its tab
   // is opened and then stays mounted, so the shell survives tab switches.
-  let tab = $state<'cases' | 'terminal'>('cases')
+  let tab = $state<Tab>('cases')
+  let attempts = $state<Attempt[] | null>(null)
+  let attemptsError = $state<string | null>(null)
   let terminalLoad = $state<Promise<typeof import('../components/Terminal.svelte')> | null>(null)
   // The panel is always shown. Dragging its top edge sets its height, and
   // dragging the statement's right edge sets the statement's width.
@@ -162,6 +179,7 @@
         startAutosave(config.language)
         numCases = detail.numCases
         exercise = detail
+        loadAttempts()
         startedAt = now = Date.now()
       })
       .catch((e) => {
@@ -217,27 +235,32 @@
       tab = 'cases'
       runError = null
       currentRun = nextRunId()
-      report = await runSolution(currentRun, id, language, mode)
+      const limitSec = (minutes ?? 0) * 60
+      const timed = minutes && startedAt !== null
+        ? { usedSec: limitSec - remainingSeconds(startedAt, minutes, Date.now()), limitSec }
+        : null
+      report = await runSolution(currentRun, id, language, mode, timed)
     } catch (e) {
       report = null
       runError = message(e)
     } finally {
       running = false
+      loadAttempts()
     }
   }
 
-  // Left/Right move between the two tabs, as in any tab list.
+  // Left/Right move between the tabs (wrapping), as in any tab list.
   function onTabKeydown(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    if (tab === 'cases') openTerminal()
-    else tab = 'cases'
+    const step = event.key === 'ArrowRight' ? 1 : -1
+    select(TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length])
     void tick().then(() => document.getElementById(`tab-${tab}`)?.focus())
   }
 
-  function openTerminal() {
-    tab = 'terminal'
-    terminalLoad ??= import('../components/Terminal.svelte')
+  function select(next: Tab) {
+    tab = next
+    if (next === 'terminal') terminalLoad ??= import('../components/Terminal.svelte')
   }
 
   // Captured before the editor sees it: CodeMirror binds Mod-Enter itself.
@@ -408,7 +431,7 @@
             aria-selected={tab === 'cases'}
             aria-controls="pane-cases"
             tabindex={tab === 'cases' ? 0 : -1}
-            onclick={() => (tab = 'cases')}
+            onclick={() => select('cases')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m3 7 2 2 4-4" />
@@ -422,13 +445,34 @@
           <button
             type="button"
             class="tab"
+            class:active={tab === 'history'}
+            role="tab"
+            id="tab-history"
+            aria-selected={tab === 'history'}
+            aria-controls="pane-history"
+            tabindex={tab === 'history' ? 0 : -1}
+            onclick={() => select('history')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7" />
+              <polyline points="3 4 3 9 8 9" />
+              <polyline points="12 7 12 12 15 14" />
+            </svg>
+            Historial
+            {#if attempts?.length}
+              <span class="count" aria-label="{attempts.length} ejecuciones">{attempts.length}</span>
+            {/if}
+          </button>
+          <button
+            type="button"
+            class="tab"
             class:active={tab === 'terminal'}
             role="tab"
             id="tab-terminal"
             aria-selected={tab === 'terminal'}
             aria-controls="pane-terminal"
             tabindex={tab === 'terminal' ? 0 : -1}
-            onclick={openTerminal}
+            onclick={() => select('terminal')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="4 17 10 11 4 5" />
@@ -451,6 +495,15 @@
             {numCases}
             ongenerate={() => (casesDialog = true)}
           />
+        </div>
+        <div
+          class="pane"
+          class:shown={tab === 'history'}
+          role="tabpanel"
+          id="pane-history"
+          aria-labelledby="tab-history"
+        >
+          <AttemptHistory {attempts} error={attemptsError} />
         </div>
         {#if terminalLoad}
           <div
@@ -777,6 +830,16 @@
   .tab.active {
     border-bottom-color: var(--primary);
     color: var(--text);
+  }
+  .count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--surface-raised);
+    color: var(--text-soft);
+    font-size: 11px;
+    line-height: 20px;
+    text-align: center;
   }
   .pane {
     display: none;
