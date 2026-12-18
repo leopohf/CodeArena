@@ -14,6 +14,7 @@ export default async function globalSetup(config: FullConfig) {
     await page.goto(baseURL, { timeout: 120_000 })
     // The lazily loaded screens are separate modules: open one of them too.
     await page.getByRole('button', { name: 'Suma de dos' }).click({ timeout: 120_000 })
+    await page.getByRole('button', { name: 'Comenzar', exact: true }).click({ timeout: 120_000 })
     await page.locator('.cm-content').waitFor({ timeout: 120_000 })
   } finally {
     await browser.close()

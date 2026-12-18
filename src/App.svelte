@@ -10,7 +10,7 @@
   import ExerciseList from './screens/ExerciseList.svelte'
   import ProgressScreen from './screens/ProgressScreen.svelte'
 
-  type View = { name: 'list' } | { name: 'progress' } | { name: 'exercise'; id: string } | { name: 'generate' }
+  type View = { name: 'list' } | { name: 'progress' } | { name: 'exercise'; id: string; minutes?: number | null } | { name: 'generate' }
 
   let { initialConfig }: { initialConfig: Config | null } = $props()
   // svelte-ignore state_referenced_locally
@@ -74,7 +74,7 @@
     {#if view.name === 'list'}
       {#key listVersion}
         <ExerciseList
-          onopen={(id) => (view = { name: 'exercise', id })}
+          onopen={(id, minutes) => (view = { name: 'exercise', id, minutes })}
           banner={bannerDismissed ? null : banner}
           ongenerate={() => (view = { name: 'generate' })}
           onconfigure={() => (settings = 'environment')}
