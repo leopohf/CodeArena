@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity'
   import DifficultyBadge from '../components/DifficultyBadge.svelte'
+  import StartDialog from '../components/StartDialog.svelte'
   import { getConfig, getProgress, listExercises } from '../lib/api'
   import { filterExercises, sortExercises, topics, type Column } from '../lib/exercise-list'
   import { bestScores, solvedSummary, statusFrom, type ExerciseStatus } from '../lib/progress-stats'
@@ -13,7 +14,8 @@
     ondismiss,
     ongenerate,
   }: {
-    onopen: (id: string) => void
+    /** `minutes`: the time limit chosen in the start dialog, `null` for none. */
+    onopen: (id: string, minutes: number | null) => void
     /** Missing-environment notice, if any. */
     banner?: string | null
     onconfigure?: () => void
@@ -42,6 +44,20 @@
   let column = $state<Column>('difficulty')
   let direction = $state<'asc' | 'desc'>('asc')
   const expanded = new SvelteSet<string>()
+  let starting = $state<(ExerciseSummary & { maxMinutes: number }) | null>(null)
+  // Focus goes back to the title that opened the start dialog.
+  let trigger: HTMLElement | null = null
+
+  function choose(e: ExerciseSummary, button: HTMLElement) {
+    if (e.maxMinutes === null) return onopen(e.id, null)
+    trigger = button
+    starting = { ...e, maxMinutes: e.maxMinutes }
+  }
+
+  function cancelStart() {
+    starting = null
+    trigger?.focus()
+  }
 
   const all = $derived(exercises ?? [])
   const availableTopics = $derived(topics(all))
@@ -222,7 +238,7 @@
                   {#if hasErrors}
                     <span>{e.title}</span>
                   {:else}
-                    <button type="button" class="open" onclick={() => onopen(e.id)}>{e.title}</button>
+                    <button type="button" class="open" onclick={(ev) => choose(e, ev.currentTarget)}>{e.title}</button>
                   {/if}
                   {#if hasErrors}
                     <span class="has-errors">Con errores</span>
@@ -267,6 +283,11 @@
     </div>
   {/if}
 </main>
+
+{#if starting}
+  {@const id = starting.id}
+  <StartDialog exercise={starting} onstart={(minutes) => onopen(id, minutes)} oncancel={cancelStart} />
+{/if}
 
 <style>
   main {

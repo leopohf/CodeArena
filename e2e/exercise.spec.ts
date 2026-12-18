@@ -4,6 +4,7 @@ test.describe('Pantalla del ejercicio', () => {
   test.beforeEach(async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Suma de dos' }).click()
+    await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Suma de dos', level: 1 })).toBeVisible()
   })
 
@@ -150,6 +151,7 @@ test('muestra el error si el ejercicio no se puede abrir', async ({ app, page })
     s.failures.exercise_get = { kind: 'validation', message: 'exercise.yaml no es válido' }
   })
   await page.getByRole('button', { name: 'Suma de dos' }).click()
+  await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
 
   await expect(page.getByRole('alert')).toHaveText('No se pudo abrir el ejercicio: exercise.yaml no es válido')
 })

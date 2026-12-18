@@ -74,6 +74,52 @@ test.describe('Lista de ejercicios', () => {
     await expect(times).toHaveText(['45 min', '30 min', '10 min', '—'])
   })
 
+  test('abrir un ejercicio muestra el diálogo de inicio en modo libre', async ({ app, page }) => {
+    await app.open()
+    await page.getByRole('button', { name: 'Invertir cadena' }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'Invertir cadena' })
+    await expect(dialog.getByRole('radio', { name: /Sin límite de tiempo/ })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: /Sin límite de tiempo/ })).toBeFocused()
+    await expect(dialog.getByRole('group', { name: 'Minutos' })).toBeHidden()
+
+    await dialog.getByRole('button', { name: 'Comenzar', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Invertir cadena', level: 1 })).toBeVisible()
+  })
+
+  test('el modo con tiempo ofrece los minutos hasta el máximo', async ({ app, page }) => {
+    await app.open()
+    await page.getByRole('button', { name: 'Invertir cadena' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Invertir cadena' })
+
+    await dialog.getByRole('radio', { name: /Con tiempo límite/ }).check()
+    const minutes = dialog.getByRole('group', { name: 'Minutos' }).getByRole('button')
+    await expect(minutes).toHaveText(['10 min', '15 min', '20 min', '30 min (máx.)'])
+    await expect(dialog.getByRole('button', { name: '30 min (máx.)' })).toHaveAttribute('aria-pressed', 'true')
+
+    await dialog.getByRole('button', { name: '20 min', exact: true }).click()
+    await expect(dialog.getByRole('button', { name: '20 min', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await dialog.getByRole('button', { name: 'Comenzar · 20 min' }).click()
+    await expect(page.getByRole('heading', { name: 'Invertir cadena', level: 1 })).toBeVisible()
+  })
+
+  test('cancelar o Escape cierran el diálogo y devuelven el foco', async ({ app, page }) => {
+    await app.open()
+    const title = page.getByRole('button', { name: 'Invertir cadena' })
+    const dialog = page.getByRole('dialog', { name: 'Invertir cadena' })
+
+    await title.click()
+    await dialog.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(title).toBeFocused()
+
+    await title.click()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(title).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
+  })
+
   test('un ejercicio con errores no se abre y muestra sus detalles', async ({ app, page }) => {
     await app.open()
     const row = page.getByRole('row').filter({ hasText: 'broken' })
