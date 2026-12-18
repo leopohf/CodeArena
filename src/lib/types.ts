@@ -207,6 +207,8 @@ export interface ExerciseFile {
   statement: string
   function: { name: string; parameters: { name: string; type: string }[]; returns: string }
   time_limit_ms: number | null
+  /** Omitted by the backend when the file does not set it. */
+  max_minutes?: number
   templates: { java: string | null; typescript: string | null } | null
   cases: TestCase[]
 }

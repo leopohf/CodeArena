@@ -286,7 +286,16 @@ mod tests {
             errors(&format!("{}max_minutes: 0\n", base())),
             vec!["max_minutes: debe estar entre 1 y 180"]
         );
-        assert_eq!(errors(&format!("{}max_minutes: 180\n", base())), Vec::<String>::new());
+        assert_eq!(
+            errors(&format!("{}max_minutes: 181\n", base())),
+            vec!["max_minutes: debe estar entre 1 y 180"]
+        );
+        for ok in [1, 180] {
+            assert_eq!(
+                errors(&format!("{}max_minutes: {ok}\n", base())),
+                Vec::<String>::new()
+            );
+        }
     }
 
     #[test]
