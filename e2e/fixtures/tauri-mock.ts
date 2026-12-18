@@ -81,7 +81,7 @@ export function installTauriMock(scenario: Scenario) {
           cases: report.cases.map((c) => ({ number: c.number, status: c.status })),
           passed: report.passed,
           total: report.total,
-          score: report.score ?? Math.floor((report.passed / report.total) * 100),
+          score: report.score ?? (report.total ? Math.round((report.passed / report.total) * 100) : 0),
           durationMs: report.durationMs,
           note: null,
           code: s.solutions[`${String(args.id)}/${String(args.language)}`] ?? '',
