@@ -3,6 +3,7 @@ import type {
   AiKeyStatus,
   AiProvider,
   AiSettings,
+  Attempt,
   CasesDraft,
   Config,
   EnvironmentStatus,
@@ -57,8 +58,20 @@ export function nextRunId(): number {
   return lastRun
 }
 
-export function runSolution(run: number, id: string, language: Language, mode: RunMode): Promise<RunReport> {
-  return invoke('solution_run', { run, id, language, mode })
+/** `timed` is null in free mode. */
+export function runSolution(
+  run: number,
+  id: string,
+  language: Language,
+  mode: RunMode,
+  timed: { usedSec: number; limitSec: number } | null,
+): Promise<RunReport> {
+  return invoke('solution_run', { run, id, language, mode, timed })
+}
+
+/** The exercise's run history, newest first. */
+export function listAttempts(id: string): Promise<Attempt[]> {
+  return invoke('attempts_list', { id })
 }
 
 /** Stops a run in progress; its promise rejects with kind "cancelled". */

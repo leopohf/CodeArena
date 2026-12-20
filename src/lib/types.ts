@@ -119,6 +119,27 @@ export interface RunReport {
   progressError: string | null
 }
 
+// Mirror of an entry of the run history (attempts_list), newest first.
+export interface Attempt {
+  /** 1-based per exercise. */
+  number: number
+  /** RFC 3339. */
+  date: string
+  mode: RunMode
+  language: Language
+  outcome: Outcome
+  cases: { number: number; status: CaseStatus }[]
+  passed: number
+  total: number
+  /** 0-100. */
+  score: number
+  durationMs: number
+  note: string | null
+  code: string
+  timeUsedSec: number | null
+  timeLimitSec: number | null
+}
+
 // Mirror of the progress log (progress/store.rs). Same shape as on disk,
 // so `duration_ms` stays in snake_case.
 export interface Submission {
