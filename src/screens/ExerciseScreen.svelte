@@ -19,6 +19,7 @@
   import { renderStatement } from '../lib/markdown'
   import { PANEL, STATEMENT, clampSize, loadSize, saveSize, type Split } from '../lib/panel-size'
   import { actionFor, shortcutContext, shortcutLabel } from '../lib/shortcuts'
+  import { URGENT_SECONDS, formatClock, remainingSeconds } from '../lib/timed'
   import {
     LANGUAGE_LABEL,
     SOLUTION_FILE,
@@ -34,8 +35,11 @@
     onback,
     onsettings,
     refresh = 0,
+    minutes = null,
   }: {
     id: string
+    /** Time limit chosen in the start dialog; `null` for no limit. */
+    minutes?: number | null
     onback: () => void
     /** Open Settings › IA. */
     onsettings: () => void
@@ -92,6 +96,29 @@
   const shownHeight = $derived(fitted(PANEL, panelHeight, bodyHeight))
   const shownWidth = $derived(fitted(STATEMENT, statementWidth, workspaceWidth))
 
+  // Timed mode: the clock starts when the exercise is shown.
+  let startedAt = $state<number | null>(null)
+  let now = $state(Date.now())
+  let autoSubmitted = $state(false)
+  const remaining = $derived(
+    minutes && startedAt !== null ? remainingSeconds(startedAt, minutes, now) : (minutes ?? 0) * 60,
+  )
+  const timeUp = $derived(!!minutes && startedAt !== null && remaining === 0)
+
+  $effect(() => {
+    if (!minutes || startedAt === null || timeUp) return
+    const tick = setInterval(() => (now = Date.now()), 1000)
+    return () => clearInterval(tick)
+  })
+
+  // At 00:00 the current code is submitted once, after any run in progress.
+  $effect(() => {
+    if (timeUp && !autoSubmitted && !running && !busy) {
+      autoSubmitted = true
+      void run('submit', true)
+    }
+  })
+
   const statementHtml = $derived(exercise ? renderStatement(exercise.statement) : '')
 
   // One autosave per language: pending code always goes to the file it was typed for.
@@ -135,6 +162,7 @@
         startAutosave(config.language)
         numCases = detail.numCases
         exercise = detail
+        startedAt = now = Date.now()
       })
       .catch((e) => {
         loadError = message(e)
@@ -178,8 +206,8 @@
   // The run in progress, cancelled if the student leaves the exercise.
   let currentRun: number | null = null
 
-  async function run(mode: RunMode) {
-    if (running || busy || !exercise) return
+  async function run(mode: RunMode, auto = false) {
+    if (running || busy || !exercise || (timeUp && !auto)) return
     notice = null
     running = true
     try {
@@ -247,6 +275,27 @@
         <DifficultyBadge difficulty={exercise.difficulty} />
         <span class="topic">{exercise.topic}</span>
       </div>
+      {#if minutes}
+        <div
+          class="timer"
+          class:urgent={remaining <= URGENT_SECONDS}
+          role="timer"
+          aria-label={timeUp ? 'Tiempo agotado' : `Tiempo restante: ${formatClock(remaining)}`}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="13" r="8" /><polyline points="12 9 12 13 14.5 14.5" /><line x1="9" y1="2" x2="15" y2="2" />
+          </svg>
+          <div class="clock">
+            <div class="digits">
+              <span class="left">{formatClock(remaining)}</span>
+              <span class="of">de {formatClock(minutes * 60)}</span>
+            </div>
+            <div class="track" aria-hidden="true">
+              <div class="fill" style:width="{(remaining / (minutes * 60)) * 100}%"></div>
+            </div>
+          </div>
+        </div>
+      {/if}
       <label class="language">
         Lenguaje
         <select
@@ -264,7 +313,7 @@
         <button
           type="button"
           class="button secondary"
-          disabled={running || busy}
+          disabled={running || busy || timeUp}
           onclick={() => run('run')}
           title="Ejecutar los casos visibles ({shortcutLabel('run')})"
         >
@@ -276,7 +325,7 @@
         <button
           type="button"
           class="button primary"
-          disabled={running || busy}
+          disabled={running || busy || timeUp}
           onclick={() => run('submit')}
           title="Enviar con todos los casos ({shortcutLabel('submit')})"
         >
@@ -297,6 +346,9 @@
   {:else}
     {#if notice}
       <p class="banner" role="alert">{notice}</p>
+    {/if}
+    {#if timeUp}
+      <p class="banner" role="status">Se acabó el tiempo: se envió tu última versión.</p>
     {/if}
     <div class="body" bind:clientHeight={bodyHeight}>
       <div class="workspace" bind:clientWidth={workspaceWidth}>
@@ -497,6 +549,55 @@
     color: var(--text);
     font: inherit;
     font-size: 14px;
+  }
+  .timer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    color: var(--warn-text);
+  }
+  .timer.urgent {
+    border-color: var(--err);
+    background: var(--err-bg);
+    color: var(--err-text);
+  }
+  .clock {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .digits {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .left {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .of {
+    font-size: 12px;
+    opacity: 0.8;
+  }
+  .track {
+    width: 120px;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, currentColor 20%, transparent);
+  }
+  .fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary);
+  }
+  .urgent .fill {
+    background: var(--err);
   }
   .actions {
     display: flex;
