@@ -21,3 +21,5 @@ export function attemptState(a: Attempt): AttemptState {
   if (a.total > 0 && a.passed === a.total) return 'Superado'
   return a.passed > 0 ? 'Parcial' : 'Fallido'
 }
+
+export const attemptAction = (a: Attempt) => (a.mode === 'submit' ? 'Enviar' : 'Ejecutar')

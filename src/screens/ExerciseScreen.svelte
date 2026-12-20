@@ -17,6 +17,7 @@
     setLanguage,
     writeSolution,
   } from '../lib/api'
+  import { attemptAction, attemptState, formatAttemptDate } from '../lib/history'
   import { createAutosave, settle, type Autosave, type SaveStatus } from '../lib/autosave'
   import { renderStatement } from '../lib/markdown'
   import { PANEL, STATEMENT, clampSize, loadSize, saveSize, type Split } from '../lib/panel-size'
@@ -100,6 +101,10 @@
   let tab = $state<Tab>('cases')
   let attempts = $state<Attempt[] | null>(null)
   let attemptsError = $state<string | null>(null)
+  // A past attempt shown read-only over the editor, which stays mounted underneath.
+  let viewing = $state<Attempt | null>(null)
+  let editor = $state<ReturnType<typeof CodeEditor>>()
+  let backButton = $state<HTMLButtonElement>()
   let terminalLoad = $state<Promise<typeof import('../components/Terminal.svelte')> | null>(null)
   // The panel is always shown. Dragging its top edge sets its height, and
   // dragging the statement's right edge sets the statement's width.
@@ -186,6 +191,23 @@
         loadError = message(e)
       })
   })
+
+  async function viewAttempt(a: Attempt) {
+    viewing = a
+    await tick()
+    backButton?.focus()
+  }
+
+  async function closeView() {
+    viewing = null
+    await tick()
+    editor?.focus()
+  }
+
+  function restoreAttempt(a: Attempt) {
+    editor?.replace(a.code)
+    void closeView()
+  }
 
   async function changeLanguage(event: Event) {
     const next = (event.currentTarget as HTMLSelectElement).value as Language
@@ -392,6 +414,38 @@
           oncommit={() => saveSize(STATEMENT, localStorage, statementWidth)}
         />
         <section class="editor" aria-label="Editor de código">
+          {#if viewing}
+            {@const a = viewing}
+            <div class="view-banner">
+              <span class="view-info">
+                <span class="file">{SOLUTION_FILE[a.language]}</span>
+                <span>· Ejecución #{a.number} · {attemptAction(a)} · {formatAttemptDate(a.date)}</span>
+                <span class="strong">{a.passed}/{a.total} casos · {attemptState(a)}</span>
+                <span class="soft">Solo lectura</span>
+              </span>
+              <span class="view-actions">
+                <button
+                  type="button"
+                  disabled={a.language !== language}
+                  title={a.language !== language
+                    ? `Esta ejecución es de ${LANGUAGE_LABEL[a.language]}: cambia el lenguaje del editor para restaurarla.`
+                    : undefined}
+                  onclick={() => restoreAttempt(a)}
+                >
+                  Restaurar en el editor
+                </button>
+                <button type="button" class="back" bind:this={backButton} onclick={closeView}>Volver a mi código</button>
+              </span>
+            </div>
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div class="view-code" role="region" aria-label="Código de la ejecución #{a.number}" tabindex="0">
+              {#each a.code.replace(/\n$/, '').split('\n') as line, i}
+                <div class="view-line"><span class="num" aria-hidden="true">{i + 1}</span><span class="text">{line}</span></div>
+              {/each}
+            </div>
+          {/if}
+          <!-- Hidden, not unmounted: keeps the live code, cursor and undo history. -->
+          <div class="live" hidden={!!viewing}>
           <div class="bar">
             <span class="file">{SOLUTION_FILE[language]}</span>
             {#if status === 'error'}
@@ -405,7 +459,8 @@
               </span>
             {/if}
           </div>
-          <CodeEditor value={code} {language} onchange={(text) => autosave?.schedule(text)} />
+          <CodeEditor bind:this={editor} value={code} {language} onchange={(text) => autosave?.schedule(text)} />
+          </div>
         </section>
       </div>
       <Splitter
@@ -503,7 +558,7 @@
           id="pane-history"
           aria-labelledby="tab-history"
         >
-          <AttemptHistory {attempts} error={attemptsError} />
+          <AttemptHistory {attempts} error={attemptsError} {language} onview={viewAttempt} onrestore={restoreAttempt} />
         </div>
         {#if terminalLoad}
           <div
@@ -785,6 +840,92 @@
     border-bottom: 1px solid var(--border);
     font-size: 13px;
     color: var(--text-muted);
+  }
+  .live {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .live[hidden] {
+    display: none;
+  }
+  .view-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 8px 4px 16px;
+    border-bottom: 1px solid var(--brand-border);
+    background: var(--brand);
+    color: var(--on-brand);
+    font-size: 13px;
+  }
+  .view-info,
+  .view-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .view-banner .file {
+    color: inherit;
+  }
+  .view-banner .strong {
+    font-weight: 600;
+  }
+  .view-banner .soft {
+    opacity: 0.75;
+  }
+  .view-actions button {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--on-brand) 50%, transparent);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--on-brand);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .view-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .view-actions .back {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--on-primary);
+    font-weight: 700;
+  }
+  .view-code {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 16px 0;
+    background: var(--bg);
+    font-family: var(--font-mono);
+    font-size: var(--code-size, 14px);
+    line-height: 24px;
+  }
+  .view-line {
+    display: flex;
+  }
+  .view-line .num {
+    width: 52px;
+    flex: none;
+    box-sizing: border-box;
+    padding-right: 12px;
+    text-align: right;
+    color: var(--text-faint);
+    user-select: none;
+  }
+  .view-line .text {
+    white-space: pre;
+    color: var(--text);
   }
   .file {
     font-family: var(--font-mono);

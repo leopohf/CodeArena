@@ -117,6 +117,15 @@
     return () => view?.destroy()
   })
 
+  /** Replaces the whole document as one undoable edit that autosave sees. */
+  export function replace(code: string) {
+    view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: code }, selection: { anchor: 0 } })
+  }
+
+  export function focus() {
+    view?.focus()
+  }
+
   // A new value from outside (another language's solution) replaces the
   // document; the user's own edits never come back through `value`.
   $effect(() => {
