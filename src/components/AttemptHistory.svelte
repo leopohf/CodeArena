@@ -92,7 +92,10 @@
         {/each}
       </ul>
       {#if sel.note}
-        <p class="note">{sel.note}</p>
+        <p class="note mono">{sel.note}</p>
+      {/if}
+      {#if sel.language !== language}
+        <p class="muted small">Esta ejecución es de {LANGUAGE_LABEL[sel.language]}: cambia el lenguaje del editor para restaurarla.</p>
       {/if}
       <div class="actions">
         <button type="button" class="btn" onclick={() => onview(sel)}>Ver código de esta ejecución</button>
@@ -100,9 +103,6 @@
           Restaurar en el editor
         </button>
       </div>
-      {#if sel.language !== language}
-        <p class="muted small">Esta ejecución es de {LANGUAGE_LABEL[sel.language]}: cambia el lenguaje del editor para restaurarla.</p>
-      {/if}
     </div>
   </div>
 {/if}
@@ -118,14 +118,13 @@
     background: var(--err-bg);
     color: var(--err-text);
   }
+  /* Side by side down to the 900px minimum window; each column scrolls on its own. */
   .history {
     height: 100%;
     display: flex;
-    flex-wrap: wrap;
-    overflow: auto;
   }
   .list {
-    flex: 999 1 560px;
+    flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -147,8 +146,8 @@
     width: 100%;
     min-height: 44px;
     display: grid;
-    grid-template-columns: 44px 96px 80px 52px 52px 104px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: 40px 72px 60px 44px 52px 94px minmax(76px, 1fr);
+    gap: 8px;
     align-items: center;
     padding: 0 8px;
     border: 1px solid transparent;
@@ -208,9 +207,9 @@
     color: var(--err-text);
   }
   .detail {
-    flex: 1 1 380px;
+    flex: 0 0 380px;
     box-sizing: border-box;
-    padding: 16px 20px;
+    padding: 16px 20px 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -293,14 +292,20 @@
     font-size: 12px;
     line-height: 1.5;
   }
+  /* Always in view: at the default panel height the detail has to scroll. */
   .actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding: 8px 0 12px;
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-sidebar);
   }
   .btn {
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 8px;
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     background: transparent;

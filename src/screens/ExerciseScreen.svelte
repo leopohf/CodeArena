@@ -438,7 +438,7 @@
               </span>
             </div>
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-            <div class="view-code" role="region" aria-label="Código de la ejecución #{a.number}" tabindex="0">
+            <div class="view-code mono" role="region" aria-label="Código de la ejecución #{a.number}" tabindex="0">
               {#each a.code.replace(/\n$/, '').split('\n') as line, i}
                 <div class="view-line"><span class="num" aria-hidden="true">{i + 1}</span><span class="text">{line}</span></div>
               {/each}
