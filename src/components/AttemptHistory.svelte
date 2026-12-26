@@ -118,19 +118,13 @@
     background: var(--err-bg);
     color: var(--err-text);
   }
+  /* Side by side down to the 900px minimum window; each column scrolls on its own. */
   .history {
     height: 100%;
     display: flex;
-    flex-wrap: wrap;
-    overflow: auto;
-  }
-  /* Each column scrolls on its own: a long list must not push the detail away. */
-  .list,
-  .detail {
-    max-height: 100%;
   }
   .list {
-    flex: 999 1 560px;
+    flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -152,8 +146,8 @@
     width: 100%;
     min-height: 44px;
     display: grid;
-    grid-template-columns: 44px 96px 80px 52px 52px 104px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: 40px 72px 60px 44px 52px 94px minmax(76px, 1fr);
+    gap: 8px;
     align-items: center;
     padding: 0 8px;
     border: 1px solid transparent;
@@ -213,7 +207,7 @@
     color: var(--err-text);
   }
   .detail {
-    flex: 1 1 380px;
+    flex: 0 0 380px;
     box-sizing: border-box;
     padding: 16px 20px 0;
     display: flex;
@@ -306,6 +300,7 @@
     padding: 8px 0 12px;
     display: flex;
     gap: 8px;
+    border-top: 1px solid var(--border);
     background: var(--bg-sidebar);
   }
   .btn {
