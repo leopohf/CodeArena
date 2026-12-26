@@ -100,7 +100,8 @@ cargo test        # backend tests (need a JDK and Node to run the execution test
 cargo clippy --all-targets -- -D warnings
 ```
 
-GitHub Actions runs all of these on macOS, Windows and Linux for every push.
+GitHub Actions runs all of these on macOS, Windows and Linux for every pull request
+and every push to `main`.
 Design and implementation notes are in [`docs/`](docs/).
 
 ## License
