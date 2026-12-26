@@ -92,7 +92,10 @@
         {/each}
       </ul>
       {#if sel.note}
-        <p class="note">{sel.note}</p>
+        <p class="note mono">{sel.note}</p>
+      {/if}
+      {#if sel.language !== language}
+        <p class="muted small">Esta ejecución es de {LANGUAGE_LABEL[sel.language]}: cambia el lenguaje del editor para restaurarla.</p>
       {/if}
       <div class="actions">
         <button type="button" class="btn" onclick={() => onview(sel)}>Ver código de esta ejecución</button>
@@ -100,9 +103,6 @@
           Restaurar en el editor
         </button>
       </div>
-      {#if sel.language !== language}
-        <p class="muted small">Esta ejecución es de {LANGUAGE_LABEL[sel.language]}: cambia el lenguaje del editor para restaurarla.</p>
-      {/if}
     </div>
   </div>
 {/if}
@@ -123,6 +123,11 @@
     display: flex;
     flex-wrap: wrap;
     overflow: auto;
+  }
+  /* Each column scrolls on its own: a long list must not push the detail away. */
+  .list,
+  .detail {
+    max-height: 100%;
   }
   .list {
     flex: 999 1 560px;
@@ -210,7 +215,7 @@
   .detail {
     flex: 1 1 380px;
     box-sizing: border-box;
-    padding: 16px 20px;
+    padding: 16px 20px 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -293,14 +298,19 @@
     font-size: 12px;
     line-height: 1.5;
   }
+  /* Always in view: at the default panel height the detail has to scroll. */
   .actions {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding: 8px 0 12px;
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+    background: var(--bg-sidebar);
   }
   .btn {
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 8px;
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     background: transparent;

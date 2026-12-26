@@ -296,6 +296,29 @@ test.describe('Pestaña Historial', () => {
       await expect(editorOf(page).locator('.cm-content')).toBeFocused()
     })
 
+    test('el código se ve sin ligaduras, como en el editor', async ({ app, page }) => {
+      await openHistory(app, page)
+      await page.getByRole('button', { name: /#2/ }).click()
+      await expect(page.getByText('El caso 2 devuelve [0,0].')).toHaveCSS('font-variant-ligatures', 'none')
+      await page.getByRole('button', { name: 'Ver código de esta ejecución' }).click()
+      await expect(page.getByRole('region', { name: 'Código de la ejecución #2' })).toHaveCSS('font-variant-ligatures', 'none')
+    })
+
+    test('los botones del detalle se ven enteros aunque haya nota', async ({ app, page }) => {
+      // The default 1280x800 window minus its title bar.
+      await page.setViewportSize({ width: 1280, height: 768 })
+      // A list longer than the panel must not scroll the detail away.
+      await openHistory(app, page, (s) => {
+        const list = s.attempts['two-sum']
+        for (let number = 4; number < 20; number++) list.unshift({ ...list[0], number })
+      })
+      await page.getByRole('button', { name: /#2/ }).click()
+      await expect(page.getByText('El caso 2 devuelve [0,0].')).toBeVisible()
+      for (const name of ['Ver código de esta ejecución', 'Restaurar en el editor']) {
+        await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+      }
+    })
+
     test('restaurar reemplaza el código en un solo paso deshacible', async ({ app, page }) => {
       await openHistory(app, page)
       const content = editorOf(page).locator('.cm-content')
