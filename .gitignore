@@ -30,6 +30,9 @@ src-tauri/target/
 .superpowers/
 .worktrees/
 
+# Test coverage
+coverage/
+
 # Playwright
 test-results/
 playwright-report/
