@@ -39,3 +39,4 @@ playwright-report/
 
 # playwright-cli (snapshots, screenshots)
 .playwright-cli/
+.visual-baseline/

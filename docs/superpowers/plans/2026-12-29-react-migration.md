@@ -41,7 +41,7 @@ Only one worktree at a time may use port 1420. A process listening there from an
 
 | Build | Startup chunk (gzip) | `.app` | RAM, list | RAM, one terminal | Cold start |
 |---|---|---|---|---|---|
-| Svelte (Task 5) | — | — | — | — | — |
+| Svelte (Task 5) | 34.3 kB (11.5 kB) · total 90.0 kB (33.6 kB) | 6.8 MB | 75–87 MB | 127–136 MB | 0.63–0.71 s |
 | React (Task 16) | — | — | — | — | — |
 
 ### Decision and deviation log
@@ -50,6 +50,7 @@ Only one worktree at a time may use port 1420. A process listening there from an
 |---|---|---|
 | 2026-12-29 | — | No `StrictMode`, no ESLint, CSS Modules, npm, two PRs (spec §4) |
 | 2026-12-29 | 6 | `e2e/global-setup.ts` opens an exercise, which does not exist in React until Task 12. A temporary Playwright config skips it |
+| 2026-12-29 | 5 | `visual/global-setup.ts` warms Vite on `/` (without opening an exercise) so 6 cold WebKit workers do not time out on first load |
 
 ## Global Constraints
 
@@ -251,16 +252,16 @@ case 'ai_cancel':
 
 **Files:** Create `visual/screens.spec.ts`, `playwright.visual.config.ts`; modify `.gitignore`, `tsconfig.e2e.json`
 
-- [ ] **Step 1: Write the config.** Copy of `playwright.config.ts` with `testDir: 'visual'`, no `globalSetup` (it needs the exercise screen), `retries: 0`, `snapshotDir: '.visual-baseline'`, and `expect.toHaveScreenshot: { maxDiffPixels: 0, animations: 'disabled', caret: 'hide' }`. Add `.visual-baseline/` to `.gitignore`, and `visual/**/*.ts` and the config to the `include` of `tsconfig.e2e.json`
-- [ ] **Step 2: Write the spec.** It uses the `app` fixture with `page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))` and waits for `document.fonts.ready`. For each theme (`dark`, `light`) and size (1280×768, 900×568) it captures:
+- [x] **Step 1: Write the config.** Copy of `playwright.config.ts` with `testDir: 'visual'`, no `globalSetup` (it needs the exercise screen), `retries: 0`, `snapshotDir: '.visual-baseline'`, and `expect.toHaveScreenshot: { maxDiffPixels: 0, animations: 'disabled', caret: 'hide' }`. Add `.visual-baseline/` to `.gitignore`, and `visual/**/*.ts` and the config to the `include` of `tsconfig.e2e.json`
+- [x] **Step 2: Write the spec.** It uses the `app` fixture with `page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'))` and waits for `document.fonts.ready`. For each theme (`dark`, `light`) and size (1280×768, 900×568) it captures:
   - list; list with the environment warning and error details open; start dialog in timed mode
   - progress; progress with the export menu open
   - settings: four sections; AI with the compatible provider; install confirmation
   - exercise: initial; run result; submit result; compile error; history; viewing an attempt; timed; terminal tab with `.xterm` masked
   - generation: form with warning; review. Cases dialog: form; review
-- [ ] **Step 3: Create the baseline.** `npx playwright test -c playwright.visual.config.ts --update-snapshots`, then run without the flag twice → all pass both times. If a screen is unstable, fix its cause in the spec, not the threshold
-- [ ] **Step 4: Measure Svelte.** `npm run build` (startup chunk and gzip), `npm run tauri build -- --bundles app`, `du -sh` of the `.app`, `.claude/skills/verify/measure-ram.sh <app>`, one terminal open, and cold start as `docs/performance.md` describes. Fill in the Measurements table
-- [ ] **Step 5: Verify and commit** with the `verify` skill: `test: add a visual baseline for the React migration`
+- [x] **Step 3: Create the baseline.** `npx playwright test -c playwright.visual.config.ts --update-snapshots`, then run without the flag twice → all pass both times. If a screen is unstable, fix its cause in the spec, not the threshold
+- [x] **Step 4: Measure Svelte.** `npm run build` (startup chunk and gzip), `npm run tauri build -- --bundles app`, `du -sh` of the `.app`, `.claude/skills/verify/measure-ram.sh <app>`, one terminal open, and cold start as `docs/performance.md` describes. Fill in the Measurements table
+- [x] **Step 5: Verify and commit** with the `verify` skill: `test: add a visual baseline for the React migration`
 - [ ] **Step 6: Open PR 1** with the repository template, after the user agrees to push. Merge once CI is green and threads are resolved
 
 > **The baseline is missing (new clone or machine)?** With port 1420 free:
