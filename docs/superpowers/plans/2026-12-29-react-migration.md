@@ -153,7 +153,7 @@ case 'ai_cancel':
 
 **Interfaces — Consumes:** Task 1. The event channel of a call is `call.args.onEvent.channel`; send with `page.evaluate(([id, m]) => window.__mock.send(id, m), …)`. Use `delays` of `60_000` to hold a generation open.
 
-- [ ] **Step 1: Write the group `generate exercise`** (`test.describe`)
+- [x] **Step 1: Write the group `generate exercise`** (`test.describe`)
 
 | Test | Assertions |
 |---|---|
@@ -167,7 +167,7 @@ case 'ai_cancel':
 | leaving cancels the generation (Review Focus 4) | `← Volver a Ejercicios` while generating → one `ai_cancel`; the list is shown |
 | the missing-provider warning goes away once configured | warning visible; `Abrir Ajustes › IA` opens that section; save a key and close; warning gone |
 
-- [ ] **Step 2: Write the group `generate cases`** (`test.describe`)
+- [x] **Step 2: Write the group `generate cases`** (`test.describe`)
 
 | Test | Assertions |
 |---|---|
@@ -176,8 +176,8 @@ case 'ai_cancel':
 | Escape closes it in every phase | checked in form, error and review |
 | a failed save keeps the dialog | alert shows the message; the button is enabled again |
 
-- [ ] **Step 3: Run** `npx playwright test e2e/ai.spec.ts --repeat-each=3` → all pass
-- [ ] **Step 4: Commit** `test: cover AI generation in the UI`
+- [x] **Step 3: Run** `npx playwright test e2e/ai.spec.ts --repeat-each=3` → all pass
+- [x] **Step 4: Commit** `test: cover AI generation in the UI`
 
 ### Task 3: Settings and progress tests
 
