@@ -147,6 +147,121 @@ test.describe('exercise screen', () => {
     await expect(page.getByRole('tab', { name: 'Casos de prueba' })).toBeFocused()
     await expect(page.getByRole('tab', { name: 'Casos de prueba' })).toHaveAttribute('aria-selected', 'true')
   })
+
+  test('a failed save blocks leaving and switching language', async ({ app, page }) => {
+    await app.update((s) => {
+      s.failures.solution_write = { kind: 'io', message: 'Disco lleno' }
+    })
+    await page.locator('.cm-content').click()
+    await page.keyboard.type('x')
+    await page.getByRole('link', { name: 'Ejercicios' }).click()
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Tus cambios todavía no se han guardado.' }),
+    ).toHaveText('Tus cambios todavía no se han guardado. Revisa el error e inténtalo de nuevo.')
+    await expect(page.getByRole('heading', { name: 'Suma de dos', level: 1 })).toBeVisible()
+
+    const language = page.getByLabel('Lenguaje')
+    await language.selectOption('typescript')
+    await expect(language).toHaveValue('java')
+  })
+
+  test('leaving at once saves pending code', async ({ app, page }) => {
+    await page.locator('.cm-content').click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type(' // inmediato')
+    await page.getByRole('link', { name: 'Ejercicios' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
+    expect((await app.state()).solutions['two-sum/java']).toContain('// inmediato')
+  })
+
+  test('leaving cancels the run', async ({ app, page }) => {
+    await app.update((s) => {
+      s.delays.solution_run = 60_000
+    })
+    await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
+    await expect.poll(async () => (await app.calls('solution_run')).length).toBe(1)
+    const runId = (await app.calls('solution_run'))[0].args.run
+
+    await page.getByRole('link', { name: 'Ejercicios' }).click()
+    await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
+    expect(await app.calls('solution_cancel')).toEqual([{ cmd: 'solution_cancel', args: { run: runId } }])
+  })
+
+  test('two shortcut events start one run', async ({ app, page }) => {
+    await page.evaluate(() => {
+      const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+      const init: KeyboardEventInit = {
+        key: 'Enter',
+        metaKey: mac,
+        ctrlKey: !mac,
+        bubbles: true,
+        cancelable: true,
+      }
+      document.body.dispatchEvent(new KeyboardEvent('keydown', init))
+      document.body.dispatchEvent(new KeyboardEvent('keydown', init))
+    })
+
+    await expect(page.getByText('Casos visibles')).toBeVisible()
+    expect(await app.calls('solution_run')).toHaveLength(1)
+  })
+
+  test('the keyboard resizes and remembers the panels', async ({ page }) => {
+    const vSplit = page.getByRole('separator', { name: 'Ancho del enunciado' })
+    await expect(vSplit).toHaveAttribute('aria-valuenow', '480')
+    await vSplit.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(vSplit).toHaveAttribute('aria-valuenow', '504')
+    expect(await page.evaluate(() => localStorage.getItem('codearena.statementWidth'))).toBe('504')
+
+    const hSplit = page.getByRole('separator', { name: 'Altura del panel de resultados y terminal' })
+    await expect(hSplit).toHaveAttribute('aria-valuenow', '264')
+    await hSplit.focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(hSplit).toHaveAttribute('aria-valuenow', '288')
+    expect(await page.evaluate(() => localStorage.getItem('codearena.panelHeight'))).toBe('288')
+  })
+
+  test('dragging resizes and remembers', async ({ page }) => {
+    const vSplit = page.getByRole('separator', { name: 'Ancho del enunciado' })
+    await expect(vSplit).toHaveAttribute('aria-valuenow', '480')
+    const box = (await vSplit.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y, { steps: 5 })
+    await page.mouse.up()
+
+    await expect(vSplit).toHaveAttribute('aria-valuenow', '540')
+    expect(await page.evaluate(() => localStorage.getItem('codearena.statementWidth'))).toBe('540')
+
+    await page.getByRole('link', { name: 'Ejercicios' }).click()
+    await page.getByRole('button', { name: 'Suma de dos' }).click()
+    await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
+    await expect(page.getByRole('separator', { name: 'Ancho del enunciado' })).toHaveAttribute('aria-valuenow', '540')
+  })
+
+  test('switching language back and forth keeps both solutions', async ({ app, page }) => {
+    const editor = page.getByRole('region', { name: 'Editor de código' })
+    await editor.locator('.cm-content').click()
+    await page.keyboard.press('ControlOrMeta+End')
+    await page.keyboard.type(' // java edit')
+
+    const language = page.getByLabel('Lenguaje')
+    await language.selectOption('typescript')
+    await expect(editor.getByText('solution.ts')).toBeVisible()
+
+    await language.selectOption('java')
+    await expect(editor.getByText('Solution.java')).toBeVisible()
+    await expect(editor.locator('.cm-content')).toContainText('// java edit')
+
+    const writes = await app.calls('solution_write')
+    expect(writes.length).toBeGreaterThan(0)
+    expect(writes.every((c) => c.args.language === 'java')).toBe(true)
+  })
 })
 
 test.describe('history tab', () => {

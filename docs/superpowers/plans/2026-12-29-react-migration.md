@@ -220,7 +220,7 @@ case 'ai_cancel':
 
 **Files:** Modify `e2e/exercise.spec.ts`; create `e2e/terminal.spec.ts`
 
-- [ ] **Step 1: Write the exercise tests**
+- [x] **Step 1: Write the exercise tests**
 
 | Test | Assertions |
 |---|---|
@@ -232,7 +232,7 @@ case 'ai_cancel':
 | dragging resizes and remembers | drag the vertical line 60 px right in 5 moves → stored `540`; still `540` after reopening the exercise |
 | switching language back and forth keeps both solutions | edit Java, switch to TypeScript and back → the edit is there, and `solution_write` was never called with `typescript` |
 
-- [ ] **Step 2: Write the terminal tests.** Channels: `args.onOutput.channel` and `args.onExit.channel` of `pty_spawn`. Send output as `new Uint8Array([104, 105]).buffer`, built inside `page.evaluate`
+- [x] **Step 2: Write the terminal tests.** Channels: `args.onOutput.channel` and `args.onExit.channel` of `pty_spawn`. Send output as `new Uint8Array([104, 105]).buffer`, built inside `page.evaluate`
 
 | Test | Assertions |
 |---|---|
@@ -244,8 +244,8 @@ case 'ai_cancel':
 | kills a shell that was still starting (Review Focus 2) | `delays.pty_spawn = 1000`; leave before it resolves → `pty_kill` once it does |
 | tells the backend its new size | resize the panel with the keyboard → a `pty_resize` for the session |
 
-- [ ] **Step 3: Run** `npx playwright test e2e/exercise.spec.ts e2e/terminal.spec.ts --repeat-each=3` → all pass
-- [ ] **Step 4: Commit** `test: cover saving, splitters and the terminal life cycle`
+- [x] **Step 3: Run** `npx playwright test e2e/exercise.spec.ts e2e/terminal.spec.ts --repeat-each=3` → all pass
+- [x] **Step 4: Commit** `test: cover saving, splitters and the terminal life cycle`
 
 ### Task 5: Visual baseline, measurements and PR 1
 
