@@ -22,7 +22,7 @@ difficulty: medium
 statement: |
   Dada una cadena `s` con `( ) [ ] { }`, devuelve `true` si está balanceada.
 function:
-  name: esBalanceada
+  name: isBalanced
   parameters:
     - { name: s, type: string }
   returns: boolean

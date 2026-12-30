@@ -13,7 +13,7 @@ pub const MAX_DESCRIPTION_CHARS: usize = 1000;
 /// Rules for every request: language, allowed types, input shape, no expected values.
 const SHARED_RULES: &str = "\
 Rules:
-- All student-facing text (title, topic, statement) is in Spanish. Function and parameter names are Spanish camelCase identifiers (e.g. esBalanceada, cadena).
+- All student-facing text (title, topic, statement) is in Spanish.
 - Allowed types, and only these, for parameters and the return value:
   int (32-bit integer), long (integer within 53 safe bits), double, boolean, string, and T[] (nestable, e.g. int[][]).
   No objects/maps, no null, no trees or linked lists.
@@ -24,6 +24,7 @@ Rules:
 /// Rules that only apply when creating a whole exercise.
 const EXERCISE_RULES: &str = "\
 - The statement is Markdown and includes examples and constraints.
+- Function and parameter names are English camelCase identifiers (e.g. isBalanced, text), also where the Spanish statement mentions them.
 - Provide 8 to 12 inputs covering edge cases (empty, minimal, maximal, repeated values, negatives when the types allow them).
 - Templates (java and typescript) must compile and return a placeholder value. The Java template is `public class Solution` with the static method; the TypeScript template is `export function name(...)`.
 - Templates are multi-line: the placeholder comment goes on its own line, and no code may follow a `//` comment on the same line. Each template must compile as written (Java returns a placeholder value of the return type, TypeScript too).

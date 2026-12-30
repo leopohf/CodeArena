@@ -50,7 +50,7 @@ mod tests {
     fn read_creates_solution_from_template_once() {
         let dir = folder_with_exercise();
         let code = read_solution(dir.path(), "a", Language::Java).unwrap();
-        assert!(code.contains("public static boolean esBalanceada(String s)"));
+        assert!(code.contains("public static boolean isBalanced(String s)"));
         assert_eq!(
             fs::read_to_string(dir.path().join("a/Solution.java")).unwrap(),
             code

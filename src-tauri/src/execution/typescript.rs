@@ -79,8 +79,8 @@ mod tests {
 
     #[test]
     fn runner_embeds_function_name_as_json() {
-        let src = runner_source("sumaDos");
-        assert!(src.contains("\"sumaDos\""));
+        let src = runner_source("addTwo");
+        assert!(src.contains("\"addTwo\""));
         assert!(src.contains("./cases.json"));
         assert!(src.contains("./solution.ts"));
     }

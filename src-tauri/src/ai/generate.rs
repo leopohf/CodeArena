@@ -476,10 +476,10 @@ mod tests {
         let doc = json!({
             "title": "Doble", "topic": "Aritmética", "difficulty": "easy",
             "statement": "Devuelve el doble de `n`.",
-            "function": { "name": "doble", "parameters": [{ "name": "n", "type": "int" }], "returns": "int" },
+            "function": { "name": "twice", "parameters": [{ "name": "n", "type": "int" }], "returns": "int" },
             "templates": { "java": "j", "typescript": "t" },
             "inputs": inputs,
-            "reference": "export function doble(n: number): number { return 2 * n; }"
+            "reference": "export function twice(n: number): number { return 2 * n; }"
         });
         parse_generated_exercise(&doc.to_string()).unwrap()
     }
@@ -674,13 +674,13 @@ mod tests {
             return;
         };
         let reference = match language {
-            Language::Typescript => "export function doble(n: number): number { if (n === 4) throw new Error('no'); return 2 * n; }",
-            Language::Java => "public class Reference { public static int doble(int n) { if (n == 4) throw new RuntimeException(\"no\"); return 2 * n; } }",
+            Language::Typescript => "export function twice(n: number): number { if (n === 4) throw new Error('no'); return 2 * n; }",
+            Language::Java => "public class Reference { public static int twice(int n) { if (n == 4) throw new RuntimeException(\"no\"); return 2 * n; } }",
         };
         let doc = json!({
             "title": "Doble", "topic": "Aritmética", "difficulty": "easy",
             "statement": "Devuelve el doble de `n`.",
-            "function": { "name": "doble", "parameters": [{ "name": "n", "type": "int" }], "returns": "int" },
+            "function": { "name": "twice", "parameters": [{ "name": "n", "type": "int" }], "returns": "int" },
             "templates": { "java": "j", "typescript": "t" },
             "inputs": ["[1]", "[2]", "[\"x\"]", "[4]", "[5]"],
             "reference": reference
@@ -757,7 +757,7 @@ mod tests {
             g.function,
             10_000,
             Language::Typescript,
-            "export function doble(n: number): number { while (true) {} }".into(),
+            "export function twice(n: number): number { while (true) {} }".into(),
             vec![vec![json!(1)]],
             ToolOverrides::default(),
             &token,

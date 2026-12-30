@@ -94,7 +94,8 @@ Each exercise is a **folder** inside the user's exercises folder. The folder
 name is the exercise's `id`.
 
 Everything stored on disk (file names, format keys and values,
-configuration, progress, exports) is **in English** (user's decision). The
+configuration, progress, exports) and all code, including the function and
+parameter names of the exercises, is **in English** (user's decision). The
 content for the student (titles, statements) and the interface are in
 Spanish.
 
@@ -118,7 +119,7 @@ statement: |
   si está balanceada.
   ...                        # Markdown (with examples and constraints)
 function:
-  name: esBalanceada
+  name: isBalanced
   parameters:
     - { name: s, type: string }
   returns: boolean
@@ -127,12 +128,12 @@ max_minutes: 30              # solving time for timed mode; optional, 1-180, def
 templates:                   # optional; if missing, generated from the signature
   java: |
     public class Solution {
-        public static boolean esBalanceada(String s) {
+        public static boolean isBalanced(String s) {
             return false;
         }
     }
   typescript: |
-    export function esBalanceada(s: string): boolean {
+    export function isBalanced(s: string): boolean {
       return false;
     }
 cases:

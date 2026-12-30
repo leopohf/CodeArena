@@ -255,9 +255,9 @@ mod tests {
             title: "Paréntesis balanceados!".into(),
             topic: "Pilas".into(),
             difficulty: Difficulty::Medium,
-            statement: "Devuelve el doble.\n\n```java\ndoble(2) // 4\n```\n".into(),
+            statement: "Devuelve el doble.\n\n```java\ntwice(2) // 4\n```\n".into(),
             function: FunctionSpec {
-                name: "doble".into(),
+                name: "twice".into(),
                 parameters: vec![Parameter {
                     name: "n".into(),
                     type_name: "int".into(),
@@ -268,7 +268,7 @@ mod tests {
             max_minutes: None,
             templates: Some(Templates {
                 java: Some("public class Solution {}\n".into()),
-                typescript: Some("export function doble(n: number): number { return 0; }\n".into()),
+                typescript: Some("export function twice(n: number): number { return 0; }\n".into()),
             }),
             cases: cases
                 .iter()
@@ -286,7 +286,7 @@ mod tests {
             exercise: exercise(&[(1, true), (2, true), (3, true), (4, false)]),
             reference: ReferenceCode {
                 language: Language::Typescript,
-                code: "export function doble(n: number): number { return 2 * n; }\n".into(),
+                code: "export function twice(n: number): number { return 2 * n; }\n".into(),
             },
             discarded: vec![],
         }
@@ -431,7 +431,7 @@ mod tests {
             ],
             reference: Some(ReferenceCode {
                 language: Language::Typescript,
-                code: "export function doble(n: number) { return 2 * n; }\n".into(),
+                code: "export function twice(n: number) { return 2 * n; }\n".into(),
             }),
             discarded: vec![],
         };

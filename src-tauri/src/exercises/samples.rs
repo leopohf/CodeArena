@@ -103,7 +103,7 @@ mod tests {
     fn test_samples(dir: &Path) -> PathBuf {
         let samples = dir.join("samples");
         fs::create_dir_all(samples.join("a")).unwrap();
-        fs::write(samples.join("a").join(EXERCISE_FILE), "contenido").unwrap();
+        fs::write(samples.join("a").join(EXERCISE_FILE), "content").unwrap();
         samples
     }
 
@@ -111,7 +111,7 @@ mod tests {
     fn prepare_folder_without_samples_leaves_no_partial_folder() {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("exercises");
-        assert!(prepare_folder(&folder, &dir.path().join("no-existe")).is_err());
+        assert!(prepare_folder(&folder, &dir.path().join("missing")).is_err());
         assert!(!folder.exists(), "no empty folder must be left behind");
         assert_eq!(
             fs::read_dir(dir.path()).unwrap().count(),
@@ -139,14 +139,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let samples = dir.path().join("samples");
         let shared = dir.path().join("shared.yaml");
-        fs::write(&shared, "contenido").unwrap();
+        fs::write(&shared, "content").unwrap();
         fs::create_dir_all(samples.join("a")).unwrap();
         std::os::unix::fs::symlink(&shared, samples.join("a").join(EXERCISE_FILE)).unwrap();
         let folder = dir.path().join("CodeArena");
         prepare_folder(&folder, &samples).unwrap();
         let copied = folder.join("a").join(EXERCISE_FILE);
         assert!(!copied.symlink_metadata().unwrap().file_type().is_symlink());
-        assert_eq!(fs::read_to_string(copied).unwrap(), "contenido");
+        assert_eq!(fs::read_to_string(copied).unwrap(), "content");
     }
 
     #[test]
@@ -167,12 +167,12 @@ mod tests {
     fn prepare_folder_creates_and_copies_samples() {
         let dir = tempfile::tempdir().unwrap();
         let samples = test_samples(dir.path());
-        let folder = dir.path().join("usuario").join("exercises");
+        let folder = dir.path().join("user").join("exercises");
 
         assert!(prepare_folder(&folder, &samples).unwrap());
         assert_eq!(
             fs::read_to_string(folder.join("a").join(EXERCISE_FILE)).unwrap(),
-            "contenido"
+            "content"
         );
     }
 
@@ -182,12 +182,12 @@ mod tests {
         let samples = test_samples(dir.path());
         let folder = dir.path().join("exercises");
         fs::create_dir_all(&folder).unwrap();
-        fs::write(folder.join("previo.txt"), "mío").unwrap();
+        fs::write(folder.join("previous.txt"), "mine").unwrap();
 
         assert!(!prepare_folder(&folder, &samples).unwrap());
         assert_eq!(
-            fs::read_to_string(folder.join("previo.txt")).unwrap(),
-            "mío"
+            fs::read_to_string(folder.join("previous.txt")).unwrap(),
+            "mine"
         );
         assert!(!folder.join("a").exists());
     }
@@ -197,7 +197,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let samples = test_samples(dir.path());
         let folder = dir.path().join("exercises");
-        fs::write(&folder, "no soy carpeta").unwrap();
+        fs::write(&folder, "not a folder").unwrap();
 
         match prepare_folder(&folder, &samples) {
             Err(AppError::Config(message)) => assert_eq!(
@@ -209,6 +209,6 @@ mod tests {
             ),
             other => panic!("expected AppError::Config, got {other:?}"),
         }
-        assert_eq!(fs::read_to_string(&folder).unwrap(), "no soy carpeta");
+        assert_eq!(fs::read_to_string(&folder).unwrap(), "not a folder");
     }
 }
