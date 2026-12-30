@@ -55,7 +55,7 @@ test.describe('exercise screen', () => {
 
     const panel = page.getByRole('region', { name: 'Panel de resultados' })
     await expect(panel.getByText('Casos visibles')).toBeVisible()
-    await expect(panel.locator('.summary')).toHaveText('1 de 2 casos superados · 34 ms')
+    await expect(panel.locator('[class*="summary"]')).toHaveText('1 de 2 casos superados · 34 ms')
     // The same summary is announced to screen readers.
     await expect(panel.locator('p[aria-live="polite"]')).toHaveText('1 de 2 casos superados · 34 ms')
     const failed = panel.getByRole('row').filter({ hasText: '[3,2,4], 6' })
@@ -73,7 +73,7 @@ test.describe('exercise screen', () => {
 
     const panel = page.getByRole('region', { name: 'Panel de resultados' })
     await expect(panel.getByText('Puntuación')).toBeVisible()
-    await expect(panel.locator('.summary')).toHaveText('4 de 4 casos superados · 1,3 s')
+    await expect(panel.locator('[class*="summary"]')).toHaveText('4 de 4 casos superados · 1,3 s')
     await expect(panel.getByText('Caso oculto')).toHaveCount(2)
   })
 
@@ -95,7 +95,7 @@ test.describe('exercise screen', () => {
     })
     await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
 
-    await expect(page.locator('.message')).toHaveText('Ejecutando…')
+    await expect(page.locator('p[class*="message"]')).toHaveText('Ejecutando…')
     await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeDisabled()
     await expect(page.getByLabel('Lenguaje')).toBeDisabled()
     await expect(page.getByText('Casos visibles')).toBeVisible()
@@ -414,7 +414,7 @@ test.describe('timed mode', () => {
     })
     await page.clock.runFor('09:30')
     await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
-    await expect(page.locator('.message')).toHaveText('Ejecutando…')
+    await expect(page.locator('p[class*="message"]')).toHaveText('Ejecutando…')
 
     await page.clock.runFor('00:30')
     await expect(page.getByRole('timer')).toHaveAttribute('aria-label', 'Tiempo agotado')

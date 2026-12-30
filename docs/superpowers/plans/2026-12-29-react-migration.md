@@ -28,7 +28,7 @@ Only one worktree at a time may use port 1420. A process listening there from an
 
 | Phase | Tasks | Branch | Status | PR |
 |---|---|---|---|---|
-| 0. Safety net on Svelte | 1–5 | `test/react-migration-safety-net` | pending | — |
+| 0. Safety net on Svelte | 1–5 | `test/react-migration-safety-net` | in progress | — |
 | 1–2. Tooling, shell and list | 6–7 | `refactor/react-migration` | pending | — |
 | 3. Progress and settings | 8–10 | same | pending | — |
 | 4. Exercise | 11–12 | same | pending | — |
@@ -98,9 +98,9 @@ All tests in this phase must **pass on Svelte**. If one fails, the test has misr
 - `drafts: { exercise: ExerciseDraft; cases: CasesDraft }`
 - `picked: Record<string, Partial<Config>>` (default `{}`): what a `config_pick_*` command changes; absent means the dialog was cancelled
 
-- [ ] **Step 1: Create the branch** from an updated `main`: `git switch -c test/react-migration-safety-net`
-- [ ] **Step 2: Add the scenario data.** `drafts.exercise`: title `Contar vocales`, topic `Cadenas`, difficulty `easy`, statement `Cuenta las **vocales**.`, function `countVowels(text: string): int`, both templates non-null, two visible cases (`["hola"]`→`2`, `["xyz"]`→`0`), `discarded: ['Caso 3: tipo incorrecto']`. `drafts.cases`: two cases (`[[1,2],3]`→`[0,1]` visible, `[[5,5],10]`→`[0,1]` hidden), `reference: null`, `discarded: []`
-- [ ] **Step 3: Add the commands to `handle`**
+- [x] **Step 1: Create the branch** from an updated `main`: `git switch -c test/react-migration-safety-net`
+- [x] **Step 2: Add the scenario data.** `drafts.exercise`: title `Contar vocales`, topic `Cadenas`, difficulty `easy`, statement `Cuenta las **vocales**.`, function `countVowels(text: string): int`, both templates non-null, two visible cases (`["hola"]`→`2`, `["xyz"]`→`0`), `discarded: ['Caso 3: tipo incorrecto']`. `drafts.cases`: two cases (`[[1,2],3]`→`[0,1]` visible, `[[5,5],10]`→`[0,1]` hidden), `reference: null`, `discarded: []`
+- [x] **Step 3: Add the commands to `handle`**
 
 | Command | Answer |
 |---|---|
@@ -113,7 +113,7 @@ All tests in this phase must **pass on Svelte**. If one fails, the test has misr
 | `config_clear_tool_path` | deletes `javaHome` or `nodePath`; returns `s.config` |
 | `config_clear_shell` | deletes `appearance.shell`; returns `s.config` |
 
-- [ ] **Step 4: Make `ai_cancel` end a delayed generation at once.** In `installTauriMock`:
+- [x] **Step 4: Make `ai_cancel` end a delayed generation at once.** In `installTauriMock`:
 
 ```ts
 const cancelGeneration = new Map<number, () => void>()
@@ -135,7 +135,7 @@ case 'ai_cancel':
   return null
 ```
 
-- [ ] **Step 5: Make class selectors work with hashed names**
+- [x] **Step 5: Make class selectors work with hashed names**
 
 | Now | Becomes |
 |---|---|
@@ -144,8 +144,8 @@ case 'ai_cancel':
 | `tbody tr:not(.error-row)` | `tbody tr:not([class*="error-row"])` |
 | `.title > :first-child` | `[class*="title"] > :first-child` |
 
-- [ ] **Step 6: Verify.** `npm run check` → no errors. `npm run test:e2e` → all pass
-- [ ] **Step 7: Commit** `test: extend the fake backend and make selectors framework-neutral`
+- [x] **Step 6: Verify.** `npm run check` → no errors. `npm run test:e2e` → all pass
+- [x] **Step 7: Commit** `test: extend the fake backend and make selectors framework-neutral`
 
 ### Task 2: AI generation tests
 

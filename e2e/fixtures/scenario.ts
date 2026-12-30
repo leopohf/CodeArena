@@ -1,11 +1,14 @@
 // Data the fake backend serves. Each test starts from defaultScenario() and
 // changes only what it needs, so the shapes stay those of src/lib/types.ts.
 import type {
+  AiKeyStatus,
   AppErrorPayload,
   Attempt,
+  CasesDraft,
   Config,
   EnvironmentStatus,
   ExerciseDetail,
+  ExerciseDraft,
   ExerciseSummary,
   Progress,
   RunReport,
@@ -25,6 +28,10 @@ export interface Scenario {
   reports: { run: RunReport; submit: RunReport }
   /** Path progress_export resolves to; null = the dialog was cancelled. */
   exportPath: string | null
+  aiKeys: AiKeyStatus
+  drafts: { exercise: ExerciseDraft; cases: CasesDraft }
+  /** What a `config_pick_*` command changes; absent means the dialog was cancelled. */
+  picked: Record<string, Partial<Config>>
   /** Commands that reject with this payload instead of answering. */
   failures: Record<string, AppErrorPayload>
   /** Commands that answer only after this many ms. */
@@ -215,6 +222,46 @@ export function defaultScenario(): Scenario {
       },
     },
     exportPath: '/Users/test/Downloads/progreso.json',
+    aiKeys: { anthropic: false, openai: false },
+    drafts: {
+      exercise: {
+        exercise: {
+          version: 1,
+          title: 'Contar vocales',
+          topic: 'Cadenas',
+          difficulty: 'easy',
+          statement: 'Cuenta las **vocales**.',
+          function: {
+            name: 'countVowels',
+            parameters: [{ name: 'text', type: 'string' }],
+            returns: 'int',
+          },
+          time_limit_ms: 2000,
+          templates: {
+            java: 'public class Solution {\n  public static int countVowels(String text) {\n    return 0;\n  }\n}\n',
+            typescript: 'export function countVowels(text: string): number {\n  return 0\n}\n',
+          },
+          cases: [
+            { input: ['hola'], expected: 2, visible: true },
+            { input: ['xyz'], expected: 0, visible: true },
+          ],
+        },
+        reference: {
+          language: 'typescript',
+          code: 'export function countVowels(text: string): number {\n  return (text.match(/[aeiou]/gi) ?? []).length\n}\n',
+        },
+        discarded: ['Caso 3: tipo incorrecto'],
+      },
+      cases: {
+        cases: [
+          { input: [[1, 2], 3], expected: [0, 1], visible: true },
+          { input: [[5, 5], 10], expected: [0, 1], visible: false },
+        ],
+        reference: null,
+        discarded: [],
+      },
+    },
+    picked: {},
     failures: {},
     delays: {},
   }

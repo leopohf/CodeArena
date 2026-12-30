@@ -28,6 +28,7 @@ export function installTauriMock(scenario: Scenario) {
   let nextCallback = 1
   // Channel messages carry an index so the frontend can order them.
   const channelIndex = new Map<number, number>()
+  const cancelGeneration = new Map<number, () => void>()
   let nextSession = 1
 
   const calls: MockCall[] = []
@@ -114,10 +115,23 @@ export function installTauriMock(scenario: Scenario) {
       case 'config_pick_exercises_folder':
       case 'config_pick_java_home':
       case 'config_pick_node':
-      case 'config_pick_shell':
-        return null
+      case 'config_pick_shell': {
+        const patch = s.picked[cmd]
+        if (!patch) return null
+        s.config = {
+          ...s.config,
+          ...patch,
+          appearance: patch.appearance ? { ...s.config.appearance, ...patch.appearance } : s.config.appearance,
+          ai: patch.ai ? { ...s.config.ai, ...patch.ai } : s.config.ai,
+        }
+        return s.config
+      }
       case 'config_clear_tool_path':
+        if (args.tool === 'java') delete s.config.javaHome
+        else if (args.tool === 'node') delete s.config.nodePath
+        return s.config
       case 'config_clear_shell':
+        delete s.config.appearance.shell
         return s.config
       case 'progress_get':
         return s.progress
@@ -128,11 +142,28 @@ export function installTauriMock(scenario: Scenario) {
       case 'environment_install_command':
         return `brew install ${String(args.tool)}`
       case 'ai_key_status':
-        return { anthropic: false, openai: false }
+        return s.aiKeys
       case 'ai_key_set':
-      case 'ai_key_delete':
-      case 'ai_cancel':
+        s.aiKeys[args.provider as 'anthropic' | 'openai'] = true
         return null
+      case 'ai_key_delete':
+        s.aiKeys[args.provider as 'anthropic' | 'openai'] = false
+        return null
+      case 'ai_generate_exercise':
+        return s.drafts.exercise
+      case 'ai_generate_cases':
+        return s.drafts.cases
+      case 'ai_cancel':
+        cancelGeneration.get(args.generation as number)?.()
+        return null
+      case 'exercise_create':
+        return 'reverse'
+      case 'exercise_add_cases': {
+        const detail = s.details[args.id as string]
+        const draft = args.draft as { cases: unknown[] }
+        if (detail) detail.numCases += draft.cases.length
+        return null
+      }
       case 'ai_test_connection':
         return 'Conexión correcta'
       case 'pty_spawn':
@@ -151,7 +182,15 @@ export function installTauriMock(scenario: Scenario) {
   async function invoke(cmd: string, args: Record<string, unknown> = {}) {
     calls.push({ cmd, args: copy(loggable(args)) })
     const delay = scenario.delays[cmd]
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+    if (delay) {
+      const cancelled = await new Promise<boolean>((resolve) => {
+        setTimeout(() => resolve(false), delay)
+        if (cmd.startsWith('ai_generate_')) {
+          cancelGeneration.set(args.generation as number, () => resolve(true))
+        }
+      })
+      if (cancelled) throw { kind: 'cancelled', message: 'Cancelado' }
+    }
     const failure = scenario.failures[cmd]
     if (failure) throw failure
     // A copy, as if it had crossed the IPC boundary.
