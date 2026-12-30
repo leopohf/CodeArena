@@ -183,7 +183,7 @@ case 'ai_cancel':
 
 **Files:** Modify `e2e/settings-progress.spec.ts`
 
-- [ ] **Step 1: Write the settings tests**
+- [x] **Step 1: Write the settings tests**
 
 | Test | Assertions |
 |---|---|
@@ -197,7 +197,7 @@ case 'ai_cancel':
 | the key leaves the field once saved | field empty, `Clave guardada`, state `Configurada`; `Borrar clave` → `Sin configurar` |
 | Tab stays inside the dialog | Shift+Tab from the first control focuses the last one |
 
-- [ ] **Step 2: Write the environment tests** (scenario with Java `missing`)
+- [x] **Step 2: Write the environment tests** (scenario with Java `missing`)
 
 | Test | Assertions |
 |---|---|
@@ -205,7 +205,7 @@ case 'ai_cancel':
 | settings cannot close while a script runs | `Ejecutar` → `pty_spawn_script` with `script: 'install', tool: 'java'`; `Cerrar ajustes` disabled; after sending `0` on `onExit` it is enabled and `environment_status` was called again |
 | chooses and clears a JDK | `Usar otro JDK…`, then `Quitar ruta elegida` appears; clicking it calls `config_clear_tool_path` with `tool: 'java'` |
 
-- [ ] **Step 3: Write the progress tests**
+- [x] **Step 3: Write the progress tests**
 
 | Test | Assertions |
 |---|---|
@@ -213,8 +213,8 @@ case 'ai_cancel':
 | a click outside closes the export menu | menu hidden |
 | shows the history in pages | 60 submissions → 50 rows and `Ver más (10 restantes)`; click → 60 rows and no button |
 
-- [ ] **Step 4: Run** `npx playwright test e2e/settings-progress.spec.ts --repeat-each=3` → all pass
-- [ ] **Step 5: Commit** `test: cover settings, environment and progress interactions`
+- [x] **Step 4: Run** `npx playwright test e2e/settings-progress.spec.ts --repeat-each=3` → all pass
+- [x] **Step 5: Commit** `test: cover settings, environment and progress interactions`
 
 ### Task 4: Exercise and terminal tests
 
