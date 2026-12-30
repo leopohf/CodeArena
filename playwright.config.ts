@@ -23,9 +23,9 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
-    command: 'npm run dev',
+    command: 'pnpm dev',
     url: 'http://localhost:1420',
-    // `npm run tauri dev` already serves the same frontend on this port.
+    // `pnpm tauri dev` already serves the same frontend on this port.
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

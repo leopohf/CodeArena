@@ -35,12 +35,29 @@
 
 ## Quality & Verification Checklist
 
-- [ ] **Tests**: All automated unit & integration tests pass (`pnpm test` / `mvn verify`).
-- [ ] **Coverage**: Maintained or exceeded **90% line and branch coverage** across modified projects.
-- [ ] **Lint**: Linters and formatters pass with zero errors (`pnpm lint`).
+- [ ] **Frontend**: `pnpm check`, `pnpm test:coverage` and `pnpm test:e2e` pass.
+- [ ] **Backend**: `cargo clippy --all-targets -- -D warnings` and `cargo llvm-cov --fail-under-lines 86` pass.
+- [ ] **Coverage**: Coverage thresholds pass (ratchet: raise them when coverage grows, never lower them).
 - [ ] **Branch Sync**: Branch is rebased onto the latest `main` with no merge conflicts.
 - [ ] **Commit Convention**: Commit messages adhere to Conventional Commits.
 - [ ] **Documentation**: Relevant `README.md` files updated if applicable.
+
+## Agent approvals
+
+<!--
+  The main session assigns the reviewers this solution needs
+  (`node .claude/hooks/review-gate/assign.mjs <agents>`). For each assigned one,
+  copy its last line and say why it was assigned; mark the others
+  "N/A — not assigned". A line may name an earlier SHA when the gate kept that
+  approval because later changes are outside the reviewer's scope.
+-->
+
+- QA verdict: <!-- APPROVED @ sha — why assigned, or N/A — not assigned -->
+- Security verdict: <!-- APPROVED @ sha — why assigned, or N/A — not assigned -->
+- Reviewer verdict: <!-- MEETS @ sha — why assigned, or N/A — not assigned -->
+- Performance verdict: <!-- APPROVED @ sha — why assigned, or N/A — not assigned -->
+
+PR head SHA: <!-- sha -->
 
 ## Testing Performed
 

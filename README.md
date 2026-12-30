@@ -16,6 +16,7 @@ installers yet: download the source and build it yourself.
 |---|---|---|
 | Rust | 1.90 or newer | <https://rustup.rs> |
 | Node.js | 24 LTS (22.18 or newer works) | <https://nodejs.org> |
+| pnpm | 11 | <https://pnpm.io/installation> |
 
 Plus, per platform:
 
@@ -46,8 +47,8 @@ the exact command and asks before running it).
 ```sh
 git clone https://github.com/jlhf-1106/CodeArena.git
 cd CodeArena
-npm ci
-npm run tauri dev
+pnpm install
+pnpm tauri dev
 ```
 
 The first build compiles the Rust dependencies and takes a few minutes; later
@@ -57,8 +58,8 @@ starts are quick. On first launch the app copies six sample exercises to
 ## Build the app
 
 ```sh
-npm ci
-npm run tauri build
+pnpm install
+pnpm tauri build
 ```
 
 The result is in `src-tauri/target/release/bundle/`:
@@ -71,7 +72,7 @@ The result is in `src-tauri/target/release/bundle/`:
 
 The plain executable is `src-tauri/target/release/codearena` (`codearena.exe`
 on Windows). For one format only, e.g. just the macOS app:
-`npm run tauri build -- --bundles app`.
+`pnpm tauri build --bundles app`.
 
 The builds are not code-signed. A build you made yourself runs normally on
 your own machine; if you copy it to another Mac, open it the first time with
@@ -92,9 +93,9 @@ can export the history to JSON or YAML.
 ## Development
 
 ```sh
-npm run check     # Svelte and TypeScript type check
-npm test          # frontend tests (Vitest)
-npm run test:e2e  # UI tests (Playwright; first run: npx playwright install webkit chromium)
+pnpm check        # Svelte and TypeScript type check
+pnpm test         # frontend tests (Vitest)
+pnpm test:e2e     # UI tests (Playwright; first run: pnpm exec playwright install webkit chromium)
 cd src-tauri
 cargo test        # backend tests (need a JDK and Node to run the execution tests)
 cargo clippy --all-targets -- -D warnings
