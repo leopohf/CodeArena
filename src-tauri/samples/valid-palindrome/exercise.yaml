@@ -31,19 +31,19 @@ statement: |
   - `0 <= s.length <= 2 * 10^5`
   - `s` contiene solo caracteres ASCII imprimibles.
 function:
-  name: esPalindromo
+  name: isPalindrome
   parameters:
     - { name: s, type: string }
   returns: boolean
 templates:
   java: |
     public class Solution {
-        public static boolean esPalindromo(String s) {
+        public static boolean isPalindrome(String s) {
             return false;
         }
     }
   typescript: |
-    export function esPalindromo(s: string): boolean {
+    export function isPalindrome(s: string): boolean {
       return false;
     }
 cases:

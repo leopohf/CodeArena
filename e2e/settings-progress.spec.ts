@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures/app'
 
-test.describe('Ajustes', () => {
-  test('se abren desde la barra lateral y se cierran con Escape', async ({ app, page }) => {
+test.describe('settings', () => {
+  test('open from the sidebar and close with Escape', async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Ajustes' }).click()
 
@@ -11,7 +11,7 @@ test.describe('Ajustes', () => {
     await expect(dialog).toBeHidden()
   })
 
-  test('el atajo de teclado los abre', async ({ app, page }) => {
+  test('the keyboard shortcut opens them', async ({ app, page }) => {
     await app.open()
     await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
     await page.keyboard.press('ControlOrMeta+Comma')
@@ -19,7 +19,7 @@ test.describe('Ajustes', () => {
     await expect(page.getByRole('dialog', { name: 'Ajustes' })).toBeVisible()
   })
 
-  test('guarda el nombre y Mi progreso lo muestra', async ({ app, page }) => {
+  test('saves the name and the progress screen shows it', async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Ajustes' }).click()
     const dialog = page.getByRole('dialog', { name: 'Ajustes' })
@@ -36,7 +36,7 @@ test.describe('Ajustes', () => {
     await expect(page.getByRole('heading', { name: 'Beatriz', level: 1 })).toBeVisible()
   })
 
-  test('cambia de sección', async ({ app, page }) => {
+  test('switches section', async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Ajustes' }).click()
     const dialog = page.getByRole('dialog', { name: 'Ajustes' })
@@ -48,8 +48,8 @@ test.describe('Ajustes', () => {
   })
 })
 
-test.describe('Mi progreso', () => {
-  test('muestra las estadísticas y el historial', async ({ app, page }) => {
+test.describe('progress', () => {
+  test('shows the statistics and the history', async ({ app, page }) => {
     await app.open()
     await page.getByRole('link', { name: 'Mi progreso' }).click()
 
@@ -61,7 +61,7 @@ test.describe('Mi progreso', () => {
     await expect(results.getByText('Invertir cadena')).toBeVisible()
   })
 
-  test('sin envíos lo indica', async ({ app, page }) => {
+  test('says so when there are no submissions', async ({ app, page }) => {
     await app.open((s) => {
       s.progress.submissions = []
     })
@@ -70,7 +70,7 @@ test.describe('Mi progreso', () => {
     await expect(page.getByText('Todavía no has enviado ninguna solución.')).toBeVisible()
   })
 
-  test('exporta el progreso en JSON', async ({ app, page }) => {
+  test('exports the progress as JSON', async ({ app, page }) => {
     await app.open()
     await page.getByRole('link', { name: 'Mi progreso' }).click()
 
@@ -80,7 +80,7 @@ test.describe('Mi progreso', () => {
     expect((await app.calls('progress_export'))[0].args).toEqual({ format: 'json' })
   })
 
-  test('el menú de exportar se cierra con Escape', async ({ app, page }) => {
+  test('the export menu closes with Escape', async ({ app, page }) => {
     await app.open()
     await page.getByRole('link', { name: 'Mi progreso' }).click()
 

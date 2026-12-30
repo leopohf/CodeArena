@@ -25,19 +25,19 @@ statement: |
   - `0 <= s.length <= 10^5`
   - `s` contiene solo caracteres ASCII imprimibles (incluido el espacio).
 function:
-  name: invertir
+  name: reverse
   parameters:
     - { name: s, type: string }
   returns: string
 templates:
   java: |
     public class Solution {
-        public static String invertir(String s) {
+        public static String reverse(String s) {
             return "";
         }
     }
   typescript: |
-    export function invertir(s: string): string {
+    export function reverse(s: string): string {
       return "";
     }
 cases:

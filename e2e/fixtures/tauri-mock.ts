@@ -144,7 +144,7 @@ export function installTauriMock(scenario: Scenario) {
       case 'pty_kill':
         return null
       default:
-        throw { kind: 'io', message: `Comando sin simular en las pruebas: ${cmd}` }
+        throw { kind: 'io', message: `Command not mocked in tests: ${cmd}` }
     }
   }
 

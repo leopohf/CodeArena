@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures/app'
 
-test.describe('Lista de ejercicios', () => {
-  test('muestra los ejercicios, su estado y el resumen', async ({ app, page }) => {
+test.describe('exercise list', () => {
+  test('shows the exercises, their status and the summary', async ({ app, page }) => {
     await app.open()
 
     await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
@@ -17,7 +17,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(paths.getByRole('img', { name: 'Sin intentar' })).toBeVisible()
   })
 
-  test('la barra lateral marca la sección abierta', async ({ app, page }) => {
+  test('the sidebar marks the open section', async ({ app, page }) => {
     await app.open()
     const nav = page.getByRole('navigation', { name: 'Navegación principal' })
     await expect(nav.getByText('CodeArena')).toBeVisible()
@@ -28,7 +28,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(nav.getByRole('link', { name: 'Ejercicios' })).not.toHaveAttribute('aria-current', 'page')
   })
 
-  test('filtra por texto, tema y complejidad', async ({ app, page }) => {
+  test('filters by text, topic and difficulty', async ({ app, page }) => {
     await app.open()
     const search = page.getByRole('searchbox', { name: 'Buscar ejercicio' })
 
@@ -46,7 +46,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(page.getByText('No hay ejercicios con estos filtros.')).toBeVisible()
   })
 
-  test('ordena por columna y deja al final los que tienen errores', async ({ app, page }) => {
+  test('sorts by column and keeps exercises with errors last', async ({ app, page }) => {
     await app.open()
     const header = page.getByRole('columnheader', { name: 'Ejercicio' })
     const titles = page.locator('tbody tr:not(.error-row) td:nth-child(2) .title > :first-child')
@@ -60,7 +60,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(titles).toHaveText(['Suma de dos', 'Invertir cadena', 'Caminos en grafo', 'broken'])
   })
 
-  test('muestra el tiempo máximo y ordena por él', async ({ app, page }) => {
+  test('shows the maximum time and sorts by it', async ({ app, page }) => {
     await app.open()
     const header = page.getByRole('columnheader', { name: 'Tiempo máx.' })
     const times = page.locator('tbody tr:not(.error-row) td:nth-child(5)')
@@ -74,7 +74,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(times).toHaveText(['45 min', '30 min', '10 min', '—'])
   })
 
-  test('abrir un ejercicio muestra el diálogo de inicio en modo libre', async ({ app, page }) => {
+  test('opening an exercise shows the start dialog in untimed mode', async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Invertir cadena' }).click()
 
@@ -87,7 +87,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(page.getByRole('heading', { name: 'Invertir cadena', level: 1 })).toBeVisible()
   })
 
-  test('el modo con tiempo ofrece los minutos hasta el máximo', async ({ app, page }) => {
+  test('timed mode offers minutes up to the maximum', async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Invertir cadena' }).click()
     const dialog = page.getByRole('dialog', { name: 'Invertir cadena' })
@@ -103,7 +103,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(page.getByRole('heading', { name: 'Invertir cadena', level: 1 })).toBeVisible()
   })
 
-  test('Shift+Tab no sale del diálogo tras pulsar su fondo', async ({ app, page }) => {
+  test('Shift+Tab stays in the dialog after clicking its background', async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Invertir cadena' }).click()
     const dialog = page.getByRole('dialog', { name: 'Invertir cadena' })
@@ -113,7 +113,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(dialog.getByRole('button', { name: 'Comenzar', exact: true })).toBeFocused()
   })
 
-  test('cancelar o Escape cierran el diálogo y devuelven el foco', async ({ app, page }) => {
+  test('cancel or Escape closes the dialog and returns the focus', async ({ app, page }) => {
     await app.open()
     const title = page.getByRole('button', { name: 'Invertir cadena' })
     const dialog = page.getByRole('dialog', { name: 'Invertir cadena' })
@@ -130,7 +130,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
   })
 
-  test('un ejercicio con errores no se abre y muestra sus detalles', async ({ app, page }) => {
+  test('an exercise with errors does not open and shows its details', async ({ app, page }) => {
     await app.open()
     const row = page.getByRole('row').filter({ hasText: 'broken' })
 
@@ -145,7 +145,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(message).toBeHidden()
   })
 
-  test('avisa si falta el entorno y el aviso se puede cerrar', async ({ app, page }) => {
+  test('warns when the environment is missing and the warning can be closed', async ({ app, page }) => {
     await app.open((s) => {
       s.environment.java = { state: 'missing', path: null, version: null, required: '17', message: '' }
     })
@@ -156,7 +156,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(banner).toBeHidden()
   })
 
-  test('el aviso del entorno abre Ajustes › Entorno', async ({ app, page }) => {
+  test('the environment warning opens the environment settings', async ({ app, page }) => {
     await app.open((s) => {
       s.environment.node = { state: 'outdated', path: '/usr/bin/node', version: '18.0.0', required: '22.18', message: '' }
     })
@@ -166,7 +166,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(dialog.getByRole('button', { name: 'Entorno' })).toHaveAttribute('aria-current', 'page')
   })
 
-  test('muestra el error si no se pueden cargar los ejercicios', async ({ app, page }) => {
+  test('shows the error when the exercises cannot be loaded', async ({ app, page }) => {
     await app.open((s) => {
       s.failures.exercises_list = { kind: 'io', message: 'Permiso denegado' }
     })
@@ -174,7 +174,7 @@ test.describe('Lista de ejercicios', () => {
     await expect(page.getByRole('alert')).toHaveText('No se pudieron cargar los ejercicios: Permiso denegado')
   })
 
-  test('avisa cuando la carpeta no tiene ejercicios', async ({ app, page }) => {
+  test('says so when the folder has no exercises', async ({ app, page }) => {
     await app.open((s) => {
       s.exercises = []
     })

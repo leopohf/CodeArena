@@ -33,19 +33,19 @@ statement: |
   - `0 <= s.length <= 10^4`
   - `s` contiene solo `( ) [ ] { }`.
 function:
-  name: esBalanceada
+  name: isBalanced
   parameters:
     - { name: s, type: string }
   returns: boolean
 templates:
   java: |
     public class Solution {
-        public static boolean esBalanceada(String s) {
+        public static boolean isBalanced(String s) {
             return false;
         }
     }
   typescript: |
-    export function esBalanceada(s: string): boolean {
+    export function isBalanced(s: string): boolean {
       return false;
     }
 cases:

@@ -70,7 +70,7 @@ webview, and in Chromium, with the Rust backend replaced by a fake one:
 - `e2e/fixtures/scenario.ts`: the data it serves (`defaultScenario()`).
 - `e2e/fixtures/tauri-mock.ts`: answers each `invoke` from `src/lib/api.ts`.
   A new command in `api.ts` needs its case here; an unknown one rejects with
-  "Comando sin simular en las pruebas".
+  "Command not mocked in tests".
 - `e2e/fixtures/app.ts`: the `app` fixture. `app.open(s => …)` loads the app
   after changing the scenario, `app.update(s => …)` changes it while the
   page runs (`s.failures[cmd]` makes a command fail, `s.delays[cmd]` makes

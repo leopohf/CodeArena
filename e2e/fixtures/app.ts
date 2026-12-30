@@ -39,7 +39,7 @@ export const test = base.extend<{ app: App }>({
       },
     })
 
-    expect(pageErrors, 'errores no capturados en la página').toEqual([])
+    expect(pageErrors, 'uncaught errors in the page').toEqual([])
   },
 })
 

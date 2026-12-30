@@ -209,7 +209,7 @@ mod tests {
         let mut e = parse(&base()).unwrap();
         assert!(starting_code(Language::Java, &e)
             .unwrap()
-            .contains("esBalanceada(String s)"));
+            .contains("isBalanced(String s)"));
         e.templates = Some(Templates {
             java: Some("// mine\n".into()),
             typescript: None,

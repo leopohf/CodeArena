@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn reserved_function_name() {
         assert_eq!(
-            errors(&base().replace("name: esBalanceada", "name: class")),
+            errors(&base().replace("name: isBalanced", "name: class")),
             vec!["function.name: «class» es una palabra reservada"]
         );
     }
