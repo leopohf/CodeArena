@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test, type App } from './fixtures/app'
 
-test.describe('Pantalla del ejercicio', () => {
+test.describe('exercise screen', () => {
   test.beforeEach(async ({ app, page }) => {
     await app.open()
     await page.getByRole('button', { name: 'Suma de dos' }).click()
@@ -9,7 +9,7 @@ test.describe('Pantalla del ejercicio', () => {
     await expect(page.getByRole('heading', { name: 'Suma de dos', level: 1 })).toBeVisible()
   })
 
-  test('muestra el enunciado y la solución guardada', async ({ page }) => {
+  test('shows the statement and the saved solution', async ({ page }) => {
     const statement = page.getByRole('region', { name: 'Enunciado' })
     await expect(statement.locator('strong')).toHaveText('índices')
     await expect(statement.locator('code')).toHaveText('target')
@@ -20,13 +20,13 @@ test.describe('Pantalla del ejercicio', () => {
     await expect(editor.getByText('Guardado')).toBeVisible()
   })
 
-  test('muestra el logo en la cabecera', async ({ page }) => {
+  test('shows the logo in the header', async ({ page }) => {
     const header = page.getByRole('banner')
     await expect(header.getByRole('img', { name: 'CodeArena' })).toBeVisible()
     await expect(header.getByRole('link', { name: 'Ejercicios' })).toBeVisible()
   })
 
-  test('guarda lo que se escribe en el editor', async ({ app, page }) => {
+  test('saves what is typed in the editor', async ({ app, page }) => {
     const editor = page.getByRole('region', { name: 'Editor de código' })
     await editor.locator('.cm-content').click()
     await page.keyboard.press('ControlOrMeta+End')
@@ -40,7 +40,7 @@ test.describe('Pantalla del ejercicio', () => {
     expect(writes.at(-1)?.args).toMatchObject({ id: 'two-sum', language: 'java' })
   })
 
-  test('muestra el error si no se puede guardar', async ({ app, page }) => {
+  test('shows the error when saving fails', async ({ app, page }) => {
     await app.update((s) => {
       s.failures.solution_write = { kind: 'io', message: 'Disco lleno' }
     })
@@ -50,7 +50,7 @@ test.describe('Pantalla del ejercicio', () => {
     await expect(page.getByRole('alert')).toHaveText('No se pudo guardar: Disco lleno')
   })
 
-  test('Ejecutar muestra los casos visibles', async ({ app, page }) => {
+  test('Run shows the visible cases', async ({ app, page }) => {
     await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
 
     const panel = page.getByRole('region', { name: 'Panel de resultados' })
@@ -68,7 +68,7 @@ test.describe('Pantalla del ejercicio', () => {
     expect(runs[0].args).toMatchObject({ id: 'two-sum', language: 'java', mode: 'run' })
   })
 
-  test('Enviar muestra la puntuación y oculta los casos ocultos', async ({ page }) => {
+  test('Submit shows the score and hides the hidden cases', async ({ page }) => {
     await page.getByRole('button', { name: 'Enviar', exact: true }).click()
 
     const panel = page.getByRole('region', { name: 'Panel de resultados' })
@@ -77,7 +77,7 @@ test.describe('Pantalla del ejercicio', () => {
     await expect(panel.getByText('Caso oculto')).toHaveCount(2)
   })
 
-  test('los atajos de teclado ejecutan y envían', async ({ app, page }) => {
+  test('the keyboard shortcuts run and submit', async ({ app, page }) => {
     await page.locator('.cm-content').click()
     await page.keyboard.press('ControlOrMeta+Enter')
     await expect(page.getByText('Casos visibles')).toBeVisible()
@@ -89,7 +89,7 @@ test.describe('Pantalla del ejercicio', () => {
     expect(modes).toEqual(['run', 'submit'])
   })
 
-  test('mientras se ejecuta, los botones se desactivan', async ({ app, page }) => {
+  test('the buttons are disabled while running', async ({ app, page }) => {
     await app.update((s) => {
       s.delays.solution_run = 800
     })
@@ -102,7 +102,7 @@ test.describe('Pantalla del ejercicio', () => {
     await expect(page.getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled()
   })
 
-  test('muestra el error de compilación', async ({ app, page }) => {
+  test('shows the compile error', async ({ app, page }) => {
     await app.update((s) => {
       s.reports.run = {
         ...s.reports.run,
@@ -118,7 +118,7 @@ test.describe('Pantalla del ejercicio', () => {
     await expect(page.getByText('missing return statement')).toBeVisible()
   })
 
-  test('cambiar de lenguaje abre la otra solución y lo recuerda', async ({ app, page }) => {
+  test('switching language opens the other solution and remembers it', async ({ app, page }) => {
     await page.getByLabel('Lenguaje').selectOption('typescript')
 
     const editor = page.getByRole('region', { name: 'Editor de código' })
@@ -127,12 +127,12 @@ test.describe('Pantalla del ejercicio', () => {
     await expect.poll(async () => (await app.state()).config.language).toBe('typescript')
   })
 
-  test('el botón Ejercicios vuelve a la lista', async ({ page }) => {
+  test('the exercises button goes back to the list', async ({ page }) => {
     await page.getByRole('link', { name: 'Ejercicios' }).click()
     await expect(page.getByRole('heading', { name: 'Ejercicios', level: 1 })).toBeVisible()
   })
 
-  test('la pestaña Terminal abre una shell en la carpeta del ejercicio', async ({ app, page }) => {
+  test('the terminal tab opens a shell in the exercise folder', async ({ app, page }) => {
     await page.getByRole('tab', { name: 'Terminal' }).click()
 
     await expect(page.getByRole('tab', { name: 'Terminal' })).toHaveAttribute('aria-selected', 'true')
@@ -149,7 +149,7 @@ test.describe('Pantalla del ejercicio', () => {
   })
 })
 
-test.describe('Pestaña Historial', () => {
+test.describe('history tab', () => {
   const openExercise = async (app: App, page: Page, name = 'Suma de dos') => {
     await app.open()
     await page.getByRole('button', { name }).click()
@@ -157,7 +157,7 @@ test.describe('Pestaña Historial', () => {
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
   }
 
-  test('lista las ejecuciones guardadas y muestra la última', async ({ app, page }) => {
+  test('lists the saved runs and shows the latest one', async ({ app, page }) => {
     await openExercise(app, page)
     await expect(page.getByRole('tab', { name: /Historial/ }).getByLabel('3 ejecuciones')).toBeVisible()
     await page.getByRole('tab', { name: /Historial/ }).click()
@@ -178,7 +178,7 @@ test.describe('Pestaña Historial', () => {
     await expect(page.getByText('Resuelto en 02:05 de 10:00 (con tiempo límite)')).toBeVisible()
   })
 
-  test('al elegir otra ejecución cambia el detalle', async ({ app, page }) => {
+  test('choosing another run changes the detail', async ({ app, page }) => {
     await openExercise(app, page)
     await page.getByRole('tab', { name: /Historial/ }).click()
     await page.getByRole('button', { name: /#2/ }).click()
@@ -195,7 +195,7 @@ test.describe('Pestaña Historial', () => {
     await expect(page.getByLabel('Caso 1: no ejecutado')).toBeVisible()
   })
 
-  test('se abre con las flechas del teclado', async ({ app, page }) => {
+  test('opens with the arrow keys', async ({ app, page }) => {
     await openExercise(app, page)
     await page.getByRole('tab', { name: 'Casos de prueba' }).focus()
     await page.keyboard.press('ArrowRight')
@@ -205,7 +205,7 @@ test.describe('Pestaña Historial', () => {
     await expect(page.getByRole('list', { name: 'Historial de ejecuciones' })).toBeVisible()
   })
 
-  test('una ejecución nueva aparece arriba del historial', async ({ app, page }) => {
+  test('a new run appears at the top of the history', async ({ app, page }) => {
     await openExercise(app, page)
     await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
     await expect(page.getByRole('tab', { name: /Historial/ }).getByLabel('4 ejecuciones')).toBeVisible()
@@ -219,13 +219,13 @@ test.describe('Pestaña Historial', () => {
     await expect(rows.first()).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('un ejercicio sin ejecuciones muestra el estado vacío', async ({ app, page }) => {
+  test('an exercise without runs shows the empty state', async ({ app, page }) => {
     await openExercise(app, page, 'Invertir cadena')
     await page.getByRole('tab', { name: /Historial/ }).click()
     await expect(page.getByText('Todavía no hay ejecuciones de este ejercicio.')).toBeVisible()
   })
 
-  test('si el historial no carga, avisa sin romper el resto', async ({ app, page }) => {
+  test('warns when the history fails to load without breaking the rest', async ({ app, page }) => {
     await app.open((s) => {
       s.failures.attempts_list = { kind: 'io', message: 'historial ilegible' }
     })
@@ -238,7 +238,7 @@ test.describe('Pestaña Historial', () => {
     await expect(page.getByRole('button', { name: 'Ejecutar', exact: true })).toBeEnabled()
   })
 
-  test('en modo con tiempo la ejecución envía el tiempo usado', async ({ app, page }) => {
+  test('in timed mode a run sends the time used', async ({ app, page }) => {
     await page.clock.install()
     await app.open()
     await page.getByRole('button', { name: 'Suma de dos' }).click()
@@ -259,14 +259,14 @@ test.describe('Pestaña Historial', () => {
     await expect(page.getByRole('list', { name: 'Historial de ejecuciones' }).getByRole('button').first()).toContainText(' / 10m')
   })
 
-  test('en modo libre la ejecución no envía tiempo', async ({ app, page }) => {
+  test('in untimed mode a run sends no time', async ({ app, page }) => {
     await openExercise(app, page)
     await page.getByRole('button', { name: 'Ejecutar', exact: true }).click()
     await expect.poll(async () => (await app.calls('solution_run')).length).toBe(1)
     expect((await app.calls('solution_run'))[0].args.timed).toBeNull()
   })
 
-  test.describe('código de una ejecución', () => {
+  test.describe('code of a run', () => {
     const editorOf = (page: Page) => page.getByRole('region', { name: 'Editor de código' })
     const openHistory = async (app: App, page: Page, edit?: Parameters<App['open']>[0]) => {
       await app.open(edit)
@@ -275,7 +275,7 @@ test.describe('Pestaña Historial', () => {
       await page.getByRole('tab', { name: /Historial/ }).click()
     }
 
-    test('ver el código no toca el editor y se vuelve a él', async ({ app, page }) => {
+    test('viewing the code leaves the editor untouched and can go back to it', async ({ app, page }) => {
       await openHistory(app, page)
       await editorOf(page).locator('.cm-content').click()
       await page.keyboard.type('// mio')
@@ -296,7 +296,7 @@ test.describe('Pestaña Historial', () => {
       await expect(editorOf(page).locator('.cm-content')).toBeFocused()
     })
 
-    test('el código se ve sin ligaduras, como en el editor', async ({ app, page }) => {
+    test('the code is shown without ligatures, as in the editor', async ({ app, page }) => {
       await openHistory(app, page)
       await page.getByRole('button', { name: /#2/ }).click()
       await expect(page.getByText('El caso 2 devuelve [0,0].')).toHaveCSS('font-variant-ligatures', 'none')
@@ -306,7 +306,7 @@ test.describe('Pestaña Historial', () => {
 
     // The default 1280x800 window minus its title bar, and the minimum window.
     for (const size of [{ width: 1280, height: 768 }, { width: 900, height: 568 }]) {
-      test(`los botones del detalle se ven enteros aunque haya nota (${size.width} px)`, async ({ app, page }) => {
+      test(`the detail buttons are fully visible even with a note (${size.width} px)`, async ({ app, page }) => {
         await page.setViewportSize(size)
         // A list longer than the panel must not scroll the detail away.
         await openHistory(app, page, (s) => {
@@ -323,7 +323,7 @@ test.describe('Pestaña Historial', () => {
       })
     }
 
-    test('restaurar reemplaza el código en un solo paso deshacible', async ({ app, page }) => {
+    test('restoring replaces the code in a single undoable step', async ({ app, page }) => {
       await openHistory(app, page)
       const content = editorOf(page).locator('.cm-content')
       await page.getByRole('button', { name: /#2/ }).click()
@@ -340,7 +340,7 @@ test.describe('Pestaña Historial', () => {
       expect((await app.state()).solutions['two-sum/java']).toContain('twoSum')
     })
 
-    test('restaurar desde el aviso de solo lectura sale de la vista', async ({ app, page }) => {
+    test('restoring from the read-only banner leaves the view', async ({ app, page }) => {
       await openHistory(app, page)
       await page.getByRole('button', { name: 'Ver código de esta ejecución' }).click()
       await editorOf(page).getByRole('button', { name: 'Restaurar en el editor' }).click()
@@ -348,7 +348,7 @@ test.describe('Pestaña Historial', () => {
       await expect(editorOf(page).locator('.cm-content')).toHaveText('class Solution {}')
     })
 
-    test('no restaura el código de otro lenguaje', async ({ app, page }) => {
+    test('does not restore code of another language', async ({ app, page }) => {
       await openHistory(app, page, (s) => {
         s.attempts['two-sum'][0].language = 'typescript'
       })
@@ -363,7 +363,7 @@ test.describe('Pestaña Historial', () => {
   })
 })
 
-test('muestra el error si el ejercicio no se puede abrir', async ({ app, page }) => {
+test('shows the error when the exercise cannot be opened', async ({ app, page }) => {
   await app.open((s) => {
     s.failures.exercise_get = { kind: 'validation', message: 'exercise.yaml no es válido' }
   })
@@ -373,7 +373,7 @@ test('muestra el error si el ejercicio no se puede abrir', async ({ app, page })
   await expect(page.getByRole('alert')).toHaveText('No se pudo abrir el ejercicio: exercise.yaml no es válido')
 })
 
-test.describe('Modo con tiempo', () => {
+test.describe('timed mode', () => {
   test.beforeEach(async ({ app, page }) => {
     await page.clock.install()
     await app.open()
@@ -384,7 +384,7 @@ test.describe('Modo con tiempo', () => {
     await expect(page.getByRole('heading', { name: 'Invertir cadena', level: 1 })).toBeVisible()
   })
 
-  test('la cuenta atrás baja y se vuelve urgente en los últimos 5 minutos', async ({ page }) => {
+  test('the countdown goes down and turns urgent in the last 5 minutes', async ({ page }) => {
     const timer = page.getByRole('timer')
     await expect(timer).toHaveAttribute('aria-label', 'Tiempo restante: 10:00')
     await expect(timer).toContainText('de 10:00')
@@ -398,7 +398,7 @@ test.describe('Modo con tiempo', () => {
     await expect(timer).toHaveClass(/urgent/)
   })
 
-  test('al agotarse el tiempo envía la última versión y bloquea Ejecutar y Enviar', async ({ app, page }) => {
+  test('when time runs out it submits the latest version and blocks Run and Submit', async ({ app, page }) => {
     await page.clock.runFor('10:00')
 
     await expect(page.getByRole('timer')).toHaveAttribute('aria-label', 'Tiempo agotado')
@@ -408,7 +408,7 @@ test.describe('Modo con tiempo', () => {
     await expect.poll(async () => (await app.calls('solution_run')).map((c) => c.args.mode)).toEqual(['submit'])
   })
 
-  test('si una ejecución está en curso, envía al terminar', async ({ app, page }) => {
+  test('if a run is in progress, it submits when that run ends', async ({ app, page }) => {
     await app.update((s) => {
       s.delays.solution_run = 60_000
     })
@@ -425,7 +425,7 @@ test.describe('Modo con tiempo', () => {
   })
 })
 
-test('sin límite de tiempo no hay cuenta atrás', async ({ app, page }) => {
+test('without a time limit there is no countdown', async ({ app, page }) => {
   await app.open()
   await page.getByRole('button', { name: 'Suma de dos' }).click()
   await page.getByRole('button', { name: 'Comenzar', exact: true }).click()
