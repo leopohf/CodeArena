@@ -61,7 +61,7 @@ npm ci
 npm run tauri build
 ```
 
-The result is in `src-tauri/target/release/bundle/`:
+The result is in `target/release/bundle/`:
 
 | Platform | What you get |
 |---|---|
@@ -69,7 +69,7 @@ The result is in `src-tauri/target/release/bundle/`:
 | Windows | `msi/CodeArena_*.msi` and `nsis/CodeArena_*-setup.exe` |
 | Linux | `deb/*.deb` and `appimage/*.AppImage` |
 
-The plain executable is `src-tauri/target/release/codearena` (`codearena.exe`
+The plain executable is `target/release/codearena` (`codearena.exe`
 on Windows). For one format only, e.g. just the macOS app:
 `npm run tauri build -- --bundles app`.
 
@@ -95,9 +95,8 @@ can export the history to JSON or YAML.
 npm run check     # Svelte and TypeScript type check
 npm test          # frontend tests (Vitest)
 npm run test:e2e  # UI tests (Playwright; first run: npx playwright install webkit chromium)
-cd src-tauri
-cargo test        # backend tests (need a JDK and Node to run the execution tests)
-cargo clippy --all-targets -- -D warnings
+cargo test --workspace  # backend tests (need a JDK and Node to run the execution tests)
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 GitHub Actions runs all of these on macOS, Windows and Linux for every pull request

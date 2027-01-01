@@ -49,7 +49,7 @@ jobs:
             echo "base=$base"
             echo "all=$(has '^\.github/workflows/ci\.yml$')"
             echo "frontend=$(has '^(src/|e2e/|index\.html$|package(-lock)?\.json$|(vite|svelte|playwright)\.config\.|tsconfig)')"
-            echo "rust=$(has '^src-tauri/')"
+            echo "rust=$(has '^(src-tauri/|crates/|Cargo\.(toml|lock)$)')"
           } >> "$GITHUB_OUTPUT"
 
       - name: Linux packages for Tauri
@@ -78,7 +78,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
         with:
-          workspaces: src-tauri
+          workspaces: .
 
       - run: npm ci
         if: steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true' || steps.changes.outputs.rust == 'true'
@@ -108,13 +108,11 @@ jobs:
 
       - name: Clippy
         if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Rust tests
         if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
-        working-directory: src-tauri
-        run: cargo test
+        run: cargo test --workspace
 
       - name: Environment scripts (Windows)
         if: runner.os == 'Windows' && (steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true')
