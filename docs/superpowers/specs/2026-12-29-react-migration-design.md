@@ -1,5 +1,7 @@
 # React migration — design
 
+> **Superseded on 2027-01-01** by [`2027-01-01-gpui-migration-design.md`](2027-01-01-gpui-migration-design.md): React used more memory. Section 5 is still the feature inventory.
+
 Date: 2026-12-29 · Status: awaiting review ·
 Plan: [`../plans/2026-12-29-react-migration.md`](../plans/2026-12-29-react-migration.md)
 

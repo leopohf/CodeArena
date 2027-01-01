@@ -1,5 +1,7 @@
 # React Migration Implementation Plan
 
+> **Superseded on 2027-01-01** by [`2027-01-01-gpui-migration.md`](2027-01-01-gpui-migration.md): React used more memory. Do not execute it.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace Svelte 5 with React 19 in the frontend, keeping every feature.
