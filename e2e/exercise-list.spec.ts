@@ -49,7 +49,7 @@ test.describe('exercise list', () => {
   test('sorts by column and keeps exercises with errors last', async ({ app, page }) => {
     await app.open()
     const header = page.getByRole('columnheader', { name: 'Ejercicio' })
-    const titles = page.locator('tbody tr:not(.error-row) td:nth-child(2) .title > :first-child')
+    const titles = page.locator('tbody tr:not([class*="error-row"]) td:nth-child(2) [class*="title"] > :first-child')
 
     await header.getByRole('button').click()
     await expect(header).toHaveAttribute('aria-sort', 'ascending')
@@ -63,7 +63,7 @@ test.describe('exercise list', () => {
   test('shows the maximum time and sorts by it', async ({ app, page }) => {
     await app.open()
     const header = page.getByRole('columnheader', { name: 'Tiempo máx.' })
-    const times = page.locator('tbody tr:not(.error-row) td:nth-child(5)')
+    const times = page.locator('tbody tr:not([class*="error-row"]) td:nth-child(5)')
 
     await header.getByRole('button').click()
     await expect(header).toHaveAttribute('aria-sort', 'ascending')
