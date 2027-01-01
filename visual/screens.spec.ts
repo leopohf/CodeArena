@@ -71,6 +71,14 @@ for (const theme of THEMES) {
         ).toBeVisible()
         await shot(page, 'progress')
 
+        await page.locator('main').evaluate((el) => {
+          el.scrollTop = el.scrollHeight
+        })
+        await shot(page, 'progress-bottom')
+
+        await page.locator('main').evaluate((el) => {
+          el.scrollTop = 0
+        })
         await page.getByRole('button', { name: 'Exportar' }).click()
         await expect(page.getByRole('menuitem', { name: 'JSON' })).toBeFocused()
         await shot(page, 'progress-export-menu')
@@ -98,6 +106,11 @@ for (const theme of THEMES) {
         await dialog.getByLabel('Proveedor').selectOption('openai')
         await expect(dialog.getByLabel('Temperatura')).toBeVisible()
         await shot(page, 'settings-ai-compatible')
+
+        await dialog.locator('section').evaluate((el) => {
+          el.scrollTop = el.scrollHeight
+        })
+        await shot(page, 'settings-ai-compatible-bottom')
       })
 
       test('settings: environment', async ({ app, page }) => {
@@ -224,6 +237,11 @@ for (const theme of THEMES) {
         await page.getByRole('button', { name: 'Generar' }).click()
         await expect(page.getByRole('button', { name: 'Crear ejercicio' })).toBeVisible()
         await shot(page, 'generation-review')
+
+        await page.locator('main').evaluate((el) => {
+          el.scrollTop = el.scrollHeight
+        })
+        await shot(page, 'generation-review-bottom')
       })
     })
   }

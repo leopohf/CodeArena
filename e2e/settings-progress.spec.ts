@@ -224,6 +224,12 @@ test.describe('environment settings', () => {
     const close = dialog.getByRole('button', { name: 'Cerrar ajustes' })
     await expect(close).toBeDisabled()
 
+    await page.mouse.click(5, 5)
+    await dialog.getByRole('button', { name: 'Entorno', exact: true }).focus()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    expect(await app.calls('pty_kill')).toHaveLength(0)
+
     const beforeStatus = (await app.calls('environment_status')).length
     const exitCh = (spawn.args.onExit as { channel: number }).channel
     await page.evaluate((id) => window.__mock.send(id, 0), exitCh)

@@ -17,10 +17,19 @@ test.describe('terminal', () => {
   }
 
   test('draws and acknowledges the output', async ({ app, page }) => {
+    // Force xterm's DOM renderer so the drawn text appears in .xterm-rows.
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+        if (type === 'webgl2') return null
+        return getContext.apply(this, [type, ...args] as Parameters<typeof getContext>)
+      } as typeof getContext
+    })
     await openTerminal(app, page)
     const outCh = ((await app.calls('pty_spawn'))[0].args.onOutput as { channel: number }).channel
 
     await page.evaluate((id) => window.__mock.send(id, new Uint8Array([104, 105]).buffer), outCh)
+    await expect(page.locator('.xterm-rows')).toContainText('hi')
     await expect
       .poll(async () => (await app.calls('pty_ack')).reduce((sum, c) => sum + (c.args.bytes as number), 0))
       .toBe(2)

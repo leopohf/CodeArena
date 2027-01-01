@@ -207,6 +207,21 @@ test.describe('generate cases', () => {
     await expect(dialog).toBeHidden()
 
     await app.update((s) => {
+      s.delays.ai_generate_cases = 60_000
+    })
+    await page.getByRole('button', { name: 'Generar casos con IA' }).click()
+    await dialog.getByRole('button', { name: 'Generar' }).click()
+    await expect.poll(async () => (await app.calls('ai_generate_cases')).length).toBe(1)
+    const generation = (await app.calls('ai_generate_cases'))[0].args.generation
+    await expect(dialog).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    const cancels = await app.calls('ai_cancel')
+    expect(cancels.length).toBeGreaterThan(0)
+    expect(cancels.every((c) => c.args.generation === generation)).toBe(true)
+
+    await app.update((s) => {
+      delete s.delays.ai_generate_cases
       s.failures.ai_generate_cases = { kind: 'io', message: 'Error de red' }
     })
     await page.getByRole('button', { name: 'Generar casos con IA' }).click()
