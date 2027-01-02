@@ -30,10 +30,10 @@ A screen is **done** when its PR is merged, its Playwright scenarios have Rust t
 
 | Screen | Task | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
-| Shell: window, sidebar, navigation | 5 | 4 | `feat/gpui-shell` | in review | — |
-| Exercise list and start dialog | 6 | 5 | `feat/gpui-exercise-list` | pending | — |
-| Progress | 7 | 5 | `feat/gpui-progress` | pending | — |
-| Settings: general, appearance, AI | 8 | 5 | `feat/gpui-settings` | pending | — |
+| Shell: window, sidebar, navigation | 5 | 4 | `feat/gpui-shell` | done | #35 |
+| Exercise list and start dialog | 6 | 5 | `feat/gpui-exercise-list` | in review | — |
+| Progress | 7 | 5 | `feat/gpui-progress` | in review | — |
+| Settings: general, appearance, AI | 8 | 5 | `feat/gpui-settings` | in review | — |
 | Terminal (component) | 9 | 1, 5 | `feat/gpui-terminal` | pending | — |
 | Settings: environment | 10 | 8, 9 | `feat/gpui-environment` | pending | — |
 | Exercise | 11–13 | 1, 5, 9 | `feat/gpui-exercise` | pending | — |
@@ -58,7 +58,7 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | Tauri + React (not merged) | 6.7 MB | 78–92 MB | 144–150 MB | 0.70–0.76 s |
 | GPUI spike (not packaged, no backend) | 15.5 MB | — | 43–50 MB | 0.44–0.48 s to first frame; 1.29 s the first time |
 | GPUI spike with the backend linked | 18.2 MB | — | 44–49 MB (without the backend) | — |
-| GPUI after Task 5 | 11.5 MB | — | — | — |
+| GPUI after Task 8 (not packaged) | 17.0 MB | 46–48 MB | — | 0.57–0.64 s; 2.04 s the first time after a build |
 | GPUI after Task 13 | — | — | — | — |
 | GPUI final | — | — | — | — |
 
@@ -87,6 +87,14 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | 2027-01-02 | 5 | Shortcuts are GPUI key bindings, not a port of `actionFor`. Its run and submit cases move to Task 11, including Ctrl+Enter going to the shell outside macOS |
 | 2027-01-02 | 5 | Code uses JetBrains Mono NL, the variant without ligatures, as the web app shows it |
 | 2027-01-02 | 5 | Binary 11.5 MB, without the editor and the terminal. **RAM and start time not measured yet:** the Mac was locked, so windows were not drawn |
+| 2027-01-02 | 6–8 | Ported in parallel by three agents, then joined and reviewed. All 34 scenarios have a Rust test |
+| 2027-01-02 | 8 | Fixed in `Core`: a setting that could not be saved stayed in memory and was written by the next save. The Tauri app had it too |
+| 2027-01-02 | 7 | New package `jiff`, for local dates. The kit already compiles it |
+| 2027-01-02 | 6–8 | Accepted differences: no letter spacing in headers; arrows and widths of the kit's lists; file dialogs without title, starting folder or file filter, which GPUI does not offer |
+| 2027-01-02 | 6–8 | A `Label` created in a loop or a helper needs an id or a parent with one: without it, a screen reader misses it and debug builds panic. `every_screen_works_with_a_screen_reader` in `root.rs` walks every screen: **add each new screen to it** |
+| 2027-01-02 | 6 | Tests configure tools that do not exist. Task 11 needs real ones to run solutions |
+| 2027-01-02 | 8 | Opening "IA" in the real app asks the keychain for the keys, even with a temporary `HOME` |
+| 2027-01-02 | 10 | Block closing the settings with the dialog's `.on_cancel(…)`. `STATE_LABEL` of `environment.ts` is still to port |
 
 ## Global Constraints
 
@@ -254,8 +262,8 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 ```
 - [x] **Step 3: Build it.** Window 1280×800, minimum 900×600, created hidden and shown painted. macOS menu with Quit, Edit and Window. Closing the window, ⌘Q and a system quit all end in `Root::before_quit`, which calls `Core::shutdown`. Unported views say "Esta pantalla aún no está disponible en la versión de prueba."
 - [x] **Step 4: CI.** The three platforms run clippy and the tests of `crates/app`. `tokens_match_tokens_css` is deleted with the web code in Task 17
-- [ ] **Step 5: Measure** binary, RAM on the list and cold start; fill in the table. **Stop and ask the user** if start exceeds 1 s or the size goes over the limit
-- [ ] **Step 6: Verify and commit** `feat: add the GPUI app shell`, and open the PR
+- [x] **Step 5: Measure** binary, RAM on the list and cold start; fill in the table. **Stop and ask the user** if start exceeds 1 s or the size goes over the limit
+- [x] **Step 6: Verify and commit** `feat: add the GPUI app shell`, and open the PR
 
 ### Task 6: Exercise list and start dialog
 
@@ -263,10 +271,10 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 **Source:** `ExerciseList.svelte`, `StartDialog.svelte`, `DifficultyBadge.svelte`; `lib/{exercise-list,timed,environment}.ts`
 **Scenarios:** the 14 in `e2e/exercise-list.spec.ts`
 
-**Interfaces — Produces:** `ExerciseList::new(window, cx)`, `ExerciseList::reload(cx)`
+**Interfaces — Produces:** `ExerciseList::new(window, cx)`, which emits `ListEvent`; `Root` creates a new one each time it is shown or the folder changes
 
-- [ ] Steps A–F. Column headers expose their sort order; a broken exercise (an invalid `exercise.yaml` in the temporary folder) does not open and shows its details
-- [ ] The environment warning appears after the first paint and can be closed. Until Task 10, its button opens the "not available yet" view
+- [x] Steps A–F. Column headers expose their sort order; a broken exercise (an invalid `exercise.yaml` in the temporary folder) does not open and shows its details
+- [x] The environment warning appears after the first paint and can be closed. Until Task 10, its button opens the "not available yet" view
 
 ### Task 7: Progress
 
@@ -274,7 +282,7 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 **Source:** `ProgressScreen.svelte`; `lib/progress-stats.ts`
 **Scenarios:** `progress` in `e2e/settings-progress.spec.ts` (7)
 
-- [ ] Steps A–F. Dates and numbers keep today's Spanish format. Exporting uses `prompt_for_new_path`, starting in Documents with `codearena-progress.json` or `.yaml`, and then `Core::export_progress`
+- [x] Steps A–F. Dates and numbers keep today's Spanish format. Exporting uses `prompt_for_new_path`, starting in Documents with `codearena-progress.json` or `.yaml`, and then `Core::export_progress`
 
 ### Task 8: Settings — general, appearance and AI
 
@@ -282,12 +290,12 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 **Source:** `SettingsModal.svelte`, `AppearanceSection.svelte`, `AiSection.svelte`; `lib/ai.ts`
 **Scenarios:** `settings` in `e2e/settings-progress.spec.ts` (13)
 
-**Interfaces — Produces:** `enum Section { General, Appearance, Ai, Environment }`, `SettingsModal::open(section, window, cx)`
+**Interfaces — Produces:** `enum Section { General, Appearance, Environment, Ai }`, `settings::open(section, on_config_change, on_close, window, cx)`
 
-- [ ] Steps A–F. "Entorno" shows "not available yet" until Task 10
-- [ ] Extra test `a_saved_key_never_returns_to_the_field`: after saving, no element's value contains the key. Tests use `MemoryStore`, never the real keychain
-- [ ] The connection test runs against a local HTTP server, as in `ai/provider.rs`
-- [ ] Theme, font and size repaint at once, and are reverted if saving fails (the config folder replaced by a file)
+- [x] Steps A–F. "Entorno" shows "not available yet" until Task 10
+- [x] Extra test `a_saved_key_never_returns_to_the_field`: after saving, no element's value contains the key. Tests use `MemoryStore`, never the real keychain
+- [x] The connection test runs against a local HTTP server, as in `ai/provider.rs`
+- [x] Theme, font and size repaint at once, and are reverted if saving fails (the config folder replaced by a file)
 
 ### Task 9: Terminal
 
