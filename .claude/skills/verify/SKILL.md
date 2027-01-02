@@ -60,6 +60,26 @@ a file in the scratchpad and read only its tail.
      is deleted when done, file by file, after listing it.
    - When done: `pkill -f target/debug/codearena; pkill -f "node.*vite"`.
 
+## Native interface (`crates/app`)
+
+`cargo test -p codearena-app` opens the real screens in a headless window, on
+a real `Core` with temporary folders (`src/testing.rs`). Find controls by id
+or accessible name; a control needs `.test_support().track_focus(…)` for its
+focus to be visible to tests. Never `use gpui_kit::*` in a test module: it
+replaces Rust's `#[test]`.
+
+To look at the real window without taking the user's mouse or data, script it
+with a temporary home folder and read the screenshots:
+
+```bash
+cargo build -p codearena-app --features driver
+printf 'wait 1500\nclick id:nav-progress\nscreenshot <scratchpad>/shot.png\nquit\n' \
+  | HOME=<scratchpad>/home GPUI_KIT_DRIVER=stdin target/debug/codearena-preview
+```
+
+Commands: `click`, `type`, `key`, `scroll`, `drag`, `resize`, `wait`,
+`screenshot`, `quit`. The driver does not run input methods or native dialogs.
+
 ## UI tests (Playwright)
 
 Check UI changes here, not with screenshots of the app. `e2e/*.spec.ts`

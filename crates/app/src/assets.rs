@@ -1,0 +1,36 @@
+//! Files built into the app: icons, logo and fonts.
+
+use std::borrow::Cow;
+
+use gpui_kit::{App, AssetSource, Result, SharedString};
+
+pub struct Assets;
+
+impl AssetSource for Assets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        let bytes: &[u8] = match path {
+            "logo.svg" => include_bytes!("../assets/logo.svg"),
+            "icons/codearena/list.svg" => include_bytes!("../assets/icons/list.svg"),
+            "icons/codearena/settings.svg" => include_bytes!("../assets/icons/settings.svg"),
+            "icons/codearena/user.svg" => include_bytes!("../assets/icons/user.svg"),
+            // The icons the kit's own components draw.
+            _ => return gpui_kit::assets::Assets.load(path),
+        };
+        Ok(Some(bytes.into()))
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        gpui_kit::assets::Assets.list(path)
+    }
+}
+
+pub fn load_fonts(cx: &App) -> Result<()> {
+    cx.text_system().add_fonts(vec![
+        include_bytes!("../assets/fonts/Inter-Regular.ttf").into(),
+        include_bytes!("../assets/fonts/Inter-Medium.ttf").into(),
+        include_bytes!("../assets/fonts/Inter-SemiBold.ttf").into(),
+        include_bytes!("../assets/fonts/Inter-Bold.ttf").into(),
+        include_bytes!("../assets/fonts/JetBrainsMonoNL-Regular.ttf").into(),
+        include_bytes!("../assets/fonts/JetBrainsMonoNL-Bold.ttf").into(),
+    ])
+}

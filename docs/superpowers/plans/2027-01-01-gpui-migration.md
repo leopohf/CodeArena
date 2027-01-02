@@ -30,7 +30,7 @@ A screen is **done** when its PR is merged, its Playwright scenarios have Rust t
 
 | Screen | Task | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
-| Shell: window, sidebar, navigation | 5 | 4 | `feat/gpui-shell` | pending | — |
+| Shell: window, sidebar, navigation | 5 | 4 | `feat/gpui-shell` | in review | — |
 | Exercise list and start dialog | 6 | 5 | `feat/gpui-exercise-list` | pending | — |
 | Progress | 7 | 5 | `feat/gpui-progress` | pending | — |
 | Settings: general, appearance, AI | 8 | 5 | `feat/gpui-settings` | pending | — |
@@ -44,8 +44,8 @@ Tasks 6, 7, 8 and 9 do not depend on each other: any order works.
 
 | Other work | Tasks | Branch | Status | PR |
 |---|---|---|---|---|
-| Phase 0: remaining risks | 1–2 | `spike/gpui`, `spike/gpui-platforms` (never merged) | done, except Task 1 Step 4 | — |
-| Phase 1: shared backend | 3–4 | `refactor/core-crate` | done, PR pending | — |
+| Phase 0: remaining risks | 1–2 | `spike/gpui`, `spike/gpui-platforms` (never merged) | done | — |
+| Phase 1: shared backend | 3–4 | `refactor/core-crate` | done | #34 |
 | Phase 3: switch and remove Tauri | 16–18 | `feat/gpui-release`, `chore/remove-tauri` | pending | — |
 
 ### Measurements
@@ -58,7 +58,7 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | Tauri + React (not merged) | 6.7 MB | 78–92 MB | 144–150 MB | 0.70–0.76 s |
 | GPUI spike (not packaged, no backend) | 15.5 MB | — | 43–50 MB | 0.44–0.48 s to first frame; 1.29 s the first time |
 | GPUI spike with the backend linked | 18.2 MB | — | 44–49 MB (without the backend) | — |
-| GPUI after Task 5 | — | — | — | — |
+| GPUI after Task 5 | 11.5 MB | — | — | — |
 | GPUI after Task 13 | — | — | — | — |
 | GPUI final | — | — | — | — |
 
@@ -82,6 +82,11 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | 2027-01-01 | 4 | `Core` is not `Clone`; interfaces share an `Arc<Core>`. Closing the app now also cancels runs and generations, not only shells |
 | 2027-01-01 | 4 | Before: 297 Rust tests. After: 302 (5 new for `Core`). Binary 6.97 MB. In the packaged app, on a temporary home: samples, submit in Java, terminal, folder dialog and quit |
 | 2027-01-01 | 4 | `e2e/ai.spec.ts` "editing changes preview" failed once, as the first test of a cold Vite in a new worktree under heavy load; then 30/30 alone and 192/192 in full |
+| 2027-01-02 | 1 | The user confirmed that accents and ñ work with the real keyboard, in the editor and the terminal. VoiceOver was not reported |
+| 2027-01-02 | 5 | The kit's dialog already traps and returns the focus, so there is no `components/dialog.rs` |
+| 2027-01-02 | 5 | Shortcuts are GPUI key bindings, not a port of `actionFor`. Its run and submit cases move to Task 11, including Ctrl+Enter going to the shell outside macOS |
+| 2027-01-02 | 5 | Code uses JetBrains Mono NL, the variant without ligatures, as the web app shows it |
+| 2027-01-02 | 5 | Binary 11.5 MB, without the editor and the terminal. **RAM and start time not measured yet:** the Mac was locked, so windows were not drawn |
 
 ## Global Constraints
 
@@ -116,7 +121,7 @@ On `spike/gpui`, in `spike/gpui/`. Throwaway code: it is never merged.
 - [x] **Step 1: Terminal input.** Implement `EntityInputHandler` for `TerminalView`: committed text goes to the shell, composing text is drawn at the cursor
 - [x] **Step 2: Terminal selection and mouse.** Drag selects (`alacritty_terminal::selection`), ⌘C copies; programs that ask for the mouse receive clicks and wheel
 - [x] **Step 3: Java completion.** A `CompletionProvider` with five words in the editor
-- [ ] **Step 4: The user tries it** and the answers go into the log:
+- [x] **Step 4: The user tries it** and the answers go into the log:
   - editor: type, ´ + a, ñ, undo, auto-closed brackets, indentation, completion, ⌘C/⌘V, switch Java → TypeScript
   - terminal: ´ + a, ñ, copy and paste, `vim`, `htop` or `top`, `less` with the wheel, window resize
   - VoiceOver (⌘F5): reads the editor's label and content
@@ -220,25 +225,26 @@ A scenario that only makes sense in a browser is not ported: write the reason in
 // backend.rs — the only door to Core. A GPUI global.
 pub struct Backend { pub core: Arc<Core>, /* tokio::runtime::Runtime */ }
 impl Backend {
-    /// Runs on Tokio; the result is awaited on the UI thread.
-    pub fn spawn<T: Send + 'static>(&self, work: impl Future<Output = AppResult<T>> + Send + 'static,
-                                    cx: &App) -> Task<AppResult<T>>;
+    pub fn core(cx: &App) -> &Arc<Core>;
+    /// Runs on Tokio; await the task on the UI thread:
+    /// `Backend::call(cx, |core| async move { core.exercises().await })`
+    pub fn call<T, F>(cx: &App, work: impl FnOnce(Arc<Core>) -> F) -> Task<AppResult<T>>;
 }
 // root.rs
 pub enum View { List, Progress, Exercise { id: String, minutes: Option<u32> }, Generate }
 impl Root { pub fn open(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>); }
 // theme.rs — one field per token in tokens.css
 pub struct Tokens { pub bg: Hsla, pub surface: Hsla, /* … */ }
-pub fn apply(appearance: &Appearance, window: &mut Window, cx: &mut App);
-// components/dialog.rs — keeps the focus inside, Escape and backdrop close it, focus returns
-pub fn dialog(label: &str, closable: bool, on_close: impl Fn(&mut Window, &mut App) + 'static) -> Dialog;
+pub fn tokens(cx: &App) -> Tokens;
+pub fn apply(appearance: &Appearance, cx: &mut App);
+// Dialogs: the kit's `window.open_dialog` (focus trap, Escape, backdrop, focus returns)
 // testing.rs (cfg(test)) — real Core on temporary folders with the six samples
-pub struct TestApp { pub core: Arc<Core>, pub window: WindowHandle<Root>, /* TempDirs */ }
+pub struct TestApp { pub core: Arc<Core>, /* window, TempDir */ }   // app.update(cx, |window, cx| …)
 pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 ```
 
-- [ ] **Step 1: Branch** `feat/gpui-shell`. Create the crate with binary name `codearena-preview`; folders come from `dirs`, with identifier `app.codearena.desktop.preview`
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 1: Branch** `feat/gpui-shell`. Create the crate with binary name `codearena-preview`; folders come from `dirs`, with identifier `app.codearena.desktop.preview`
+- [x] **Step 2: Write the failing tests**
 ```rust
 #[test] fn tokens_match_tokens_css()                       // parses src/styles/tokens.css, both themes
 #[test] fn shortcuts…                                      // the 6 cases of shortcuts.test.ts
@@ -246,8 +252,8 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 #[gpui_kit::test] fn dialog_keeps_the_focus_and_returns_it()
 #[gpui_kit::test] fn closing_the_window_shuts_the_core_down()
 ```
-- [ ] **Step 3: Build it.** Window 1280×800, minimum 900×600, created hidden and shown painted. macOS menu with Quit, Edit and Window. Closing the window, ⌘Q and a system quit all end in `Root::before_quit`, which calls `Core::shutdown`. Unported views say "Esta pantalla aún no está disponible en la versión de prueba."
-- [ ] **Step 4: CI.** The three platforms run clippy and the tests of `crates/app`. `tokens_match_tokens_css` is deleted with the web code in Task 17
+- [x] **Step 3: Build it.** Window 1280×800, minimum 900×600, created hidden and shown painted. macOS menu with Quit, Edit and Window. Closing the window, ⌘Q and a system quit all end in `Root::before_quit`, which calls `Core::shutdown`. Unported views say "Esta pantalla aún no está disponible en la versión de prueba."
+- [x] **Step 4: CI.** The three platforms run clippy and the tests of `crates/app`. `tokens_match_tokens_css` is deleted with the web code in Task 17
 - [ ] **Step 5: Measure** binary, RAM on the list and cold start; fill in the table. **Stop and ask the user** if start exceeds 1 s or the size goes over the limit
 - [ ] **Step 6: Verify and commit** `feat: add the GPUI app shell`, and open the PR
 

@@ -1,9 +1,9 @@
 //! API keys live in the system keychain; they never reach the frontend,
 //! `config.json`, the logs or an error message.
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use std::collections::HashMap;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use std::sync::Mutex;
 
 use crate::error::{AppError, AppResult};
@@ -53,18 +53,18 @@ impl SecretStore for KeyringStore {
 }
 
 /// In-memory store for tests.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Default)]
 pub struct MemoryStore(Mutex<HashMap<String, String>>);
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl MemoryStore {
     fn map(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 impl SecretStore for MemoryStore {
     fn get(&self, account: &str) -> AppResult<Option<String>> {
         Ok(self.map().get(account).cloned())
