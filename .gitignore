@@ -23,8 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
-# Tauri
-src-tauri/target/
+# Rust
+/target/
 
 # Superpowers (working files and worktrees)
 .superpowers/

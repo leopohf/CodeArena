@@ -17,9 +17,9 @@ a file in the scratchpad and read only its tail.
    - `npm run test:e2e` → ends with `N passed` and no `failed` or `flaky`.
      These are the UI behaviour tests (see "UI tests" below); browsers missing
      → `npx playwright install webkit chromium` once.
-3. Backend, in `src-tauri/`:
-   - `cargo clippy --all-targets -- -D warnings` → no output besides `Finished`.
-   - `cargo test` → every `test result: ok`.
+3. Backend (`crates/core`) and Tauri commands, from the repo root:
+   - `cargo clippy --workspace --all-targets -- -D warnings` → no output besides `Finished`.
+   - `cargo test --workspace` → every `test result: ok`.
 4. The native app, only for what the UI tests cannot reach (see below):
    - Start `npm run tauri dev` in the background, output to a log.
    - Wait until the log contains `target/debug/codearena` (the log has ANSI
@@ -53,7 +53,7 @@ a file in the scratchpad and read only its tail.
    - Editing a file while the app runs also exercises hot reload (the log
      shows `hmr update`). Rust changes need an app restart.
    - If files under `src-tauri/samples/` were renamed or removed, Tauri does
-     not clean the stale copies in `src-tauri/target/{debug,release}/samples/`
+     not clean the stale copies in `target/{debug,release}/samples/`
      (and the `.app` would ship them): delete those two folders and
      `touch src-tauri/tauri.conf.json` so the build script copies them again.
    - Temporary test data (e.g. a broken exercise in `~/Documents/CodeArena/`)
