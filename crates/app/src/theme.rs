@@ -175,6 +175,7 @@ fn paint(appearance: &Appearance, dark: bool, cx: &mut App) {
         c.link = t.link;
         c.link_hover = t.link_hover;
         c.link_active = t.link_hover;
+        c.overlay = black().opacity(0.55);
     });
 }
 
