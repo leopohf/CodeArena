@@ -1,6 +1,7 @@
 //! What the window shows: the sidebar and one screen.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use codearena_core::config::Config;
 use codearena_core::execution::report::RunMode;
@@ -10,6 +11,7 @@ use gpui_kit::*;
 
 use crate::backend::Backend;
 use crate::components::button::button;
+use crate::components::provider_notice::{OnClosed, OpenAiSettings};
 use crate::components::sidebar::{Section, Sidebar};
 use crate::components::unavailable::unavailable;
 use crate::logic::environment::banner_message;
@@ -143,7 +145,18 @@ impl Root {
         let back = move |window: &mut Window, cx: &mut App| {
             _ = root.update(cx, |root, cx| root.open(View::List, window, cx));
         };
-        cx.new(|cx| ExerciseScreen::new(id, minutes, back, window, cx))
+        let settings = Self::ai_settings(cx);
+        cx.new(|cx| ExerciseScreen::new(id, minutes, back, settings, window, cx))
+    }
+
+    /// Opens Ajustes › IA from a screen or a dialog that needs a provider.
+    fn ai_settings(cx: &mut Context<Self>) -> OpenAiSettings {
+        let root = cx.weak_entity();
+        Rc::new(move |closed, window, cx| {
+            _ = root.update(cx, |root, cx| {
+                root.show_settings(settings::Section::Ai, closed, window, cx);
+            });
+        })
     }
 
     fn run(&mut self, mode: RunMode, window: &mut Window, cx: &mut Context<Self>) {
@@ -235,6 +248,16 @@ impl Root {
         if window.has_active_dialog(cx) {
             return;
         }
+        self.show_settings(section, Box::new(|_| {}), window, cx);
+    }
+
+    fn show_settings(
+        &mut self,
+        section: settings::Section,
+        on_closed: OnClosed,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let root = cx.weak_entity();
         let closed = root.clone();
         settings::open(
@@ -244,6 +267,7 @@ impl Root {
             },
             move |_, cx| {
                 _ = closed.update(cx, |root, cx| root.check_environment(cx));
+                on_closed(cx);
             },
             window,
             cx,

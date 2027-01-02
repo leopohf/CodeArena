@@ -3,6 +3,7 @@ pub mod autosave;
 pub mod completion;
 pub mod environment;
 pub mod exercise_list;
+pub mod generation;
 pub mod history;
 pub mod panel_size;
 pub mod progress_stats;

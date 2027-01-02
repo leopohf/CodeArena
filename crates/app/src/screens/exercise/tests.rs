@@ -12,7 +12,7 @@ use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{point, px, Role, TestAppContext, VisualTestContext, Window};
 
 use crate::shortcuts::{Quit, RUN, SUBMIT};
-use crate::testing::{open_app_with, TestApp};
+use crate::testing::{node, open_app_with, Answer, FakeAi, TestApp};
 
 const UNDO: &str = if cfg!(target_os = "macos") {
     "cmd-z"
@@ -102,17 +102,6 @@ fn start(app: &TestApp, minutes: Option<&'static str>, cx: &mut TestAppContext) 
         app.update(cx, |window, cx| window.click(mode, cx));
     }
     app.update(cx, |window, cx| window.click("start-confirm", cx));
-}
-
-/// The Node of this machine, if it runs TypeScript.
-fn node() -> Option<PathBuf> {
-    let name = if cfg!(windows) { "node.exe" } else { "node" };
-    let path = std::env::var_os("PATH")?;
-    let node = std::env::split_paths(&path)
-        .map(|folder| folder.join(name))
-        .find(|node| node.is_file())?;
-    codearena_core::execution::tools::check_node(&node).ok()?;
-    Some(node)
 }
 
 /// Writes `code` as the TypeScript solution and sets Node. False without Node.
@@ -973,5 +962,204 @@ fn the_buttons_of_the_history_fit_in_the_smallest_window(cx: &mut TestAppContext
         let pill = window.within(("attempt", 2usize)).find("pill").bounds();
         // The detail takes the last 380 px.
         assert!(pill.right() <= px(520.), "{pill:?}");
+    });
+}
+
+/// The app on the exercise, with an AI that gives `answers`.
+fn open_with_ai(cx: &mut TestAppContext, answers: Vec<Answer>) -> Option<(TestApp, FakeAi)> {
+    node()?;
+    let ai = FakeAi::start(answers);
+    let app = open_with(cx, |home| {
+        scenario(home);
+        typescript(home, PARTIAL);
+        ai.configure(home);
+    });
+    Some((app, ai))
+}
+
+/// Two inputs that the reference solves.
+fn cases_answer() -> Answer {
+    Answer::Text(
+        serde_json::json!({
+            "inputs": ["[[1, 4], 5]", "[[5, 5], 10]"],
+            "reference": "export function twoSum(nums: number[], target: number): number[] {\n  return [0, 1];\n}\n",
+        })
+        .to_string(),
+    )
+}
+
+fn open_cases(app: &TestApp, cx: &mut TestAppContext) {
+    app.update(cx, |window, cx| window.click("generate-cases", cx));
+    app.update(cx, |window, _| {
+        assert_eq!(
+            window.find("cases-dialog").label(),
+            Some("Generar casos con IA")
+        );
+    });
+}
+
+fn click(app: &TestApp, cx: &mut TestAppContext, id: &'static str) {
+    app.update(cx, |window, cx| window.click(id, cx));
+}
+
+fn wait_for(app: &TestApp, cx: &mut TestAppContext, id: &'static str) {
+    app.wait_for(cx, |window, _| window.try_find(id).is_some());
+}
+
+/// Escape closes the dialog, which had the focus.
+fn escape_closes(app: &TestApp, cx: &mut TestAppContext) {
+    app.update(cx, |window, cx| {
+        assert_eq!(window.find("cases-dialog").focused(), Some(true));
+        window.press("escape", cx);
+    });
+    app.wait_for(cx, |window, cx| {
+        !window.has_active_dialog(cx) && window.try_find("cases-dialog").is_none()
+    });
+}
+
+#[gpui_kit::test]
+fn generating_cases_rejects_counts_outside_1_to_20(cx: &mut TestAppContext) {
+    let Some((app, ai)) = open_with_ai(cx, vec![]) else {
+        return;
+    };
+    open_cases(&app, cx);
+    for value in ["0", "21", ""] {
+        app.update(cx, |window, cx| {
+            window.click("cases-count", cx);
+            let all = if cfg!(target_os = "macos") {
+                "cmd-a"
+            } else {
+                "ctrl-a"
+            };
+            window.press(all, cx);
+            window.press("backspace", cx);
+            if !value.is_empty() {
+                window.input(value, cx);
+            }
+        });
+        app.update(cx, |window, cx| {
+            assert!(disabled(window, "cases-generate"), "{value:?}");
+            window.press("enter", cx);
+        });
+    }
+    app.update(cx, |window, _| {
+        assert!(
+            window.try_find("cases-generate").is_some(),
+            "still the form"
+        );
+    });
+    assert_eq!(ai.requests(), 0);
+}
+
+#[gpui_kit::test]
+fn adds_only_the_chosen_cases(cx: &mut TestAppContext) {
+    let Some((app, _ai)) = open_with_ai(cx, vec![cases_answer()]) else {
+        return;
+    };
+    click(&app, cx, "run");
+    wait_to_see(&app, cx, "CASOS VISIBLES");
+    open_cases(&app, cx);
+    click(&app, cx, "cases-generate");
+    wait_for(&app, cx, "cases-add");
+    app.update(cx, |window, cx| {
+        assert_eq!(window.find("cases-add").label(), Some("Añadir 2 casos"));
+        window.click(("pick", 0usize), cx);
+    });
+    app.update(cx, |window, cx| {
+        assert_eq!(window.find("cases-add").label(), Some("Añadir 1 caso"));
+        window.click("cases-add", cx);
+    });
+    app.wait_for(cx, |window, cx| !window.has_active_dialog(cx));
+    // The last results did not include them.
+    wait_to_see(
+        &app,
+        cx,
+        "Pulsa Ejecutar para probar tu solución con los casos visibles.",
+    );
+    let text = fs::read_to_string(folder(app.home()).join("exercise.yaml")).unwrap();
+    let exercise = codearena_core::exercises::model::parse(&text).unwrap();
+    assert_eq!(exercise.cases.len(), 5);
+    let added = exercise.cases.last().unwrap();
+    assert_eq!(
+        serde_json::json!(added.input),
+        serde_json::json!([[5, 5], 10])
+    );
+    assert_eq!(added.expected, serde_json::json!([0, 1]));
+}
+
+#[gpui_kit::test]
+fn escape_closes_the_cases_dialog_in_every_phase(cx: &mut TestAppContext) {
+    let answers = vec![Answer::Hold("{"), Answer::Fail, cases_answer()];
+    let Some((app, ai)) = open_with_ai(cx, answers) else {
+        return;
+    };
+    open_cases(&app, cx);
+    escape_closes(&app, cx);
+
+    open_cases(&app, cx);
+    click(&app, cx, "cases-generate");
+    wait_to_see(&app, cx, "{");
+    escape_closes(&app, cx);
+    ai.wait_for_hang_up();
+
+    open_cases(&app, cx);
+    click(&app, cx, "cases-generate");
+    wait_for(&app, cx, "generation-error");
+    escape_closes(&app, cx);
+
+    open_cases(&app, cx);
+    click(&app, cx, "cases-generate");
+    wait_for(&app, cx, "cases-add");
+    escape_closes(&app, cx);
+    let text = fs::read_to_string(folder(app.home()).join("exercise.yaml")).unwrap();
+    assert_eq!(text, EXERCISE, "nothing was added");
+}
+
+#[gpui_kit::test]
+fn a_failed_save_keeps_the_cases_dialog(cx: &mut TestAppContext) {
+    let Some((app, _ai)) = open_with_ai(cx, vec![cases_answer()]) else {
+        return;
+    };
+    open_cases(&app, cx);
+    click(&app, cx, "cases-generate");
+    wait_for(&app, cx, "cases-add");
+    fs::remove_file(folder(app.home()).join("exercise.yaml")).unwrap();
+    click(&app, cx, "cases-add");
+    wait_for(&app, cx, "generation-error");
+    app.update(cx, |window, _| assert!(!disabled(window, "cases-add")));
+}
+
+#[gpui_kit::test]
+fn cancelling_the_cases_returns_to_the_form(cx: &mut TestAppContext) {
+    let Some((app, ai)) = open_with_ai(cx, vec![Answer::Hold("{")]) else {
+        return;
+    };
+    open_cases(&app, cx);
+    click(&app, cx, "cases-generate");
+    wait_to_see(&app, cx, "{");
+    click(&app, cx, "generation-cancel");
+    wait_for(&app, cx, "cases-count");
+    ai.wait_for_hang_up();
+}
+
+#[gpui_kit::test]
+fn the_cases_dialog_leads_to_the_settings_and_back(cx: &mut TestAppContext) {
+    let app = open(cx);
+    open_cases(&app, cx);
+    wait_for(&app, cx, "provider-settings");
+    click(&app, cx, "provider-settings");
+    wait_for(&app, cx, "ai-key");
+    app.update(cx, |_, cx| {
+        let core = crate::backend::Backend::core(cx).clone();
+        let provider = codearena_core::ai::settings::Provider::Anthropic;
+        crate::backend::Backend::block(cx, |_| async move {
+            core.set_ai_key(provider, "sk-test".into()).await.unwrap();
+        });
+    });
+    app.update(cx, |window, cx| window.press("escape", cx));
+    app.wait_for(cx, |window, _| {
+        window.try_find("ai-key").is_none()
+            && window.try_find("cases-dialog").is_some()
+            && window.try_find("provider-settings").is_none()
     });
 }

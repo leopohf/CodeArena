@@ -1,9 +1,13 @@
 pub mod announced;
 pub mod attempt_history;
 pub mod button;
+pub mod case_table;
+pub mod cases_dialog;
 pub mod code_editor;
 pub mod difficulty_badge;
+pub mod generation_stream;
 pub mod menu_button;
+pub mod provider_notice;
 pub mod sidebar;
 pub mod splitter;
 pub mod start_dialog;
