@@ -690,9 +690,10 @@ fn chooses_and_clears_a_jdk(cx: &mut TestAppContext) {
     let jdk = app.home().join("otro");
 
     click(&app, cx, "java-pick");
+    let no_jdk = app.home().to_path_buf();
     cx.simulate_path_prompt_response(|options| {
         assert!(options.directories && !options.files);
-        Some(vec!["/".into()])
+        Some(vec![no_jdk])
     });
     wait_for_text(
         &app,
