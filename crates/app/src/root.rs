@@ -3,31 +3,28 @@
 use std::path::PathBuf;
 
 use codearena_core::config::Config;
+use codearena_core::execution::report::RunMode;
+use gpui_kit::component::label::Label;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
 use crate::backend::Backend;
 use crate::components::button::button;
 use crate::components::sidebar::{Section, Sidebar};
-use crate::components::terminal::{Target, TerminalView};
 use crate::components::unavailable::unavailable;
 use crate::logic::environment::banner_message;
+use crate::screens::exercise::ExerciseScreen;
 use crate::screens::exercise_list::{ExerciseList, ListEvent};
 use crate::screens::progress::ProgressScreen;
 use crate::screens::settings;
-use crate::shortcuts::OpenSettings;
+use crate::shortcuts::{OpenSettings, Quit, Run, Submit};
 use crate::theme::{self, tokens};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum View {
     List,
     Progress,
-    Exercise {
-        id: String,
-        // Read by the exercise screen (Task 12).
-        #[allow(dead_code)]
-        minutes: Option<u32>,
-    },
+    Exercise { id: String, minutes: Option<u32> },
     Generate,
 }
 
@@ -41,8 +38,8 @@ pub struct Root {
     banner_dismissed: bool,
     /// Only while it is on screen: opening it again reads the history again.
     progress: Option<Entity<ProgressScreen>>,
-    /// The shell of the open exercise, until its screen arrives (Task 11).
-    terminal: Option<Entity<TerminalView>>,
+    /// The open exercise; closing it ends its shell and its run.
+    exercise: Option<Entity<ExerciseScreen>>,
     focus: FocusHandle,
     environment_check: Task<()>,
     _list_events: Subscription,
@@ -54,6 +51,44 @@ impl Root {
         // Shortcuts only reach the window while something in it has the focus.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        // ⌘Q and the menu reach the app, not this view, if a dialog is open.
+        let (handle, root) = (window.window_handle(), cx.weak_entity());
+        App::on_action(cx, {
+            let root = root.clone();
+            move |_: &Quit, cx| {
+                let root = root.clone();
+                cx.defer(move |cx| {
+                    _ = handle.update(cx, |_, window, cx| {
+                        root.update(cx, |root, cx| root.quit(window, cx))
+                    });
+                });
+            }
+        });
+        window.on_window_should_close(cx, move |window, cx| {
+            // Without an exercise it can close at once, and that quits.
+            root.update(cx, |root, cx| {
+                let close = root.exercise.is_none();
+                if !close {
+                    root.quit(window, cx);
+                }
+                close
+            })
+            .unwrap_or(true)
+        });
+        // The system can end the app without asking: a last chance to save.
+        cx.on_app_quit(|root, cx| {
+            let exercise = root.exercise.as_ref();
+            if let Some((id, language, code)) = exercise.and_then(|e| e.read(cx).unsaved(cx)) {
+                let saved = Backend::block(cx, |core| async move {
+                    core.write_solution(id, language, code).await
+                });
+                if let Err(e) = saved {
+                    eprintln!("Could not save the solution: {e}");
+                }
+            }
+            async {}
+        })
+        .detach();
         // After the first paint: detection can take seconds (login shell).
         cx.defer_in(window, |root, _, cx| root.check_environment(cx));
         let (list, list_events) = Self::new_list(window, cx);
@@ -64,7 +99,7 @@ impl Root {
             banner: None,
             banner_dismissed: false,
             progress: None,
-            terminal: None,
+            exercise: None,
             focus,
             environment_check: Task::ready(()),
             _list_events: list_events,
@@ -88,15 +123,53 @@ impl Root {
                 .take()
                 .unwrap_or_else(|| Self::new_progress(window, cx))
         });
-        self.terminal = match &view {
-            View::Exercise { id, .. } => {
-                let target = Target::Exercise(id.clone());
-                Some(cx.new(|cx| TerminalView::new(target, |_, _, _| {}, window, cx)))
+        self.exercise = match &view {
+            View::Exercise { id, minutes } => {
+                Some(Self::new_exercise(id.clone(), *minutes, window, cx))
             }
             _ => None,
         };
         self.view = view;
         cx.notify();
+    }
+
+    fn new_exercise(
+        id: String,
+        minutes: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<ExerciseScreen> {
+        let root = cx.weak_entity();
+        let back = move |window: &mut Window, cx: &mut App| {
+            _ = root.update(cx, |root, cx| root.open(View::List, window, cx));
+        };
+        cx.new(|cx| ExerciseScreen::new(id, minutes, back, window, cx))
+    }
+
+    fn run(&mut self, mode: RunMode, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(exercise) = self.exercise.clone() {
+            exercise.update(cx, |exercise, cx| exercise.run(mode, window, cx));
+        }
+    }
+
+    /// Quits once the code is saved. If it cannot be, the student decides.
+    fn quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(exercise) = self.exercise.clone() else {
+            cx.quit();
+            return;
+        };
+        let saved = exercise.update(cx, |exercise, cx| exercise.settle(cx));
+        cx.spawn_in(window, async move |_, cx| {
+            let saved = saved.await;
+            _ = cx.update(|window, cx| {
+                if saved {
+                    cx.quit();
+                } else if !window.has_active_dialog(cx) {
+                    ask_to_quit(window, cx);
+                }
+            });
+        })
+        .detach();
     }
 
     fn new_progress(window: &mut Window, cx: &mut Context<Self>) -> Entity<ProgressScreen> {
@@ -225,16 +298,10 @@ impl Render for Root {
                 .size_full()
                 .children(self.progress.clone())
                 .into_any_element(),
-            View::Exercise { id, .. } => {
-                let title = self.list.read(cx).title(id).unwrap_or(id).to_string();
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .child(self.pending(title, cx))
-                    .child(div().flex_1().min_h_0().children(self.terminal.clone()))
-                    .into_any_element()
-            }
+            View::Exercise { .. } => div()
+                .size_full()
+                .children(self.exercise.clone())
+                .into_any_element(),
             View::Generate => self
                 .pending("Nuevo ejercicio con IA".into(), cx)
                 .into_any_element(),
@@ -249,6 +316,12 @@ impl Render for Root {
                 if !matches!(root.view, View::Exercise { .. }) {
                     root.open_settings(settings::Section::General, window, cx);
                 }
+            }))
+            .on_action(cx.listener(|root, _: &Run, window, cx| {
+                root.run(RunMode::Run, window, cx);
+            }))
+            .on_action(cx.listener(|root, _: &Submit, window, cx| {
+                root.run(RunMode::Submit, window, cx);
             }))
             .flex()
             .size_full()
@@ -280,6 +353,44 @@ impl Render for Root {
                     .child(screen),
             )
     }
+}
+
+fn ask_to_quit(window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, |dialog, _, cx| {
+        let t = tokens(cx);
+        let action = |id: &'static str, label: &'static str, cx: &App| {
+            button(id, label, cx)
+                .min_h(px(40.))
+                .px(px(14.))
+                .border_1()
+                .border_color(t.border_strong)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(label)
+        };
+        dialog
+            .title("No se pudo guardar tu código")
+            .child(Label::new(
+                "Si sales ahora, pierdes los cambios que no se han guardado.",
+            ))
+            .child(
+                div()
+                    .mt(px(16.))
+                    .flex()
+                    .justify_end()
+                    .gap(px(10.))
+                    .child(
+                        action("quit-anyway", "Salir sin guardar", cx)
+                            .text_color(t.err_text)
+                            .on_click(|_, _, cx| cx.quit()),
+                    )
+                    .child(
+                        action("quit-cancel", "Seguir en la app", cx)
+                            .bg(t.primary)
+                            .text_color(t.on_primary)
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                    ),
+            )
+    });
 }
 
 #[cfg(test)]
@@ -407,6 +518,13 @@ mod tests {
             window.drag(row, row, cx);
         });
         app.update(cx, |window, cx| window.click("start-confirm", cx));
+        app.wait_for(cx, |window, _| window.try_find("run").is_some());
+        // The JDK of the tests does not exist: the run fails, and is listed or not.
+        app.update(cx, |window, cx| window.click("run", cx));
+        app.wait_for(cx, |window, _| window.try_find("run-error").is_some());
+        for id in ["tab-history", "tab-terminal"] {
+            app.update(cx, |window, cx| window.click(id, cx));
+        }
         app.wait_for(cx, |window, _| window.try_find("terminal").is_some());
     }
 

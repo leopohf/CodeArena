@@ -149,6 +149,10 @@ impl TerminalView {
         });
     }
 
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.focus.focus(window, cx);
+    }
+
     fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shell.screen.lock().feed(b"\r\n");
         self.start(window, cx);

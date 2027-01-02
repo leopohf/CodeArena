@@ -202,12 +202,6 @@ impl ExerciseList {
         cx.notify();
     }
 
-    /// The title of exercise `id`, once the list is loaded.
-    pub fn title(&self, id: &str) -> Option<&str> {
-        let exercise = self.exercises.iter().flatten().find(|e| e.id == id)?;
-        Some(&exercise.title)
-    }
-
     fn filters(&self, cx: &App) -> Filters {
         Filters {
             text: self.search.read(cx).value().to_string(),
@@ -1039,9 +1033,12 @@ cases:
         });
         app.update(cx, |window, cx| {
             assert!(!window.has_active_dialog(cx));
-            assert!(shows(window, "Invertir cadena"));
             assert!(window.try_find("sidebar").is_none());
             assert!(window.try_find("nav-list").is_none());
+        });
+        app.wait_for(cx, |window, _| window.try_find("run").is_some());
+        app.update(cx, |window, cx| {
+            assert_eq!(window.find("title").label(), Some("Invertir cadena"));
             window.press(SETTINGS, cx);
             assert!(!window.has_active_dialog(cx), "not from an exercise");
             window.click("back", cx);
@@ -1069,7 +1066,10 @@ cases:
             );
             window.click("start-confirm", cx);
         });
-        app.update(cx, |window, _| assert!(shows(window, "Invertir cadena")));
+        app.wait_for(cx, |window, _| {
+            let timer = window.try_find("timer");
+            timer.is_some_and(|timer| timer.label() == Some("Tiempo restante: 20:00"))
+        });
     }
 
     #[gpui_kit::test]

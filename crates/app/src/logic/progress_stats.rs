@@ -133,12 +133,12 @@ pub fn is_solved(submission: &Submission) -> bool {
 }
 
 /// Whole calendar days between `date` and `now`.
-fn days_ago(date: DateTime, now: DateTime) -> i32 {
+pub fn days_ago(date: DateTime, now: DateTime) -> i32 {
     (now.date() - date.date()).get_days()
 }
 
 /// "16 nov", with the year when it is not the current one: "16 dic 2025".
-fn day_month(date: DateTime, now: DateTime) -> String {
+pub fn day_month(date: DateTime, now: DateTime) -> String {
     let text = format!("{} {}", date.day(), MONTHS[date.month() as usize - 1]);
     if date.year() == now.year() {
         text
@@ -152,7 +152,7 @@ pub fn now() -> DateTime {
     ZonedDateTime::now().datetime()
 }
 
-fn local(date: &str) -> Option<DateTime> {
+pub fn local(date: &str) -> Option<DateTime> {
     let date: Timestamp = date.parse().ok()?;
     Some(date.to_zoned_datetime(TimeZone::system()).datetime())
 }

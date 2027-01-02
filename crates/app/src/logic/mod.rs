@@ -1,6 +1,11 @@
 pub mod ai;
+pub mod autosave;
+pub mod completion;
 pub mod environment;
 pub mod exercise_list;
+pub mod history;
+pub mod panel_size;
 pub mod progress_stats;
+pub mod results;
 pub mod terminal_theme;
 pub mod timed;
