@@ -75,10 +75,7 @@ pub fn system_paths() -> Option<Paths> {
     let packaged = std::env::current_exe().ok().and_then(|exe| resources(&exe));
     let (identifier, bundled) = match packaged {
         Some(folder) => (IDENTIFIER, folder),
-        None => {
-            let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri");
-            (DEVELOPMENT, source)
-        }
+        None => (DEVELOPMENT, env!("CARGO_MANIFEST_DIR").into()),
     };
     Some(Paths {
         home: dirs::home_dir()?,
@@ -138,11 +135,11 @@ mod tests {
         }
     }
 
-    /// The files in `fixtures/tauri` have the format that the Tauri app writes.
+    /// Students keep what they did with the first version, made with Tauri.
     #[test]
-    fn data_written_by_the_tauri_app_opens() {
+    fn data_of_the_first_version_opens() {
         let home = tempfile::tempdir().unwrap();
-        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/tauri");
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/first-version");
         let [config_dir, data_dir, exercises] =
             ["config", "data", "exercises"].map(|name| home.path().join(name));
         for folder in [&config_dir, &data_dir, &exercises.join("suma")] {

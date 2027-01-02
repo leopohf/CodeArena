@@ -89,7 +89,7 @@ mod tests {
 
     fn open() -> (tempfile::TempDir, Arc<Core>) {
         let dir = tempfile::tempdir().unwrap();
-        let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri");
+        let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../app");
         let paths = Paths {
             home: dir.path().to_path_buf(),
             documents: None,

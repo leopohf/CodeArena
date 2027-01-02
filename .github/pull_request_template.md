@@ -35,9 +35,9 @@
 
 ## Quality & Verification Checklist
 
-- [ ] **Tests**: All automated unit & integration tests pass (`pnpm test` / `mvn verify`).
+- [ ] **Tests**: All automated unit & integration tests pass (`cargo test --workspace`).
 - [ ] **Coverage**: Maintained or exceeded **90% line and branch coverage** across modified projects.
-- [ ] **Lint**: Linters and formatters pass with zero errors (`pnpm lint`).
+- [ ] **Lint**: Linters and formatters pass with zero errors (`cargo clippy --workspace --all-targets -- -D warnings`).
 - [ ] **Branch Sync**: Branch is rebased onto the latest `main` with no merge conflicts.
 - [ ] **Commit Convention**: Commit messages adhere to Conventional Commits.
 - [ ] **Documentation**: Relevant `README.md` files updated if applicable.

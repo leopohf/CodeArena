@@ -45,32 +45,28 @@ User profile).
   sessions).
 
 **Anti-goals** (it would fail even if it "works")
-- A heavy app: binary > 15 MB, > 100 MB of RAM at idle, startup > 1 s.
+- A heavy app: binary > 30 MB, > 100 MB of RAM at idle, startup > 1 s.
 - An infinite loop or a slow student solution hanging the app.
-- The API key reaching the frontend or showing up in logs.
+- The API key reaching the interface or showing up in logs.
 - The AI modifying the user's folder without the user seeing and confirming
   the result.
 - Running any command (installation, etc.) without explicit confirmation.
 
 ## 3. Constraints
 
-- **Stack (from the specification):** Tauri 2 (capabilities/permissions, no
-  Tauri 1 APIs), Rust edition 2021 + `tokio`, Svelte 5 + TypeScript + Vite,
-  hand-written CSS. `@xterm/xterm` + `addon-fit` + `addon-webgl` (canvas
-  fallback), `portable-pty`, `reqwest` (SSE streaming), `serde`/`serde_json`,
-  `keyring`.
-- **Necessary additions:** `serde_yaml` (or a maintained equivalent, see §11)
-  for exercises and export; CodeMirror 6 as the editor; `marked` + `DOMPurify`
-  to render the Markdown statement; `tauri-plugin-dialog` to choose a folder
-  and save exports.
+- **Stack** *(updated 2027-01-02: GPUI replaced Tauri 2 and Svelte 5, see the
+  [migration design](2027-01-01-gpui-migration-design.md))*: Rust edition 2021,
+  GPUI with `gpui-kit` (components, code editor, Markdown), `tokio`,
+  `alacritty_terminal` and `portable-pty` for the terminal, `reqwest` (SSE
+  streaming), `serde`/`serde_json`, a maintained YAML crate (see §11) and
+  `keyring`. `cargo-packager` makes the installers.
 - **Release profile:** `lto = true`, `codegen-units = 1`, `opt-level = "s"`,
   `strip = true`, `panic = "abort"`.
-- **Performance:** binary < 15 MB, idle RAM < 100 MB with one terminal, cold
+- **Performance:** binary < 30 MB, idle RAM < 100 MB with one terminal, cold
   startup < 1 s, the terminal handles large outputs (cat of 50 MB) without
   blocking the UI.
 - *(Designer's call)* The RAM and startup targets are measured and enforced
-  on macOS (the development machine); on Windows (WebView2, heavier) and
-  Linux they are measured and reported, without being blocking.
+  on macOS (the development machine); on Windows and Linux they are measured and reported, without being blocking.
 - **Student environment:** the app does NOT bundle a JDK or Node (they would
   break the size limit). Requirements: JDK ≥ 17 and Node.js ≥ 22.18 (runs
   `.ts` natively through "type stripping", without `tsx` or `tsc`).
@@ -163,7 +159,7 @@ values compatible with their types). An invalid exercise appears in the list
 marked "Con errores", with the reason, without breaking the rest.
 
 **Sample exercises:** the app ships ~6 exercises (easy and medium) as
-resources (`src-tauri/samples/`). On first launch they are copied into the
+resources (`crates/app/samples/`). On first launch they are copied into the
 default folder `<Documents>/CodeArena` (on macOS `~/Documents/CodeArena`;
 user's decision): each exercise, with its solution, is a direct subfolder.
 The folder is configurable in Settings.
@@ -203,7 +199,7 @@ Flow when pressing **Run** ("Ejecutar", cases with `visible: true`) or
    has accumulated **5 failed submissions** (score < 100) on that exercise;
    from then on they are revealed in full. *(Designer's call: the counter is
    per exercise, adding up both languages.)* The backend does not send hidden
-   data to the frontend until it is revealed.
+   data to the interface until it is revealed.
 7. **Score** (Submit only): `round(passed / total × 100)`. The submission is
    recorded in the progress.
 
@@ -214,7 +210,7 @@ help; a check with `tsc` is left as a future improvement.
 ## 7. Screens (following the design)
 
 The design's palette, typefaces (Inter, JetBrains Mono) and components. Dark
-theme by default, optional light theme. Colour tokens as CSS variables.
+theme by default, optional light theme. Colour tokens in `theme.rs`.
 
 1. **Exercise list** (`Main`): sidebar ("Ejercicios", "Mi progreso",
    "Ajustes"); search; filters by topic and difficulty; sortable table
@@ -226,7 +222,7 @@ theme by default, optional light theme. Colour tokens as CSS variables.
    language of each submission.
 2. **Exercise** (`Ejercicio`): header (back, title, difficulty, topic,
    Java/TypeScript selector, Run, Submit); Markdown statement on the left;
-   CodeMirror editor with autosave on the right; bottom panel with the tabs
+   code editor with autosave on the right; bottom panel with the tabs
    **"Casos de prueba"** (test cases: score, case bar, input/expected/
    obtained/result table, program output) and **"Terminal"**. If the
    exercise has no cases, the panel offers **"Generar casos con IA"**. The
@@ -246,32 +242,29 @@ theme by default, optional light theme. Colour tokens as CSS variables.
 ## 8. Modules
 
 ```
-src-tauri/src/
-  lib.rs / main.rs   setup, command registration, state
-  error.rs           AppError (thiserror), serializable to the frontend
-  state.rs           shared application state
-  files.rs           file helpers
-  config/            settings in JSON (the app's config directory)
-  exercises/         types, model, validation, loading, detail, templates,
-                     solutions, samples, commands (exercise.yaml and solutions)
-  execution/         Java/TS harness generation, processes, timeouts, comparison
-  progress/          submission log (progress.json in the data directory), export
-  pty/               PtyManager (sessions by ID, Channel<Vec<u8>>, batches ~8 ms/16 KB)
-  environment/       JDK/Node detection and running the install scripts
-  ai/                AiProvider trait (streaming) + Anthropic + OpenAI-compatible;
+crates/core/         the backend, without any interface
+  src/core.rs        Core: every operation, shared by the interface
+  src/error.rs       AppError (thiserror)
+  src/config/        settings in JSON (the app's config directory)
+  src/exercises/     types, model, validation, loading, detail, templates,
+                     solutions, samples (exercise.yaml and solutions)
+  src/execution/     Java/TS harness generation, processes, timeouts, comparison
+  src/progress/      submissions and attempts (data directory), export
+  src/pty/           terminal sessions by ID, output in batches
+  src/environment/   JDK/Node detection and the install scripts
+  src/ai/            providers (Anthropic, OpenAI-compatible), streaming;
                      generation of exercises and of cases
-src-tauri/samples/   bundled sample exercises
-src/ (Svelte 5)
-  screens/           screens
-  components/        components
-  lib/               stores, logic, typed command wrappers
-src-tauri/scripts/            bundled as resources
-  check.sh / install.sh      macOS (Homebrew) and Linux (apt/dnf)
-  check.ps1 / install.ps1    Windows (winget)
+crates/app/          the interface
+  src/root.rs        what the window shows; quitting
+  src/backend.rs     the only door to Core; folders of each system
+  src/screens/       screens and settings
+  src/components/    editor, terminal, dialogs, tables
+  src/logic/         what needs no window: filters, statistics, timers
+  samples/           bundled sample exercises
+  scripts/           bundled as resources
+    check.sh / install.sh      macOS (Homebrew) and Linux (apt/dnf)
+    check.ps1 / install.ps1    Windows (winget)
 ```
-
-(`execution/`, `progress/`, `pty/`, `environment/` and `ai/` are planned for
-later phases.)
 
 **Terminal:** it opens when the Terminal tab is activated, with `cwd` = the
 exercise folder and the default shell ($SHELL / pwsh or powershell.exe). On
@@ -327,11 +320,10 @@ release shipped without AI; Phase 8 builds it now.*
 
 ## 10. Security
 
-- Minimal Tauri 2 capabilities: only our own commands and the dialog plugin.
-- **Strict CSP.** Deviation from the specification: since every AI call is
-  made by Rust (`reqwest`), the webview **does not need** `connect-src` to AI
-  endpoints; the CSP only allows Tauri IPC. This is stricter than requested.
-- Validation of everything that comes from the frontend: exercise IDs without
+- The interface is native: there is no web view, so no page that could run
+  injected code. Statements are drawn from Markdown: links lead nowhere, HTML
+  does not run and only embedded (`data:`) images are shown.
+- Validation of everything that comes from the interface: exercise IDs without
   `..` or separators, paths inside the exercises folder, maximum sizes,
   bounded terminal dimensions.
 - The student's code runs with their own permissions (it is their machine);

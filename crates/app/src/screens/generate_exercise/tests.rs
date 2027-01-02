@@ -1,5 +1,5 @@
-//! The scenarios of the web interface (`e2e/ai.spec.ts`), on a real `Core`
-//! with a local AI server and the Node of this machine.
+//! What a student does on the screen, on a real `Core` with a local AI server
+//! and the Node of this machine.
 
 use std::fs;
 

@@ -1,4 +1,4 @@
-//! What a run reports to the frontend.
+//! What a run reports to the interface.
 
 use serde::{Deserialize, Serialize};
 

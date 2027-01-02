@@ -1,7 +1,7 @@
 //! Shell sessions on pseudo-terminals, addressed by id.
 //!
 //! Per session: a reader thread (PTY → bounded queue), a forwarder that
-//! batches output and waits for the webview's acknowledgements once
+//! batches output and waits for the interface's acknowledgements once
 //! `FLOW_HIGH_WATER` bytes are in flight (so a runaway program is slowed by
 //! the kernel instead of filling memory), a writer thread (so a full input
 //! queue never blocks a caller or the sessions lock) and an exit watcher.
@@ -31,7 +31,7 @@ const READ_QUEUE: usize = 4;
 
 type Killer = Arc<Mutex<Box<dyn ChildKiller + Send + Sync>>>;
 
-/// Credits between the forwarder and the webview.
+/// Credits between the forwarder and the interface.
 #[derive(Default)]
 struct Flow {
     state: Mutex<FlowState>,
@@ -225,7 +225,7 @@ impl PtyManager {
         session.master.resize(size(cols, rows)).map_err(pty_error)
     }
 
-    /// The webview has drawn `bytes` of output from session `id`.
+    /// The interface has drawn `bytes` of output from session `id`.
     pub fn ack(&self, id: u32, bytes: usize) {
         if let Some(flow) = lock(&self.sessions).get(&id).map(|s| s.flow.clone()) {
             flow.ack(bytes);

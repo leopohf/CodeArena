@@ -452,7 +452,7 @@ fn button(id: &'static str, label: &'static str, cx: &App) -> Button {
         .child(label)
 }
 
-/// A text input at the width and height of the web version.
+/// A text input as wide and as high as the others.
 fn field(input: Input, cx: &App) -> impl IntoElement {
     div().w_full().max_w(px(360.)).child(
         input

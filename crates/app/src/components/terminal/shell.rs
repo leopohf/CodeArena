@@ -18,7 +18,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::keys::chunks;
 use super::Target;
 
-/// As many lines as the web version kept.
+/// Lines that can be scrolled back to.
 const HISTORY: usize = 5000;
 
 /// What the output thread tells the view.

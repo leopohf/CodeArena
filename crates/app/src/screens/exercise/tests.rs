@@ -1,5 +1,5 @@
-//! The scenarios of the web interface (`e2e/exercise.spec.ts`), on a real
-//! `Core` and with the Node of this machine.
+//! What a student does on the screen, on a real `Core` and with the Node of
+//! this machine.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -409,6 +409,49 @@ fn nothing_else_can_start_while_running(cx: &mut TestAppContext) {
     assert_eq!(attempts(&app).len(), 1);
 }
 
+/// The JDK of the tests does not exist, so a run ends at once with an error.
+fn started_a_run(window: &Window) -> bool {
+    window.try_find("run-error").is_some()
+}
+
+#[gpui_kit::test]
+fn the_shortcuts_do_nothing_while_a_dialog_is_open(cx: &mut TestAppContext) {
+    let app = open(cx);
+    click(&app, cx, "generate-cases");
+    app.update(cx, |window, cx| {
+        assert!(window.has_active_dialog(cx));
+        window.press(RUN, cx);
+        window.press(SUBMIT, cx);
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    app.update(cx, |window, _| {
+        assert!(!disabled(window, "run"));
+        assert!(!started_a_run(window));
+    });
+}
+
+/// Only on macOS: elsewhere Ctrl+Enter belongs to the shell.
+#[cfg(unix)]
+#[gpui_kit::test]
+fn the_shortcut_in_the_terminal_follows_the_system(cx: &mut TestAppContext) {
+    let app = open_with(cx, with_sh);
+    click(&app, cx, "tab-terminal");
+    app.wait_for(cx, |window, _| {
+        let terminal = window.try_find("terminal");
+        terminal.is_some_and(|terminal| terminal.focused() == Some(true))
+    });
+    app.update(cx, |window, cx| window.press(RUN, cx));
+    if cfg!(target_os = "macos") {
+        app.wait_for(cx, |window, _| started_a_run(window));
+    } else {
+        std::thread::sleep(Duration::from_millis(300));
+        app.update(cx, |window, _| {
+            assert_eq!(window.find("tab-terminal").selected(), Some(true));
+            assert!(!started_a_run(window));
+        });
+    }
+}
+
 #[gpui_kit::test]
 fn leaving_cancels_the_run(cx: &mut TestAppContext) {
     let files = tempfile::tempdir().unwrap();
@@ -540,16 +583,20 @@ fn quitting_with_a_failed_save_asks_first(cx: &mut TestAppContext) {
     });
 }
 
+/// Whatever shell this machine uses.
+#[cfg(unix)]
+fn with_sh(home: &Path) {
+    scenario(home);
+    let config_folder = home.join("config");
+    let mut config = load_or_create(&config_folder, home.into()).unwrap();
+    config.appearance.shell = Some("/bin/sh".into());
+    save(&config_folder, &config).unwrap();
+}
+
 #[cfg(unix)]
 #[gpui_kit::test]
 fn the_terminal_tab_opens_a_shell_and_arrows_move_between_tabs(cx: &mut TestAppContext) {
-    let app = open_with(cx, |home| {
-        scenario(home);
-        let config_folder = home.join("config");
-        let mut config = load_or_create(&config_folder, home.into()).unwrap();
-        config.appearance.shell = Some("/bin/sh".into());
-        save(&config_folder, &config).unwrap();
-    });
+    let app = open_with(cx, with_sh);
     app.update(cx, |window, cx| window.click("tab-terminal", cx));
     app.wait_for(cx, |window, _| {
         window

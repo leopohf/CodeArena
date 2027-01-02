@@ -21,10 +21,6 @@ macro_rules! tokens {
             pub fn dark() -> Self { Tokens { $($name: rgb($dark).into()),* } }
             pub fn light() -> Self { Tokens { $($name: rgb($light).into()),* } }
         }
-
-        /// Name, dark and light value of every token.
-        #[cfg(test)]
-        const TOKENS: &[(&str, u32, u32)] = &[$((stringify!($name), $dark, $light)),*];
     };
 }
 
@@ -222,7 +218,7 @@ fn editor_colours(t: &Tokens, dark: bool) -> Arc<HighlightTheme> {
 #[cfg(test)]
 mod tests {
     // No glob of gpui_kit: it would shadow Rust's #[test].
-    use super::{editor_colours, Tokens, TOKENS};
+    use super::{editor_colours, Tokens};
 
     #[test]
     fn the_editor_gets_our_colours() {
@@ -232,31 +228,5 @@ mod tests {
             let keyword = theme.style("keyword").and_then(|style| style.color);
             assert_eq!(keyword, Some(tokens.syntax_keyword));
         }
-    }
-
-    /// The web interface is the reference until it is removed.
-    #[test]
-    fn tokens_match_tokens_css() {
-        let css = include_str!("../../../src/styles/tokens.css");
-        let (dark, light) = css.split_once(":root[data-theme='light']").unwrap();
-        let parse = |block: &str| -> Vec<(String, u32)> {
-            block
-                .lines()
-                .filter_map(|line| {
-                    let (name, value) = line.trim().strip_prefix("--")?.split_once(": #")?;
-                    let hex = value.trim_end_matches(';');
-                    Some((name.replace('-', "_"), u32::from_str_radix(hex, 16).ok()?))
-                })
-                .collect()
-        };
-        let ours = |pick: fn(&(&str, u32, u32)) -> u32| -> Vec<(String, u32)> {
-            TOKENS.iter().map(|t| (t.0.to_string(), pick(t))).collect()
-        };
-        assert_eq!(ours(|t| t.1), parse(dark));
-        let mut expected = parse(light);
-        let mut actual = ours(|t| t.2);
-        expected.sort();
-        actual.sort();
-        assert_eq!(actual, expected);
     }
 }

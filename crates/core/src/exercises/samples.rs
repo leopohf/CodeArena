@@ -96,7 +96,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn bundled_samples() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/samples")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../app/samples")
     }
 
     /// Creates a samples folder with one exercise `a`.

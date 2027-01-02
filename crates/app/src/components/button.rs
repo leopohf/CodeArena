@@ -1,4 +1,4 @@
-//! Buttons as the web version draws them. The kit's own scale their text with
+//! The app's buttons. The kit's own scale their text with
 //! the theme and do not take the focus on a click, so a dialog opened from one
 //! could not give it back.
 

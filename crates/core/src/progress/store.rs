@@ -13,7 +13,7 @@ use crate::files::write_atomic;
 pub const PROGRESS_FILE: &str = "progress.json";
 const FORMAT_VERSION: u32 = 1;
 
-/// One "Enviar". Stored and sent to the frontend with these exact keys.
+/// One "Enviar". Stored and sent to the interface with these exact keys.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Submission {
     pub exercise: String,

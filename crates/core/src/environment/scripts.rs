@@ -119,7 +119,7 @@ mod tests {
     use std::process::Command;
 
     fn scripts_dir() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/scripts")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../app/scripts")
     }
 
     #[cfg(unix)]
@@ -299,7 +299,7 @@ mod tests {
         }
         let text = String::from_utf8_lossy(&output.lock().unwrap()).into_owned();
         assert!(text.contains("Java"), "{text}");
-        assert!(code.is_some(), "the exit code reaches the frontend");
+        assert!(code.is_some(), "the exit code reaches the interface");
     }
 
     /// In PowerShell, `Write-Output` inside a function becomes part of its

@@ -1,4 +1,4 @@
-//! API keys live in the system keychain; they never reach the frontend,
+//! API keys live in the system keychain; they never reach the interface,
 //! `config.json`, the logs or an error message.
 
 #[cfg(any(test, feature = "test-support"))]
