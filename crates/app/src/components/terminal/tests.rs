@@ -44,7 +44,7 @@ fn app(cx: &mut TestAppContext) -> TestApp {
 /// Opens an exercise and waits for its shell.
 fn open(cx: &mut TestAppContext) -> TestApp {
     let app = app(cx);
-    open_exercise(&app, cx);
+    open_terminal(&app, cx);
     app.wait_for(cx, |window, _| {
         // With its prompt: what is typed before it would mix with the output.
         window.try_find("shell").is_some() && focused(window) && !screen(window).trim().is_empty()
@@ -59,6 +59,12 @@ fn open_exercise(app: &TestApp, cx: &mut TestAppContext) {
         window.drag(first, first, cx);
     });
     app.update(cx, |window, cx| window.click("start-confirm", cx));
+    app.wait_for(cx, |window, _| window.try_find("tab-terminal").is_some());
+}
+
+fn open_terminal(app: &TestApp, cx: &mut TestAppContext) {
+    open_exercise(app, cx);
+    app.update(cx, |window, cx| window.click("tab-terminal", cx));
 }
 
 fn focused(window: &Window) -> bool {
@@ -300,9 +306,9 @@ fn a_program_can_read_the_mouse(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn says_why_it_could_not_start(cx: &mut TestAppContext) {
     let app = app(cx);
-    app.wait_for(cx, |window, _| !window.find_all("open").is_empty());
-    std::fs::remove_dir_all(app.home().join("Documents/CodeArena")).unwrap();
     open_exercise(&app, cx);
+    std::fs::remove_dir_all(app.home().join("Documents/CodeArena")).unwrap();
+    app.update(cx, |window, cx| window.click("tab-terminal", cx));
     app.wait_for(cx, |window, _| {
         window.try_find("terminal-error").is_some() && window.try_find("terminal-restart").is_some()
     });

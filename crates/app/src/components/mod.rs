@@ -1,7 +1,12 @@
+pub mod announced;
+pub mod attempt_history;
 pub mod button;
+pub mod code_editor;
 pub mod difficulty_badge;
 pub mod menu_button;
 pub mod sidebar;
+pub mod splitter;
 pub mod start_dialog;
 pub mod terminal;
+pub mod test_results;
 pub mod unavailable;

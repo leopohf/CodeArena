@@ -34,9 +34,9 @@ A screen is **done** when its PR is merged, its Playwright scenarios have Rust t
 | Exercise list and start dialog | 6 | 5 | `feat/gpui-exercise-list` | done | #37 |
 | Progress | 7 | 5 | `feat/gpui-progress` | done | #38 |
 | Settings: general, appearance, AI | 8 | 5 | `feat/gpui-settings` | done | #36 |
-| Terminal (component) | 9 | 1, 5 | `feat/gpui-terminal` | in review | — |
-| Settings: environment | 10 | 8, 9 | `feat/gpui-environment` | pending | — |
-| Exercise | 11–13 | 1, 5, 9 | `feat/gpui-exercise` | pending | — |
+| Terminal (component) | 9 | 1, 5 | `feat/gpui-terminal` | done | #39 |
+| Settings: environment | 10 | 8, 9 | `feat/gpui-environment` | ready for review | — |
+| Exercise | 11–13 | 1, 5, 9 | `feat/gpui-exercise` | ready for review | — |
 | Generate cases (dialog) | 14 | 8, 13 | `feat/gpui-cases-dialog` | pending | — |
 | Generate exercise | 15 | 8, 14 | `feat/gpui-generate-exercise` | pending | — |
 
@@ -60,7 +60,7 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | GPUI spike with the backend linked | 18.2 MB | — | 44–49 MB (without the backend) | — |
 | GPUI after Task 8 (not packaged) | 17.0 MB | 46–48 MB | — | 0.57–0.64 s; 2.04 s the first time after a build |
 | GPUI after Task 9 (not packaged) | 18.2 MB | — | 47 MB (65 MB after printing 50 MB of text) | — |
-| GPUI after Task 13 | — | — | — | — |
+| GPUI after Task 13 (not packaged) | 20.9 MB | — | 47–48 MB, also after running Java; 45 MB before opening the terminal | — |
 | GPUI final | — | — | — | — |
 
 ### Decision and deviation log
@@ -100,6 +100,13 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | 2027-01-02 | 9 | Tab, Shift+Tab, Escape and Enter are unbound while the terminal has the focus (`KEY_CONTEXT`), or the window would take them |
 | 2027-01-02 | 9 | Accepted difference: the cursor does not blink. `keeps the shell and the editor across tabs` belongs to Task 13. The tests need `/bin/sh`, so they do not run on Windows |
 | 2027-01-02 | — | Pull requests with visible changes show before (Tauri) and after (GPUI) screenshots. They are only a reference for the review: no image is kept in the repository |
+| 2027-01-02 | 10 | Tests put stand-in scripts in a temporary folder instead of setting `CODEARENA_DRY_RUN`: the real ones are never there |
+| 2027-01-02 | 11 | Quitting saves first: `Quit` and the window's close button wait for the autosave. If the system ends the app without asking, `on_app_quit` saves and blocks until it is written |
+| 2027-01-02 | 11 | `leave` is `settle` (save) plus `on_release` (cancel the run), so no way of closing the screen can forget the run. The interface remembers its sizes in `ui.json` |
+| 2027-01-02 | 11 | Statements: links lead nowhere and only `data:` images are shown. `TextView` of the kit renders Markdown, so there is no `logic/markdown.rs` |
+| 2027-01-02 | 11 | "Generar casos con IA" is missing until Task 14 |
+| 2027-01-02 | 11 | Tests that run code use the Node of the machine and are skipped without one (22.18 or later) |
+| 2027-01-02 | 11 | Accepted differences: the text of hidden cases is not in italics, and there is no blank line under the code |
 
 ## Global Constraints
 
@@ -336,7 +343,7 @@ fn wide_characters_take_two_cells()
 **Source:** `EnvironmentSection.svelte`
 **Scenarios:** `environment settings` in `e2e/settings-progress.spec.ts` (3); `the environment warning opens the environment settings` in `e2e/exercise-list.spec.ts`
 
-- [ ] Steps A–F. Nothing is installed without showing the exact command and a confirmation. Settings cannot close while the script runs, by button, Escape or backdrop. Tests set `CODEARENA_DRY_RUN=1`: they never install anything
+- [x] Steps A–F. Nothing is installed without showing the exact command and a confirmation. Settings cannot close while the script runs, by button, Escape or backdrop. Tests set `CODEARENA_DRY_RUN=1`: they never install anything
 
 ### Task 11: Exercise — editor, saving, runs and results
 
@@ -359,9 +366,9 @@ impl ExerciseScreen {
 }
 ```
 
-- [ ] Steps B–D
-- [ ] `Root::before_quit` waits for `leave`. If saving fails, the app stays open with the error and a "Salir sin guardar" option
-- [ ] Extra tests:
+- [x] Steps B–D
+- [x] `Root::before_quit` waits for `leave`. If saving fails, the app stays open with the error and a "Salir sin guardar" option
+- [x] Extra tests:
 ```rust
 fn quitting_right_after_typing_saves_the_code()
 fn quitting_with_a_failed_save_asks_first()
@@ -369,7 +376,7 @@ fn loading_a_solution_does_not_save_it()
 fn composed_text_reaches_the_editor_once()
 fn a_statement_never_runs_html_or_requests_images()   // <script>, <img src=http…>, javascript: link
 ```
-- [ ] Panel sizes, kept in `localStorage` today, go to `ui.json` in the data folder. Old sizes are not imported
+- [x] Panel sizes, kept in `localStorage` today, go to `ui.json` in the data folder. Old sizes are not imported
 
 ### Task 12: Exercise — timed mode and history
 
@@ -377,16 +384,16 @@ fn a_statement_never_runs_html_or_requests_images()   // <script>, <img src=http
 **Source:** `AttemptHistory.svelte`; `lib/history.ts`
 **Scenarios:** `history tab` and `timed mode` in `e2e/exercise.spec.ts`, and `without a time limit there is no countdown`
 
-- [ ] Steps B–D. Tests move GPUI's clock forward; none waits for real minutes. At 00:00 there is exactly one submission, after any run in progress
+- [x] Steps B–D. Tests move GPUI's clock forward; none waits for real minutes. At 00:00 there is exactly one submission, after any run in progress
 
 ### Task 13: Exercise — terminal tab
 
 **Files:** Modify `screens/exercise/mod.rs`
 **Scenarios:** `the terminal tab opens a shell in the exercise folder`, `keeps the shell and the editor across tabs`, `kills the shell on leaving`
 
-- [ ] Steps B–D. The shell starts when the tab is first opened; changing tab hides it and never ends it
-- [ ] **Measure** RAM with one terminal and fill in the table. **Stop and ask the user** if it exceeds 100 MB
-- [ ] Steps E–F for the whole screen (Tasks 11–13)
+- [x] Steps B–D. The shell starts when the tab is first opened; changing tab hides it and never ends it
+- [x] **Measure** RAM with one terminal and fill in the table. **Stop and ask the user** if it exceeds 100 MB
+- [x] Steps E–F for the whole screen (Tasks 11–13)
 
 ### Task 14: Generate cases dialog
 

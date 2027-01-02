@@ -1,6 +1,9 @@
 //! CodeArena's colours and fonts, and the kit's theme built from them.
 
+use std::sync::Arc;
+
 use codearena_core::config::appearance::{Appearance, MonoFont, Theme as ThemeChoice};
+use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
 
@@ -138,7 +141,9 @@ fn paint(appearance: &Appearance, dark: bool, cx: &mut App) {
         MonoFont::System => Theme::default().mono_font_family,
     };
     let code_size = px(appearance.font_size.into());
+    let highlight = editor_colours(&t, dark);
     Theme::update(cx, |theme| {
+        theme.highlight_theme = highlight;
         theme.font_family = UI_FONT.into();
         theme.font_size = px(14.);
         theme.mono_font_family = code_font;
@@ -179,10 +184,55 @@ fn paint(appearance: &Appearance, dark: bool, cx: &mut App) {
     });
 }
 
+/// The colours of the code. The kit only builds its theme from JSON.
+fn editor_colours(t: &Tokens, dark: bool) -> Arc<HighlightTheme> {
+    let colour = |c: Hsla| serde_json::json!({ "color": c });
+    let theme = serde_json::json!({
+        "name": "CodeArena",
+        "appearance": if dark { "dark" } else { "light" },
+        "style": {
+            "editor.background": t.bg,
+            "editor.foreground": t.text,
+            "editor.active_line.background": t.selected.opacity(0.45),
+            "editor.line_number": t.text_faint,
+            "editor.active_line_number": t.text_muted,
+            "syntax": {
+                "keyword": colour(t.syntax_keyword),
+                "function": colour(t.syntax_function),
+                "constructor": colour(t.syntax_type),
+                "type": colour(t.syntax_type),
+                "string": colour(t.syntax_string),
+                "number": colour(t.syntax_literal),
+                "boolean": colour(t.syntax_literal),
+                "constant": colour(t.syntax_literal),
+                "comment": { "color": t.syntax_comment, "font_style": "italic" },
+                "comment.doc": { "color": t.syntax_comment, "font_style": "italic" },
+            },
+        },
+    });
+    serde_json::from_value(theme).map_or_else(
+        |e| {
+            eprintln!("Could not build the colours of the editor: {e}");
+            HighlightTheme::default_dark()
+        },
+        Arc::new,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     // No glob of gpui_kit: it would shadow Rust's #[test].
-    use super::TOKENS;
+    use super::{editor_colours, Tokens, TOKENS};
+
+    #[test]
+    fn the_editor_gets_our_colours() {
+        for (tokens, dark) in [(Tokens::dark(), true), (Tokens::light(), false)] {
+            let theme = editor_colours(&tokens, dark);
+            assert_eq!(theme.name, "CodeArena");
+            let keyword = theme.style("keyword").and_then(|style| style.color);
+            assert_eq!(keyword, Some(tokens.syntax_keyword));
+        }
+    }
 
     /// The web interface is the reference until it is removed.
     #[test]

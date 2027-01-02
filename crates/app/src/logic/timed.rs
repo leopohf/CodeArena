@@ -11,19 +11,15 @@ pub fn minute_options(max: u32) -> Vec<u32> {
 }
 
 /// Seconds a student considers "almost out of time".
-// The countdown arrives with the exercise screen (Task 12).
-#[allow(dead_code)]
 pub const URGENT_SECONDS: u64 = 5 * 60;
 
 /// Seconds left of a `limit_minutes` attempt started at `started_at` (ms).
 /// Computed from timestamps, not ticks, so a sleeping window does not drift.
-#[allow(dead_code)]
 pub fn remaining_seconds(started_at: u64, limit_minutes: u32, now: u64) -> u64 {
     (u64::from(limit_minutes) * 60).saturating_sub(now.saturating_sub(started_at) / 1000)
 }
 
 /// `mm:ss`; minutes keep growing past 59 (`75:00`).
-#[allow(dead_code)]
 pub fn format_clock(seconds: u64) -> String {
     format!("{:02}:{:02}", seconds / 60, seconds % 60)
 }
