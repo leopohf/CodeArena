@@ -191,8 +191,8 @@ mod tests {
     fn quitting_shuts_the_core_down(cx: &mut TestAppContext) {
         let app = open_app(cx);
         let (tx, rx) = std::sync::mpsc::channel();
-        app.core
-            .spawn_shell("two-sum", 80, 24, |_| {}, move |_| tx.send(()).unwrap())
+        let core = app.update(cx, |_, cx| crate::backend::Backend::core(cx).clone());
+        core.spawn_shell("two-sum", 80, 24, |_| {}, move |_| tx.send(()).unwrap())
             .unwrap();
         cx.quit();
         rx.recv_timeout(std::time::Duration::from_secs(5))

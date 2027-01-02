@@ -22,13 +22,12 @@ pub struct Backend {
 impl Global for Backend {}
 
 impl Backend {
-    pub fn install(paths: Paths, secrets: Arc<dyn SecretStore>, cx: &mut App) -> Arc<Core> {
+    pub fn install(paths: Paths, secrets: Arc<dyn SecretStore>, cx: &mut App) {
         let core = Arc::new(Core::open(paths, secrets));
         cx.set_global(Backend {
-            core: core.clone(),
+            core,
             runtime: Runtime::new().expect("start the Tokio runtime"),
         });
-        core
     }
 
     pub fn core(cx: &App) -> &Arc<Core> {

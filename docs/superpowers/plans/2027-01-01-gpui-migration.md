@@ -239,7 +239,7 @@ pub fn tokens(cx: &App) -> Tokens;
 pub fn apply(appearance: &Appearance, cx: &mut App);
 // Dialogs: the kit's `window.open_dialog` (focus trap, Escape, backdrop, focus returns)
 // testing.rs (cfg(test)) — real Core on temporary folders with the six samples
-pub struct TestApp { pub core: Arc<Core>, /* window, TempDir */ }   // app.update(cx, |window, cx| …)
+pub struct TestApp { /* window, TempDir */ }   // app.update(cx, |window, cx| …); the core is Backend::core(cx)
 pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 ```
 

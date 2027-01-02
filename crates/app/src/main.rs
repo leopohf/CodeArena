@@ -15,21 +15,21 @@ mod theme;
 use std::sync::Arc;
 
 use codearena_core::ai::secrets::{KeyringStore, SecretStore};
-use codearena_core::{Core, Paths};
+use codearena_core::Paths;
 use gpui_kit::*;
 
 use crate::backend::{system_paths, Backend};
 use crate::root::Root;
 
 /// Everything the window needs before it opens.
-fn setup(paths: Paths, secrets: Arc<dyn SecretStore>, cx: &mut App) -> Arc<Core> {
+fn setup(paths: Paths, secrets: Arc<dyn SecretStore>, cx: &mut App) {
     gpui_kit::init(cx);
     gpui_kit::component::set_locale("es");
     if let Err(e) = assets::load_fonts(cx) {
         eprintln!("Could not load the fonts: {e}");
     }
-    let core = Backend::install(paths, secrets, cx);
-    theme::apply(&core.config().appearance, cx);
+    Backend::install(paths, secrets, cx);
+    theme::apply(&Backend::core(cx).config().appearance, cx);
     shortcuts::init(cx);
     // ⌘Q, closing the window and the system quitting all end here.
     cx.on_app_quit(|cx| {
@@ -37,7 +37,6 @@ fn setup(paths: Paths, secrets: Arc<dyn SecretStore>, cx: &mut App) -> Arc<Core>
         async {}
     })
     .detach();
-    core
 }
 
 fn main() {

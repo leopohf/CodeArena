@@ -1,18 +1,17 @@
 //! Opens the real interface in a headless window, on a real `Core` with
-//! temporary folders.
+//! temporary folders (`Backend::core(cx)`).
 
 use std::path::Path;
 use std::sync::Arc;
 
 use codearena_core::ai::secrets::MemoryStore;
-use codearena_core::{Core, Paths};
+use codearena_core::Paths;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{px, size, AnyWindowHandle, App, AppContext as _, TestAppContext, Window};
 
 use crate::root::Root;
 
 pub struct TestApp {
-    pub core: Arc<Core>,
     window: AnyWindowHandle,
     _folders: tempfile::TempDir,
 }
@@ -30,13 +29,12 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp {
         samples: bundled.join("samples"),
         scripts: bundled.join("scripts"),
     };
-    let core = cx.update(|cx| crate::setup(paths, Arc::new(MemoryStore::default()), cx));
+    cx.update(|cx| crate::setup(paths, Arc::new(MemoryStore::default()), cx));
     let window = cx.open_window(size(px(1280.), px(800.)), |window, cx| {
         let root = cx.new(|cx| Root::new(window, cx));
         gpui_kit::base::Root::new(root, window, cx)
     });
     let app = TestApp {
-        core,
         window: window.into(),
         _folders: folders,
     };
