@@ -19,69 +19,67 @@ jobs:
         include:
           - name: macOS Apple silicon
             os: macos-latest
-            args: --target aarch64-apple-darwin
-            rust-targets: aarch64-apple-darwin
+            target: aarch64-apple-darwin
+            formats: app,dmg
           - name: macOS Intel
             os: macos-latest
-            args: --target x86_64-apple-darwin
-            rust-targets: x86_64-apple-darwin
+            target: x86_64-apple-darwin
+            formats: app,dmg
           - name: Windows
             os: windows-latest
-            args: ''
-            rust-targets: ''
+            target: x86_64-pc-windows-msvc
+            formats: nsis,wix
           - name: Linux
             os: ubuntu-22.04
-            args: ''
-            rust-targets: ''
+            target: x86_64-unknown-linux-gnu
+            formats: deb,appimage
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Linux packages for Tauri
+      - name: Linux packages for GPUI
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
+          sudo apt-get install -y libdbus-1-dev libfontconfig-dev libwayland-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.rust-targets }}
+          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: .
 
-      - run: npm ci
+      - run: cargo install cargo-packager --version 0.11.8 --locked
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Signing (not yet): APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD,
-          # APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID.
-        with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: CodeArena ${{ github.ref_name }}
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+      # cargo-packager saves this file, from the same address, without execute
+      # permission for everyone, and appimagetool rejects that.
+      - name: Starter of the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          tools=~/.cache/.cargo-packager/AppImage
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/AppRun-x86_64" \
+            https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$tools/AppRun-x86_64"
 
-      # A manual run has no tag, so tauri-action uploads nothing: keep the
-      # installers as workflow artifacts to download and try.
+      - run: cargo build --release -p codearena-app --target ${{ matrix.target }}
+
+      - run: cargo packager --release -p codearena-app --target ${{ matrix.target }} --formats ${{ matrix.formats }}
+
+      # Installers to try, also from a manual run.
       - uses: actions/upload-artifact@v4
         with:
           name: CodeArena-${{ matrix.name }}
           path: |
-            target/**/release/bundle/dmg/*.dmg
-            target/**/release/bundle/msi/*.msi
-            target/**/release/bundle/nsis/*.exe
-            target/**/release/bundle/deb/*.deb
-            target/**/release/bundle/appimage/*.AppImage
-          if-no-files-found: warn
+            target/release/bundle/*.dmg
+            target/release/bundle/*.msi
+            target/release/bundle/*.exe
+            target/release/bundle/*.deb
+            target/release/bundle/*.AppImage
+          if-no-files-found: error
 
       - name: Sizes
         shell: bash
@@ -89,10 +87,25 @@ jobs:
           {
             echo "### ${{ matrix.name }}"
             echo '```'
-            find target -path '*/release/bundle/*' -type f \
+            find target/release/bundle -maxdepth 1 -type f \
               \( -name '*.dmg' -o -name '*.msi' -o -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' \) \
               -exec ls -lh {} \; | awk '{print $5, $9}'
-            find target -maxdepth 3 -path '*/release/*' -type f \
-              \( -name 'codearena' -o -name 'codearena.exe' \) -exec ls -lh {} \; | awk '{print "binary", $5, $9}'
+            find target/${{ matrix.target }}/release -maxdepth 1 -type f \
+              \( -name 'codearena-preview' -o -name 'codearena-preview.exe' \) -exec ls -lh {} \; |
+              awk '{print "binary", $5, $9}'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Draft release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "CodeArena $GITHUB_REF_NAME" installers/*
+        env:
+          GH_TOKEN: ${{ github.token }}

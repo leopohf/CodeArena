@@ -64,6 +64,8 @@ fn main() {
             cx.on_window_closed(|cx, _| cx.quit()).detach();
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(800.)), cx)),
+                // Groups the windows under the app's entry on Linux.
+                app_id: Some(backend::IDENTIFIER.into()),
                 window_min_size: Some(size(px(900.), px(600.))),
                 titlebar: Some(TitlebarOptions {
                     title: Some("CodeArena".into()),

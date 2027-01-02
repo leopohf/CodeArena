@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "exercises": {
+    "suma": [
+      {
+        "number": 1,
+        "date": "2026-11-21T10:00:00Z",
+        "mode": "submit",
+        "language": "java",
+        "outcome": "completed",
+        "cases": [{ "number": 1, "status": "passed" }],
+        "passed": 4,
+        "total": 4,
+        "score": 100,
+        "durationMs": 80,
+        "note": null,
+        "code": "class Solution {}",
+        "timeUsedSec": null,
+        "timeLimitSec": null
+      }
+    ]
+  }
+}

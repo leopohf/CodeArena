@@ -38,7 +38,7 @@ A screen is **done** when its PR is merged, its Playwright scenarios have Rust t
 | Settings: environment | 10 | 8, 9 | `feat/gpui-environment` | done | #40 |
 | Exercise | 11–13 | 1, 5, 9 | `feat/gpui-exercise` | done | #41 |
 | Generate cases (dialog) | 14 | 8, 13 | `feat/gpui-cases-dialog` | done | #42 |
-| Generate exercise | 15 | 8, 14 | `feat/gpui-generate-exercise` | ready for review | — |
+| Generate exercise | 15 | 8, 14 | `feat/gpui-generate-exercise` | done | #43 |
 
 Tasks 6, 7, 8 and 9 do not depend on each other: any order works.
 
@@ -46,7 +46,7 @@ Tasks 6, 7, 8 and 9 do not depend on each other: any order works.
 |---|---|---|---|---|
 | Phase 0: remaining risks | 1–2 | `spike/gpui`, `spike/gpui-platforms` (never merged) | done | — |
 | Phase 1: shared backend | 3–4 | `refactor/core-crate` | done | #34 |
-| Phase 3: switch and remove Tauri | 16–18 | `feat/gpui-release`, `chore/remove-tauri` | pending | — |
+| Phase 3: switch and remove Tauri | 16–18 | `feat/gpui-release`, `chore/remove-tauri` | in progress | — |
 
 ### Measurements
 
@@ -61,7 +61,7 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | GPUI after Task 8 (not packaged) | 17.0 MB | 46–48 MB | — | 0.57–0.64 s; 2.04 s the first time after a build |
 | GPUI after Task 9 (not packaged) | 18.2 MB | — | 47 MB (65 MB after printing 50 MB of text) | — |
 | GPUI after Task 13 (not packaged) | 20.9 MB | — | 47–48 MB, also after running Java; 45 MB before opening the terminal | — |
-| GPUI final | — | — | — | — |
+| GPUI packaged (`.app` of 22 MB) | 21 MB | 47–50 MB | — | — |
 
 ### Decision and deviation log
 
@@ -111,6 +111,11 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | 2027-01-02 | 14–15 | Builds with the `driver` feature keep the AI keys in memory, so the scripted window can open any screen without reaching the keychain |
 | 2027-01-02 | 15 | The kit's text areas write a tab when Tab is pressed. Ours go on to the next control, as in the web version |
 | 2027-01-02 | 14–15 | Accepted differences: the number of cases has no arrows; a description over 1000 characters turns the counter red and disables "Generar" instead of being cut; an exercise without cases keeps the small "Generar casos con IA" button |
+| 2027-01-02 | 16 | The executable keeps the name `codearena-preview` until Task 17: two binaries of the workspace cannot both be `codearena`. Students see "CodeArena" |
+| 2027-01-02 | 16 | Only a packaged app uses the real folders (`app.codearena.desktop`). Started from the source tree it keeps its own, now and after Tauri is gone |
+| 2027-01-02 | 16 | Tauri joins `dirs::config_dir()` and `dirs::data_dir()` with the identifier, as the GPUI app does, so the folders are the same on the three systems (read in its source) |
+| 2027-01-02 | 16 | Installers built in run 53324428182: `.dmg` 8.6 MB (Apple silicon) and 9.2 MB (Intel), Windows 7.4 MB (`-setup.exe`) and 9.3 MB (`.msi`), `.deb` 13.3 MB, AppImage 14.6 MB. Only the Intel `.dmg` has been started. The Linux binary is 32.6 MB, over the limit that only macOS enforces |
+| 2027-01-02 | 16 | The packaged app opened the user's real folders, after a verified backup: exercises, best score and theme are right and no file changed. The history, the solutions and the AI key are for the user to check |
 
 ## Global Constraints
 
@@ -425,11 +430,11 @@ Starts when every row of the screen table is **done**.
 
 **Files:** `crates/app/Cargo.toml` (`[package.metadata.packager]`), `crates/app/src/main.rs`, `.github/workflows/release.yml`, `docs/release.md`
 
-- [ ] **Step 1: Write the failing test** `data_written_by_the_tauri_app_opens`: a fixture with `config.json`, `progress.json` and the attempts written by today's app → the same settings, submissions and attempts
-- [ ] **Step 2: Same identity.** Binary `codearena`, product `CodeArena`, identifier `app.codearena.desktop`, same icons and minimum macOS 11 (raise it only if GPUI needs it, and log it). Check that `dirs` gives the same folders as Tauri on the three platforms
-- [ ] **Step 3: Package** with `cargo-packager`: `.app` and `.dmg`, an installer for Windows, `.deb` and AppImage for Linux, with `samples/` and `scripts/` as resources
+- [x] **Step 1: Write the failing test** `data_written_by_the_tauri_app_opens`: a fixture with `config.json`, `progress.json` and the attempts written by today's app → the same settings, submissions and attempts
+- [x] **Step 2: Same identity.** Binary `codearena`, product `CodeArena`, identifier `app.codearena.desktop`, same icons and minimum macOS 11 (raise it only if GPUI needs it, and log it). Check that `dirs` gives the same folders as Tauri on the three platforms
+- [x] **Step 3: Package** with `cargo-packager`: `.app` and `.dmg`, an installer for Windows, `.deb` and AppImage for Linux, with `samples/` and `scripts/` as resources
 - [ ] **Step 4: Update test on macOS.** Back up the user's real config and data folders first, **with their permission**. Open the packaged GPUI app over them: settings, history, solutions and the AI key status are right. macOS may ask once for access to the key, because the app is a different program
-- [ ] **Step 5: Measure** and fill in "GPUI final" and `docs/performance.md`
+- [x] **Step 5: Measure** and fill in "GPUI final" and `docs/performance.md`
 - [ ] **Step 6: The user uses it** for real for as long as they want. **Stop here until they say that Tauri can go**
 - [ ] **Step 7: Commit** `feat: package the GPUI app as CodeArena` and open the PR
 

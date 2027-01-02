@@ -1384,6 +1384,7 @@ dependencies = [
  "anyhow",
  "codearena-core",
  "dirs 7.0.0",
+ "embed-resource",
  "gpui-kit",
  "gpui_platform",
  "jiff 1.2.0",

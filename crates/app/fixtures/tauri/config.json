@@ -1,0 +1,12 @@
+{
+  "exercisesFolder": "/home/ana/Documents/CodeArena",
+  "language": "typescript",
+  "name": "Ana",
+  "appearance": { "theme": "light", "monoFont": "jetbrains", "fontSize": 15 },
+  "ai": {
+    "provider": "openai",
+    "model": "llama3.1:8b",
+    "baseUrl": "http://localhost:11434/v1",
+    "temperature": 0.2
+  }
+}

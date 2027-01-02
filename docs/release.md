@@ -6,9 +6,7 @@ signing is wanted.
 
 ## Cutting a release
 
-1. Bump the version in the three places that carry it:
-   `src-tauri/tauri.conf.json` (`version`), `src-tauri/Cargo.toml`
-   (`[package] version`) and `package.json` (`version`).
+1. Bump `version` in `crates/app/Cargo.toml`.
 2. Commit, then tag and push the tag:
    ```sh
    git tag v0.2.0
@@ -16,13 +14,26 @@ signing is wanted.
    ```
 3. `.github/workflows/release.yml` builds on macOS (Apple silicon and Intel),
    Windows and Linux and attaches the installers to a **draft** GitHub release:
-   `.dmg` (and `.app` in a `.tar.gz`), `.msi` and `-setup.exe`, `.deb` and
-   `.AppImage`. Each job's summary lists the installer and binary sizes.
+   `.dmg`, `.msi` and `-setup.exe`, `.deb` and `.AppImage`. Each job's summary
+   lists the installer and binary sizes.
 4. Check the draft (download one installer per platform and start it), write
    the notes, publish.
 
 The workflow can also be started by hand (Actions › Release › Run workflow) to
-test packaging without a tag; it then creates a draft named after the branch.
+test packaging without a tag: the installers are kept as artifacts of the run.
+
+## Packaging on your machine
+
+```sh
+cargo install cargo-packager --version 0.11.8 --locked
+cargo build --release -p codearena-app
+cargo packager --release -p codearena-app --formats app
+```
+
+The result is in `target/release/bundle`. A packaged app uses the real settings
+and history; `cargo run -p codearena-app` keeps its own, in
+`app.codearena.desktop.preview`, so it never touches them. To try a package
+without touching them either, start the executable inside it with another `HOME`.
 
 ## Unsigned builds: what students see
 
@@ -37,29 +48,17 @@ test packaging without a tag; it then creates a draft named after the branch.
 
 ## Adding signing later
 
-### macOS (Developer ID + notarisation)
+`cargo-packager` signs while it packages:
 
-Repository secrets read by `tauri-action`:
+- **macOS** (Developer ID + notarisation): `signing-identity` in
+  `[package.metadata.packager.macos]` of `crates/app/Cargo.toml`, and the
+  certificate and the Apple credentials as repository secrets passed to the
+  packaging step as environment variables.
+- **Windows** (Authenticode): `certificate-thumbprint`, `digest-algorithm` and
+  `timestamp-url` in `[package.metadata.packager.windows]`, or `sign-command`
+  for Azure Trusted Signing.
 
-| Secret | Value |
-|---|---|
-| `APPLE_CERTIFICATE` | The Developer ID Application certificate exported as `.p12`, base64-encoded |
-| `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12` |
-| `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Name (TEAMID)` |
-| `APPLE_ID` | Apple ID used for notarisation |
-| `APPLE_PASSWORD` | An app-specific password for that Apple ID |
-| `APPLE_TEAM_ID` | The 10-character team id |
-
-Then pass them as `env:` to the `tauri-action` step (the comment there lists
-them) and set `bundle.macOS.signingIdentity` in `src-tauri/tauri.conf.json`
-(currently `null`), or leave it `null` and rely on `APPLE_SIGNING_IDENTITY`.
-
-### Windows (Authenticode)
-
-Either a certificate in the runner's store (`bundle.windows.certificateThumbprint`,
-`digestAlgorithm`, `timestampUrl` in `tauri.conf.json`, currently empty) or
-Azure Trusted Signing through `bundle.windows.signCommand`. Both are described
-in the Tauri 2 guide "Windows Code Signing".
+The names of the variables are in the documentation of `cargo-packager`.
 
 ### Changing the identifier
 
