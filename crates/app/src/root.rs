@@ -1,24 +1,45 @@
 //! What the window shows: the sidebar and one screen.
 
+use std::path::PathBuf;
+
+use codearena_core::config::Config;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
+use crate::backend::Backend;
+use crate::components::button::button;
 use crate::components::sidebar::{Section, Sidebar};
 use crate::components::unavailable::unavailable;
+use crate::logic::environment::banner_message;
+use crate::screens::exercise_list::{ExerciseList, ListEvent};
 use crate::screens::settings;
 use crate::shortcuts::OpenSettings;
 use crate::theme::{self, tokens};
 
-// The exercise and generation views arrive with their screens.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum View {
     List,
     Progress,
+    Exercise {
+        id: String,
+        // Read by the exercise screen (Task 12).
+        #[allow(dead_code)]
+        minutes: Option<u32>,
+    },
+    Generate,
 }
 
 pub struct Root {
     view: View,
+    list: Entity<ExerciseList>,
+    /// The exercises folder that `list` shows.
+    folder: PathBuf,
+    /// Missing-environment notice, if any.
+    banner: Option<String>,
+    banner_dismissed: bool,
     focus: FocusHandle,
+    environment_check: Task<()>,
+    _list_events: Subscription,
     _system_theme: Subscription,
 }
 
@@ -27,40 +48,161 @@ impl Root {
         // Shortcuts only reach the window while something in it has the focus.
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        // After the first paint: detection can take seconds (login shell).
+        cx.defer_in(window, |root, _, cx| root.check_environment(cx));
+        let (list, list_events) = Self::new_list(window, cx);
         Self {
             view: View::List,
+            list,
+            folder: Backend::core(cx).config().exercises_folder,
+            banner: None,
+            banner_dismissed: false,
             focus,
+            environment_check: Task::ready(()),
+            _list_events: list_events,
             _system_theme: cx.observe_window_appearance(window, |_, window, cx| {
                 theme::system_changed(window.appearance(), cx);
             }),
         }
     }
 
-    pub fn open(&mut self, view: View, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn open(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        // A new list each time it is shown: it reads the scores again.
+        if view == View::List && self.view != View::List {
+            self.show_new_list(window, cx);
+        }
+        // The control that had the focus may be gone with its screen.
+        if section(&self.view).is_none() || section(&view).is_none() {
+            self.focus.focus(window, cx);
+        }
         self.view = view;
         cx.notify();
     }
 
-    pub fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn show_new_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        (self.list, self._list_events) = Self::new_list(window, cx);
+        self.show_banner(cx);
+        cx.notify();
+    }
+
+    fn new_list(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<ExerciseList>, Subscription) {
+        let list = cx.new(|cx| ExerciseList::new(window, cx));
+        let events = cx.subscribe_in(&list, window, |root, _, event, window, cx| match event {
+            ListEvent::Open { id, minutes } => {
+                let (id, minutes) = (id.clone(), *minutes);
+                root.open(View::Exercise { id, minutes }, window, cx);
+            }
+            ListEvent::Generate => root.open(View::Generate, window, cx),
+            ListEvent::ConfigureEnvironment => {
+                root.open_settings(settings::Section::Environment, window, cx);
+            }
+            ListEvent::DismissBanner => {
+                root.banner_dismissed = true;
+                root.show_banner(cx);
+            }
+        });
+        (list, events)
+    }
+
+    fn check_environment(&mut self, cx: &mut Context<Self>) {
+        let status = Backend::call(cx, |core| async move { core.environment_status().await });
+        self.environment_check = cx.spawn(async move |root, cx| {
+            // If the check itself fails, running a solution will say why.
+            let Ok(status) = status.await else { return };
+            _ = root.update(cx, |root, cx| {
+                root.banner = banner_message(&status);
+                root.show_banner(cx);
+            });
+        });
+    }
+
+    fn show_banner(&self, cx: &mut Context<Self>) {
+        let banner = self.banner.clone().filter(|_| !self.banner_dismissed);
+        self.list.update(cx, |list, cx| list.set_banner(banner, cx));
+    }
+
+    pub fn open_settings(
+        &mut self,
+        section: settings::Section,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if window.has_active_dialog(cx) {
             return;
         }
+        let root = cx.weak_entity();
+        let closed = root.clone();
         settings::open(
-            settings::Section::General,
-            |_, _, _| {},
-            |_, _| {},
+            section,
+            move |config, window, cx| {
+                _ = root.update(cx, |root, cx| root.config_changed(config, window, cx));
+            },
+            move |_, cx| {
+                _ = closed.update(cx, |root, cx| root.check_environment(cx));
+            },
             window,
             cx,
         );
+    }
+
+    fn config_changed(&mut self, config: Config, window: &mut Window, cx: &mut Context<Self>) {
+        if config.exercises_folder != self.folder {
+            self.folder = config.exercises_folder;
+            self.show_new_list(window, cx);
+        }
+    }
+
+    /// Stands in for a screen without sidebar that is not migrated yet.
+    fn pending(&self, title: String, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .p(px(48.))
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(px(20.))
+            .child(unavailable(title, cx))
+            .child(
+                button("back", "Volver a Ejercicios", cx)
+                    .min_h(px(40.))
+                    .px(px(14.))
+                    .border_1()
+                    .border_color(tokens(cx).border_strong)
+                    .on_click(cx.listener(|root, _, window, cx| {
+                        root.open(View::List, window, cx);
+                    }))
+                    .child("Volver a Ejercicios"),
+            )
+    }
+}
+
+/// The entry of the sidebar for `view`; the other views do not show it.
+fn section(view: &View) -> Option<Section> {
+    match view {
+        View::List => Some(Section::List),
+        View::Progress => Some(Section::Progress),
+        View::Exercise { .. } | View::Generate => None,
     }
 }
 
 impl Render for Root {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
-        let (section, title) = match self.view {
-            View::List => (Section::List, "Ejercicios"),
-            View::Progress => (Section::Progress, "Mi progreso"),
+        let screen = match &self.view {
+            View::List => self.list.clone().into_any_element(),
+            View::Progress => div()
+                .p(px(48.))
+                .child(unavailable("Mi progreso", cx))
+                .into_any_element(),
+            View::Exercise { id, .. } => {
+                let title = self.list.read(cx).title(id).unwrap_or(id).to_string();
+                self.pending(title, cx).into_any_element()
+            }
+            View::Generate => self
+                .pending("Nuevo ejercicio con IA".into(), cx)
+                .into_any_element(),
         };
         let root = cx.entity();
         let settings = root.clone();
@@ -68,33 +210,39 @@ impl Render for Root {
             .id("codearena")
             .track_focus(&self.focus)
             .on_action(cx.listener(|root, _: &OpenSettings, window, cx| {
-                root.open_settings(window, cx);
+                // As today: settings open from the exercise only by its buttons.
+                if !matches!(root.view, View::Exercise { .. }) {
+                    root.open_settings(settings::Section::General, window, cx);
+                }
             }))
             .flex()
             .size_full()
             .bg(t.bg)
             .text_color(t.text)
-            .child(Sidebar::new(
-                section,
-                move |section, window, cx| {
-                    let view = match section {
-                        Section::List => View::List,
-                        Section::Progress => View::Progress,
-                    };
-                    root.update(cx, |root, cx| root.open(view, window, cx));
-                },
-                move |(), window, cx| {
-                    settings.update(cx, |root, cx| root.open_settings(window, cx));
-                },
-            ))
+            .children(section(&self.view).map(|section| {
+                Sidebar::new(
+                    section,
+                    move |section, window, cx| {
+                        let view = match section {
+                            Section::List => View::List,
+                            Section::Progress => View::Progress,
+                        };
+                        root.update(cx, |root, cx| root.open(view, window, cx));
+                    },
+                    move |(), window, cx| {
+                        settings.update(cx, |root, cx| {
+                            root.open_settings(settings::Section::General, window, cx)
+                        });
+                    },
+                )
+            }))
             .child(
                 div()
                     .id("main")
                     .role(Role::Main)
                     .flex_1()
                     .min_w_0()
-                    .p(px(48.))
-                    .child(unavailable(title, cx)),
+                    .child(screen),
             )
     }
 }
@@ -104,7 +252,7 @@ mod tests {
     use crate::shortcuts::SETTINGS;
     use crate::testing::open_app;
     use gpui_kit::component::WindowExt as _;
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::TestAppContext;
 
     #[gpui_kit::test]
@@ -183,8 +331,12 @@ mod tests {
     fn every_control_has_a_name(cx: &mut TestAppContext) {
         let app = open_app(cx);
         app.update(cx, |window, _| {
-            for label in ["Ejercicios", "Mi progreso", "Ajustes"] {
-                window.find_by_label(label);
+            for (id, label) in [
+                ("nav-list", "Ejercicios"),
+                ("nav-progress", "Mi progreso"),
+                ("nav-settings", "Ajustes"),
+            ] {
+                assert_eq!(window.find(id).label(), Some(label));
             }
         });
     }

@@ -292,7 +292,7 @@ fn the_theme_works_with_the_keyboard(cx: &mut TestAppContext) {
 fn a_failed_appearance_save_is_reverted(cx: &mut TestAppContext) {
     let app = open_section(cx, "settings-appearance");
     let dark = app.update(cx, |_, cx| tokens(cx).bg);
-    let folder = app.folder("config");
+    let folder = app.home().join("config");
     std::fs::remove_dir_all(&folder).unwrap();
     std::fs::write(&folder, "a file where the folder should be").unwrap();
 
