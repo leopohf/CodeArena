@@ -19,6 +19,7 @@ path = "src/main.rs"
 driver = ["gpui-kit/driver-in-release"]
 
 [dependencies]
+alacritty_terminal = "0.26"
 codearena-core = { path = "../core" }
 anyhow = "1"
 dirs = "7"
@@ -26,7 +27,7 @@ jiff = "1"
 gpui-kit = "1.2"
 # The Metal shaders are compiled at launch: building them ahead needs full Xcode.
 gpui_platform = { version = "0.3", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
-tokio = { version = "1", features = ["rt-multi-thread"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 
 [dev-dependencies]
 codearena-core = { path = "../core", features = ["test-support"] }

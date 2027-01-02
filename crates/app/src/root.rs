@@ -9,6 +9,7 @@ use gpui_kit::*;
 use crate::backend::Backend;
 use crate::components::button::button;
 use crate::components::sidebar::{Section, Sidebar};
+use crate::components::terminal::{Target, TerminalView};
 use crate::components::unavailable::unavailable;
 use crate::logic::environment::banner_message;
 use crate::screens::exercise_list::{ExerciseList, ListEvent};
@@ -40,6 +41,8 @@ pub struct Root {
     banner_dismissed: bool,
     /// Only while it is on screen: opening it again reads the history again.
     progress: Option<Entity<ProgressScreen>>,
+    /// The shell of the open exercise, until its screen arrives (Task 11).
+    terminal: Option<Entity<TerminalView>>,
     focus: FocusHandle,
     environment_check: Task<()>,
     _list_events: Subscription,
@@ -61,6 +64,7 @@ impl Root {
             banner: None,
             banner_dismissed: false,
             progress: None,
+            terminal: None,
             focus,
             environment_check: Task::ready(()),
             _list_events: list_events,
@@ -84,6 +88,13 @@ impl Root {
                 .take()
                 .unwrap_or_else(|| Self::new_progress(window, cx))
         });
+        self.terminal = match &view {
+            View::Exercise { id, .. } => {
+                let target = Target::Exercise(id.clone());
+                Some(cx.new(|cx| TerminalView::new(target, |_, _, _| {}, window, cx)))
+            }
+            _ => None,
+        };
         self.view = view;
         cx.notify();
     }
@@ -216,7 +227,13 @@ impl Render for Root {
                 .into_any_element(),
             View::Exercise { id, .. } => {
                 let title = self.list.read(cx).title(id).unwrap_or(id).to_string();
-                self.pending(title, cx).into_any_element()
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(self.pending(title, cx))
+                    .child(div().flex_1().min_h_0().children(self.terminal.clone()))
+                    .into_any_element()
             }
             View::Generate => self
                 .pending("Nuevo ejercicio con IA".into(), cx)
@@ -384,7 +401,8 @@ mod tests {
             let row = window.find_all("open")[0].bounds().center();
             window.drag(row, row, cx);
         });
-        app.update(cx, |window, cx| assert!(window.has_active_dialog(cx)));
+        app.update(cx, |window, cx| window.click("start-confirm", cx));
+        app.wait_for(cx, |window, _| window.try_find("terminal").is_some());
     }
 
     #[cfg(unix)]

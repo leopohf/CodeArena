@@ -31,10 +31,10 @@ A screen is **done** when its PR is merged, its Playwright scenarios have Rust t
 | Screen | Task | Depends on | Branch | Status | PR |
 |---|---|---|---|---|---|
 | Shell: window, sidebar, navigation | 5 | 4 | `feat/gpui-shell` | done | #35 |
-| Exercise list and start dialog | 6 | 5 | `feat/gpui-exercise-list` | in review | — |
-| Progress | 7 | 5 | `feat/gpui-progress` | in review | — |
-| Settings: general, appearance, AI | 8 | 5 | `feat/gpui-settings` | in review | — |
-| Terminal (component) | 9 | 1, 5 | `feat/gpui-terminal` | pending | — |
+| Exercise list and start dialog | 6 | 5 | `feat/gpui-exercise-list` | done | #37 |
+| Progress | 7 | 5 | `feat/gpui-progress` | done | #38 |
+| Settings: general, appearance, AI | 8 | 5 | `feat/gpui-settings` | done | #36 |
+| Terminal (component) | 9 | 1, 5 | `feat/gpui-terminal` | in review | — |
 | Settings: environment | 10 | 8, 9 | `feat/gpui-environment` | pending | — |
 | Exercise | 11–13 | 1, 5, 9 | `feat/gpui-exercise` | pending | — |
 | Generate cases (dialog) | 14 | 8, 13 | `feat/gpui-cases-dialog` | pending | — |
@@ -59,6 +59,7 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | GPUI spike (not packaged, no backend) | 15.5 MB | — | 43–50 MB | 0.44–0.48 s to first frame; 1.29 s the first time |
 | GPUI spike with the backend linked | 18.2 MB | — | 44–49 MB (without the backend) | — |
 | GPUI after Task 8 (not packaged) | 17.0 MB | 46–48 MB | — | 0.57–0.64 s; 2.04 s the first time after a build |
+| GPUI after Task 9 (not packaged) | 18.2 MB | — | 47 MB (65 MB after printing 50 MB of text) | — |
 | GPUI after Task 13 | — | — | — | — |
 | GPUI final | — | — | — | — |
 
@@ -95,6 +96,10 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | 2027-01-02 | 6 | Tests configure tools that do not exist. Task 11 needs real ones to run solutions |
 | 2027-01-02 | 8 | Opening "IA" in the real app asks the keychain for the keys, even with a temporary `HOME` |
 | 2027-01-02 | 10 | Block closing the settings with the dialog's `.on_cancel(…)`. `STATE_LABEL` of `environment.ts` is still to port |
+| 2027-01-02 | 9 | Output is interpreted on the thread that brings it. While it prints 50 MB (2.7 s) the window answers in 4 ms at most |
+| 2027-01-02 | 9 | Tab, Shift+Tab, Escape and Enter are unbound while the terminal has the focus (`KEY_CONTEXT`), or the window would take them |
+| 2027-01-02 | 9 | Accepted difference: the cursor does not blink. `keeps the shell and the editor across tabs` belongs to Task 13. The tests need `/bin/sh`, so they do not run on Windows |
+| 2027-01-02 | — | Pull requests with visible changes show before (Tauri) and after (GPUI) screenshots. They are only a reference for the review: no image is kept in the repository |
 
 ## Global Constraints
 
@@ -299,7 +304,7 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp;
 
 ### Task 9: Terminal
 
-**Files:** Create `components/terminal/{mod,grid,input,selection}.rs`, `logic/terminal_theme.rs`. Start from the spike's `terminal.rs`
+**Files:** Create `components/terminal/{mod,grid,keys,shell}.rs`, `logic/terminal_theme.rs`. Start from the spike's `terminal.rs`
 **Source:** `Terminal.svelte`; `lib/terminal-theme.ts`
 **Scenarios:** the 7 in `e2e/terminal.spec.ts`
 
@@ -309,12 +314,11 @@ pub enum Target { Exercise(String), Script { script: Script, tool: scripts::Targ
 impl TerminalView {
     pub fn new(target: Target, on_exit: impl Fn(Option<u32>, &mut Window, &mut App) + 'static,
                window: &mut Window, cx: &mut Context<Self>) -> Self;
-    pub fn is_running(&self) -> bool;
 }
 ```
 
-- [ ] Steps A–F. Shells come from `Core`, not from `alacritty_terminal::tty`. 5,000 lines of history; fonts with Nerd Font fallbacks, as today
-- [ ] Extra tests:
+- [x] Steps A–F. Shells come from `Core`, not from `alacritty_terminal::tty`. 5,000 lines of history; fonts with Nerd Font fallbacks, as today
+- [x] Extra tests:
 ```rust
 fn composed_text_reaches_the_shell_once()              // "á" from the input handler
 fn dropping_the_view_while_starting_kills_the_shell()
@@ -323,8 +327,8 @@ fn selecting_copies_the_text()
 fn a_paste_over_64_kib_arrives_whole()
 fn wide_characters_take_two_cells()
 ```
-- [ ] Until Task 11 it is reached only from tests and from a debug-only menu entry
-- [ ] With 50 MB of output, the UI thread is never blocked for more than 50 ms (the spike's `report_stalls`: 8 ms)
+- [x] Until Task 11 it is shown under the notice of the exercise view
+- [x] With 50 MB of output, the UI thread is never blocked for more than 50 ms (the spike's `report_stalls`: 8 ms)
 
 ### Task 10: Settings — environment
 
