@@ -29,6 +29,14 @@ pub fn banner_message(status: &EnvironmentStatus) -> Option<String> {
     (!problems.is_empty()).then(|| problems.join(" "))
 }
 
+pub fn state_label(state: ToolState) -> &'static str {
+    match state {
+        ToolState::Ok => "Listo",
+        ToolState::Outdated => "Versión antigua",
+        ToolState::Missing => "No encontrado",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

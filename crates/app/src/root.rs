@@ -387,11 +387,16 @@ mod tests {
         for id in [
             "nav-settings",
             "settings-appearance",
-            "settings-environment",
             "settings-ai",
+            "settings-environment",
         ] {
             app.update(cx, |window, cx| window.click(id, cx));
         }
+        app.wait_for(cx, |window, _| {
+            window.try_find("environment-install").is_some()
+        });
+        app.update(cx, |window, cx| window.click("environment-install", cx));
+        app.update(cx, |window, cx| window.press("escape", cx));
         app.update(cx, |window, cx| window.press("escape", cx));
         app.update(cx, |window, cx| window.click("nav-progress", cx));
         app.wait_for(cx, |window, _| window.try_find("export").is_some());

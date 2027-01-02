@@ -46,7 +46,8 @@ fn open(cx: &mut TestAppContext) -> TestApp {
     let app = app(cx);
     open_exercise(&app, cx);
     app.wait_for(cx, |window, _| {
-        window.try_find("shell").is_some() && focused(window)
+        // With its prompt: what is typed before it would mix with the output.
+        window.try_find("shell").is_some() && focused(window) && !screen(window).trim().is_empty()
     });
     app
 }
@@ -205,7 +206,8 @@ fn composed_text_reaches_the_shell_once(cx: &mut TestAppContext) {
         });
     })
     .unwrap();
-    app.wait_for(cx, |_, cx| view.read(cx).title.is_some());
+    // What is typed before the prompt would end up on the line of the output.
+    app.wait_for(cx, |_, cx| !view.read(cx).text().trim().is_empty());
     cx.update_window(handle, |_, window, cx| {
         view.update(cx, |view, cx| {
             view.replace_text_in_range(None, "echo [", window, cx);

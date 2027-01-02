@@ -36,8 +36,6 @@ pub const KEY_CONTEXT: &str = "Terminal";
 /// How long the size must stay the same before the shell hears about it.
 const RESIZE_DELAY: Duration = Duration::from_millis(50);
 
-// Scripts arrive with the environment settings (Task 10).
-#[allow(dead_code)]
 #[derive(Clone)]
 pub enum Target {
     Exercise(String),

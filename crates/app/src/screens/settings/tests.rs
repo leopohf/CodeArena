@@ -1,9 +1,10 @@
-//! The `settings` scenarios of `e2e/settings-progress.spec.ts`.
+//! The `settings` and `environment settings` scenarios of
+//! `e2e/settings-progress.spec.ts`.
 
 use std::cell::{Cell, RefCell};
 use std::io::{Read as _, Write as _};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::Duration;
@@ -11,15 +12,18 @@ use std::time::Duration;
 use codearena_core::ai::settings::{AiConfig, Provider};
 use codearena_core::config::appearance::MonoFont;
 use codearena_core::config::Config;
+use codearena_core::environment::scripts::Target;
 use gpui_kit::base::test_support::texts;
 use gpui_kit::component::{Theme, WindowExt as _};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+#[cfg(unix)]
+use gpui_kit::VisualTestContext;
 use gpui_kit::{point, px, App, MouseButton, Role, ScrollDelta, TestAppContext, Window};
 
 use super::{open, Section};
 use crate::backend::Backend;
 use crate::shortcuts::SETTINGS;
-use crate::testing::{open_app, TestApp};
+use crate::testing::{open_app, open_app_with, TestApp};
 use crate::theme::{tokens, CODE_FONT};
 
 const FAKE_KEY: &str = "fake-key-for-tests";
@@ -524,4 +528,230 @@ fn a_click_outside_closes_them(cx: &mut TestAppContext) {
         app.update(cx, |_, _| {});
         assert_eq!(calls.closed.get(), closed);
     }
+}
+
+/// Opens "Entorno" and waits for the first check.
+fn open_environment(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> TestApp {
+    let app = open_app_with(cx, prepare);
+    click(&app, cx, "nav-settings");
+    click(&app, cx, "settings-environment");
+    wait_until(&app, cx, "the tools are checked", |window, _| {
+        window.find("environment-check").disabled() != Some(true)
+    });
+    app
+}
+
+/// A program that runs `body`, in place of a tool or of a script.
+#[cfg(unix)]
+fn stand_in(file: PathBuf, body: &str) {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+fn terminal_text(window: &Window) -> String {
+    let terminal = window.try_find("terminal");
+    terminal
+        .and_then(|t| t.value().map(str::to_string))
+        .unwrap_or_default()
+}
+
+fn focused(window: &Window, id: &'static str) -> bool {
+    window.find(id).focused() == Some(true)
+}
+
+#[gpui_kit::test]
+fn escape_closes_only_the_confirmation(cx: &mut TestAppContext) {
+    let app = open_environment(cx, |_| {});
+    app.update(cx, |window, _| {
+        assert!(shows(window, "No encontrado"));
+        assert!(window.try_find("install-confirm").is_none());
+    });
+    click(&app, cx, "environment-install");
+    app.update(cx, |window, cx| {
+        let confirm = window.find("install-confirm");
+        assert_eq!(confirm.role(), Some(Role::AlertDialog));
+        assert_eq!(confirm.label(), Some("¿Instalar lo que falta?"));
+        let command = Backend::core(cx).install_command(Target::All);
+        assert!(command.contains("install."), "{command}");
+        assert!(shows(window, &command), "{command}");
+        assert!(focused(window, "install-cancel"));
+        // It opens below the fold and has to be seen.
+        assert!(window.find("install-cancel").visible());
+    });
+
+    press(&app, cx, "escape");
+    app.update(cx, |window, cx| {
+        assert!(window.try_find("install-confirm").is_none());
+        assert!(window.has_active_dialog(cx));
+        assert!(focused(window, "environment-install"));
+    });
+    press(&app, cx, "escape");
+    app.update(cx, |window, cx| assert!(!window.has_active_dialog(cx)));
+}
+
+#[cfg(unix)]
+#[gpui_kit::test]
+fn settings_cannot_close_while_a_script_runs(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestEventExt as _;
+    // Java is missing until the script, once answered, "installs" it.
+    let app = open_environment(cx, |home| {
+        stand_in(home.join("node"), "echo v24.1.0");
+        stand_in(
+            home.join("scripts/install.sh"),
+            "echo \"falta $1\"; read -r answer; mv listo jdk; exit 3",
+        );
+        stand_in(home.join("listo/bin/java"), "");
+        stand_in(home.join("listo/bin/javac"), "echo javac 21.0.2");
+    });
+    let handle = app.update(cx, |window, _| window.window_handle());
+    VisualTestContext::from_window(handle, cx).simulate_accessibility_activation();
+    click(&app, cx, "environment-install");
+    click(&app, cx, "install-run");
+    wait_until(&app, cx, "only Java is asked for", |window, _| {
+        terminal_text(window).contains("falta java") && focused(window, "terminal")
+    });
+
+    fn assert_blocked(app: &TestApp, cx: &mut TestAppContext) {
+        app.update(cx, |window, cx| {
+            assert!(window.has_active_dialog(cx));
+            assert!(window.try_find("install-confirm").is_none());
+            for id in [
+                "close",
+                "settings-general",
+                "settings-appearance",
+                "settings-ai",
+                "environment-check",
+                "environment-install",
+                "environment-terminal",
+            ] {
+                assert_eq!(window.find(id).disabled(), Some(true), "{id}");
+            }
+            assert_ne!(window.find("settings-environment").disabled(), Some(true));
+            assert!(terminal_text(window).contains("falta java"));
+        });
+    }
+    assert_blocked(&app, cx);
+    // In the terminal, Escape is for the program.
+    press(&app, cx, "escape");
+    assert_blocked(&app, cx);
+    for id in ["close", "settings-general"] {
+        click(&app, cx, id);
+        assert_blocked(&app, cx);
+    }
+    app.update(cx, |window, cx| {
+        let outside = point(px(5.), px(5.));
+        window.pointer_down(outside, MouseButton::Left, cx);
+        window.pointer_up(outside, MouseButton::Left, cx);
+    });
+    assert_blocked(&app, cx);
+    click(&app, cx, "settings-environment");
+    press(&app, cx, "escape");
+    assert_blocked(&app, cx);
+
+    // The wheel over the terminal does not move the settings.
+    let place = |window: &Window| window.find("terminal").bounds();
+    let before = app.update(cx, |window, _| place(window));
+    app.update(cx, |window, cx| {
+        let up = ScrollDelta::Pixels(point(px(0.), px(300.)));
+        window.scroll("terminal", up, cx);
+    });
+    app.update(cx, |window, _| assert_eq!(place(window), before));
+
+    click(&app, cx, "terminal");
+    press(&app, cx, "enter");
+    wait_until(&app, cx, "the tools are checked again", |window, _| {
+        window.find("close").disabled() != Some(true)
+            && window.try_find("environment-install").is_none()
+    });
+    app.update(cx, |window, cx| {
+        assert!(terminal_text(window).contains("[El proceso terminó con código 3]"));
+        assert!(!shows(window, "No encontrado"));
+        let down = ScrollDelta::Pixels(point(px(0.), px(-900.)));
+        window.scroll("environment-check", down, cx);
+    });
+    click(&app, cx, "environment-terminal-close");
+    app.update(cx, |window, _| {
+        assert!(window.try_find("terminal").is_none());
+    });
+    press(&app, cx, "escape");
+    app.update(cx, |window, cx| assert!(!window.has_active_dialog(cx)));
+}
+
+#[cfg(unix)]
+#[gpui_kit::test]
+fn chooses_and_clears_a_jdk(cx: &mut TestAppContext) {
+    let app = open_environment(cx, |home| {
+        stand_in(home.join("otro/bin/java"), "");
+        stand_in(home.join("otro/bin/javac"), "echo javac 21.0.2");
+    });
+    let jdk = app.home().join("otro");
+
+    click(&app, cx, "java-pick");
+    let no_jdk = app.home().to_path_buf();
+    cx.simulate_path_prompt_response(|options| {
+        assert!(options.directories && !options.files);
+        Some(vec![no_jdk])
+    });
+    wait_for_text(
+        &app,
+        cx,
+        "La carpeta elegida no contiene bin/javac: elige la carpeta raíz del JDK.",
+    );
+
+    click(&app, cx, "java-pick");
+    let chosen = jdk.clone();
+    cx.simulate_path_prompt_response(|_| Some(vec![chosen]));
+    wait_for_text(&app, cx, "Listo");
+    app.update(cx, |window, _| {
+        assert!(window.try_find("settings-error").is_none());
+        assert!(shows(window, "21"));
+        let javac = jdk.join("bin/javac").display().to_string();
+        assert!(shows(window, &javac), "{javac}");
+    });
+    assert_eq!(config(&app, cx).java_home, Some(jdk));
+
+    click(&app, cx, "java-clear");
+    wait_until(&app, cx, "nothing is left to clear", |window, _| {
+        window.try_find("java-clear").is_none()
+    });
+    assert_eq!(config(&app, cx).java_home, None);
+    assert!(config(&app, cx).node_path.is_some(), "only the JDK");
+}
+
+#[cfg(unix)]
+#[gpui_kit::test]
+fn a_running_script_ends_with_the_app(cx: &mut TestAppContext) {
+    let app = open_environment(cx, |home| {
+        stand_in(
+            home.join("scripts/check.sh"),
+            "echo \"comprobando $1 pid-$$-\"; exec sleep 60",
+        );
+    });
+    click(&app, cx, "environment-terminal");
+    let mut pid = None;
+    wait_until(&app, cx, "the script runs", |window, _| {
+        let text = terminal_text(window);
+        pid = text
+            .split_once("comprobando all pid-")
+            .and_then(|(_, rest)| Some(rest.split_once('-')?.0.to_string()));
+        pid.is_some()
+    });
+    let pid = pid.unwrap();
+    let alive = || {
+        let mut kill = std::process::Command::new("kill");
+        kill.args(["-0", &pid]).stderr(std::process::Stdio::null());
+        kill.status().unwrap().success()
+    };
+    assert!(alive());
+    cx.quit();
+    for _ in 0..500 {
+        if !alive() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the script is still running");
 }
