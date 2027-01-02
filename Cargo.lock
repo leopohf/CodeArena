@@ -1360,6 +1360,7 @@ dependencies = [
  "dirs 7.0.0",
  "gpui-kit",
  "gpui_platform",
+ "jiff 1.2.0",
  "tempfile",
  "tokio",
 ]

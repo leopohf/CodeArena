@@ -12,6 +12,7 @@ use crate::components::sidebar::{Section, Sidebar};
 use crate::components::unavailable::unavailable;
 use crate::logic::environment::banner_message;
 use crate::screens::exercise_list::{ExerciseList, ListEvent};
+use crate::screens::progress::ProgressScreen;
 use crate::screens::settings;
 use crate::shortcuts::OpenSettings;
 use crate::theme::{self, tokens};
@@ -37,6 +38,8 @@ pub struct Root {
     /// Missing-environment notice, if any.
     banner: Option<String>,
     banner_dismissed: bool,
+    /// Only while it is on screen: opening it again reads the history again.
+    progress: Option<Entity<ProgressScreen>>,
     focus: FocusHandle,
     environment_check: Task<()>,
     _list_events: Subscription,
@@ -57,6 +60,7 @@ impl Root {
             folder: Backend::core(cx).config().exercises_folder,
             banner: None,
             banner_dismissed: false,
+            progress: None,
             focus,
             environment_check: Task::ready(()),
             _list_events: list_events,
@@ -75,8 +79,22 @@ impl Root {
         if section(&self.view).is_none() || section(&view).is_none() {
             self.focus.focus(window, cx);
         }
+        self.progress = (view == View::Progress).then(|| {
+            self.progress
+                .take()
+                .unwrap_or_else(|| Self::new_progress(window, cx))
+        });
         self.view = view;
         cx.notify();
+    }
+
+    fn new_progress(window: &mut Window, cx: &mut Context<Self>) -> Entity<ProgressScreen> {
+        let root = cx.weak_entity();
+        let open = move |id, window: &mut Window, cx: &mut App| {
+            let view = View::Exercise { id, minutes: None };
+            _ = root.update(cx, |root, cx| root.open(view, window, cx));
+        };
+        cx.new(|cx| ProgressScreen::new(open, window, cx))
     }
 
     fn show_new_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -193,8 +211,8 @@ impl Render for Root {
         let screen = match &self.view {
             View::List => self.list.clone().into_any_element(),
             View::Progress => div()
-                .p(px(48.))
-                .child(unavailable("Mi progreso", cx))
+                .size_full()
+                .children(self.progress.clone())
                 .into_any_element(),
             View::Exercise { id, .. } => {
                 let title = self.list.read(cx).title(id).unwrap_or(id).to_string();
@@ -253,7 +271,7 @@ mod tests {
     use crate::testing::open_app;
     use gpui_kit::component::WindowExt as _;
     use gpui_kit::test::TestWindowExt as _;
-    use gpui_kit::TestAppContext;
+    use gpui_kit::{TestAppContext, VisualTestContext};
 
     #[gpui_kit::test]
     fn the_sidebar_marks_the_open_section(cx: &mut TestAppContext) {
@@ -339,6 +357,34 @@ mod tests {
                 assert_eq!(window.find(id).label(), Some(label));
             }
         });
+    }
+
+    /// Two elements with the same identity make GPUI panic (debug builds) or
+    /// drop one of them from what a screen reader reads.
+    #[gpui_kit::test]
+    fn every_screen_works_with_a_screen_reader(cx: &mut TestAppContext) {
+        let app = open_app(cx);
+        let handle = app.update(cx, |window, _| window.window_handle());
+        VisualTestContext::from_window(handle, cx).simulate_accessibility_activation();
+        app.wait_for(cx, |window, _| window.try_find("configure").is_some());
+        for id in [
+            "nav-settings",
+            "settings-appearance",
+            "settings-environment",
+            "settings-ai",
+        ] {
+            app.update(cx, |window, cx| window.click(id, cx));
+        }
+        app.update(cx, |window, cx| window.press("escape", cx));
+        app.update(cx, |window, cx| window.click("nav-progress", cx));
+        app.wait_for(cx, |window, _| window.try_find("export").is_some());
+        app.update(cx, |window, cx| window.click("nav-list", cx));
+        app.wait_for(cx, |window, _| !window.find_all("open").is_empty());
+        app.update(cx, |window, cx| {
+            let row = window.find_all("open")[0].bounds().center();
+            window.drag(row, row, cx);
+        });
+        app.update(cx, |window, cx| assert!(window.has_active_dialog(cx)));
     }
 
     #[cfg(unix)]

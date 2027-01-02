@@ -159,7 +159,7 @@ fn the_keyboard_shortcut_opens_them(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn saves_the_name(cx: &mut TestAppContext) {
+fn saves_the_name_and_the_progress_screen_shows_it(cx: &mut TestAppContext) {
     let app = open_as_ana(cx);
     let calls = open_with_callbacks(&app, cx);
     app.update(cx, |window, _| {
@@ -172,6 +172,13 @@ fn saves_the_name(cx: &mut TestAppContext) {
     assert_eq!(config(&app, cx).name.as_deref(), Some("Beatriz"));
     let changes = calls.changes.borrow();
     assert_eq!(changes.last().unwrap().name.as_deref(), Some("Beatriz"));
+    press(&app, cx, "escape");
+    click(&app, cx, "nav-progress");
+    app.wait_for(cx, |window, _| {
+        let all = window.elements();
+        all.iter()
+            .any(|e| e.label() == Some("Beatriz") || e.value() == Some("Beatriz"))
+    });
 }
 
 #[gpui_kit::test]

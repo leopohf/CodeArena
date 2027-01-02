@@ -10,6 +10,8 @@ use gpui_kit::*;
 use crate::shortcuts::SETTINGS_LABEL;
 use crate::theme::tokens;
 
+pub const WIDTH: Pixels = px(220.);
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Section {
     List,
@@ -104,7 +106,7 @@ impl RenderOnce for Sidebar {
             .flex_col()
             .flex_none()
             .gap(px(8.))
-            .w(px(220.))
+            .w(WIDTH)
             .h_full()
             .px(px(16.))
             .py(px(24.))
