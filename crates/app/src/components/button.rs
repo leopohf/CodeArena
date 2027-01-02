@@ -30,3 +30,28 @@ pub fn focus_ring(t: Tokens) -> Vec<BoxShadow> {
         inset: true,
     }]
 }
+
+/// A button at the foot of a form or a dialog.
+pub fn action(id: &'static str, label: impl Into<SharedString>, cx: &App) -> Button {
+    let t = tokens(cx);
+    let label = label.into();
+    button(id, label.clone(), cx)
+        .min_h(px(40.))
+        .px(px(16.))
+        .border_1()
+        .border_color(t.border_strong)
+        .bg(t.surface)
+        .text_color(t.text)
+        .styles(|styles| styles.disabled(|style| style.opacity(0.5).cursor_default()))
+        .child(label)
+}
+
+/// The action that the form or the dialog is for.
+pub fn primary_action(id: &'static str, label: impl Into<SharedString>, cx: &App) -> Button {
+    let t = tokens(cx);
+    action(id, label, cx)
+        .border_color(t.primary)
+        .bg(t.primary)
+        .text_color(t.on_primary)
+        .font_weight(FontWeight::SEMIBOLD)
+}

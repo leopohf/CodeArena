@@ -28,8 +28,10 @@ use crate::backend::Backend;
 use crate::components::announced::announced;
 use crate::components::attempt_history::{other_language, AttemptHistory, HistoryEvent};
 use crate::components::button::button;
+use crate::components::cases_dialog::CasesDialog;
 use crate::components::code_editor::{CodeEditor, Edited};
 use crate::components::difficulty_badge::difficulty_badge;
+use crate::components::provider_notice::OpenAiSettings;
 use crate::components::splitter::{Edge, Splitter};
 use crate::components::terminal::{Target, TerminalView};
 use crate::components::test_results::{test_results, LastRun};
@@ -40,6 +42,8 @@ use crate::logic::progress_stats::{self, language_label};
 use crate::logic::timed::{format_clock, remaining_seconds, URGENT_SECONDS};
 use crate::shortcuts::{RUN_LABEL, SUBMIT_LABEL};
 use crate::theme::tokens;
+
+const GENERATE_CASES: &str = "Generar casos con IA";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tab {
@@ -72,6 +76,7 @@ pub struct ExerciseScreen {
     /// Time limit chosen in the start dialog.
     minutes: Option<u32>,
     on_back: OnBack,
+    open_settings: OpenAiSettings,
     load_error: Option<SharedString>,
     open: Option<Open>,
 }
@@ -166,6 +171,7 @@ impl ExerciseScreen {
         id: String,
         minutes: Option<u32>,
         on_back: impl Fn(&mut Window, &mut App) + 'static,
+        open_settings: OpenAiSettings,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -195,6 +201,7 @@ impl ExerciseScreen {
             id,
             minutes,
             on_back: Rc::new(on_back),
+            open_settings,
             load_error: None,
             open: None,
         }
@@ -268,6 +275,36 @@ impl ExerciseScreen {
                 if let Some(open) = &this.open {
                     open.history
                         .update(cx, |history, cx| history.show(attempts, cx));
+                }
+            })
+        })
+        .detach();
+    }
+
+    fn generate_cases(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.weak_entity();
+        let added = move |cx: &mut App| _ = this.update(cx, |this, cx| this.cases_added(cx));
+        let settings = self.open_settings.clone();
+        CasesDialog::open(self.id.clone(), settings, added, window, cx);
+    }
+
+    fn cases_added(&mut self, cx: &mut Context<Self>) {
+        // The last results do not include the new cases.
+        if let Some(open) = &mut self.open {
+            open.last_run = LastRun::None;
+        }
+        cx.notify();
+        let id = self.id.clone();
+        let loading = Backend::call(cx, |core| async move { core.exercise(id).await });
+        cx.spawn(async move |this, cx| {
+            // Only the number of cases depends on it.
+            let Ok(detail) = loading.await else {
+                return Ok(());
+            };
+            this.update(cx, |this, cx| {
+                if let Some(open) = &mut this.open {
+                    open.detail = detail;
+                    cx.notify();
                 }
             })
         })
@@ -822,7 +859,37 @@ impl ExerciseScreen {
                                     } else {
                                         &open.last_run
                                     };
-                                    pane.child(test_results(run, open.detail.num_cases, cx))
+                                    pane.flex()
+                                        .flex_col()
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_none()
+                                                .justify_end()
+                                                .px(px(24.))
+                                                .pt(px(8.))
+                                                .child(
+                                                    button("generate-cases", GENERATE_CASES, cx)
+                                                        .min_h(px(32.))
+                                                        .px(px(10.))
+                                                        .border_1()
+                                                        .border_color(t.border_strong)
+                                                        .bg(t.surface)
+                                                        .text_size(px(12.))
+                                                        .font_weight(FontWeight::SEMIBOLD)
+                                                        .on_click(cx.listener(
+                                                            |this, _, window, cx| {
+                                                                this.generate_cases(window, cx);
+                                                            },
+                                                        ))
+                                                        .child(GENERATE_CASES),
+                                                ),
+                                        )
+                                        .child(div().flex_1().min_h_0().child(test_results(
+                                            run,
+                                            open.detail.num_cases,
+                                            cx,
+                                        )))
                                 }
                                 Tab::History => pane.child(open.history.clone()),
                                 Tab::Terminal => pane.children(open.terminal.clone()),
