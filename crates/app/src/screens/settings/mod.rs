@@ -21,7 +21,6 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, InteractiveElementExt as _, WindowExt as _,
@@ -30,6 +29,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::backend::Backend;
+use crate::components::choice::Choice;
 use crate::theme::{tokens, Tokens};
 use ai::AiSection;
 use appearance::AppearanceSection;
@@ -365,32 +365,6 @@ impl Render for Settings {
                             .vertical_scrollbar(&self.scroll),
                     ),
             )
-    }
-}
-
-/// An option of a list.
-#[derive(Clone)]
-struct Choice<T> {
-    label: SharedString,
-    value: T,
-}
-
-impl<T: Clone + PartialEq> SearchableListItem for Choice<T> {
-    type Value = T;
-
-    fn title(&self) -> SharedString {
-        self.label.clone()
-    }
-
-    fn value(&self) -> &T {
-        &self.value
-    }
-}
-
-fn choice<T>(label: impl Into<SharedString>, value: T) -> Choice<T> {
-    Choice {
-        label: label.into(),
-        value,
     }
 }
 

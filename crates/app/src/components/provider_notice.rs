@@ -32,6 +32,11 @@ impl ProviderNotice {
         notice
     }
 
+    /// Known to be missing: if the check fails, generating will say why.
+    pub fn missing(&self) -> bool {
+        self.missing
+    }
+
     fn check(&mut self, cx: &mut Context<Self>) {
         let configured = Backend::call(cx, |core| async move {
             let keys = core.ai_key_status().await?;
@@ -58,9 +63,6 @@ impl Render for ProviderNotice {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         const OPEN: &str = "Abrir Ajustes › IA";
         let t = tokens(cx);
-        if !self.missing {
-            return div();
-        }
         warning(cx)
             .child(div().flex_1().min_w_0().child(announced(
                 "provider-notice",

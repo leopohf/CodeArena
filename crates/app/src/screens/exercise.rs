@@ -13,11 +13,9 @@ use codearena_core::execution::report::{RunMode, RunReport};
 use codearena_core::exercises::detail::ExerciseDetail;
 use codearena_core::exercises::templates::Language;
 use codearena_core::progress::attempts::{Attempt, Timed};
-use gpui_kit::base::text::{TextView, TextViewStyle};
 use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, IndexPath};
@@ -29,10 +27,12 @@ use crate::components::announced::announced;
 use crate::components::attempt_history::{other_language, AttemptHistory, HistoryEvent};
 use crate::components::button::button;
 use crate::components::cases_dialog::CasesDialog;
+use crate::components::choice::{choice, Choice};
 use crate::components::code_editor::{CodeEditor, Edited};
 use crate::components::difficulty_badge::difficulty_badge;
 use crate::components::provider_notice::OpenAiSettings;
 use crate::components::splitter::{Edge, Splitter};
+use crate::components::statement_text::statement_text;
 use crate::components::terminal::{Target, TerminalView};
 use crate::components::test_results::{test_results, LastRun};
 use crate::logic::autosave::{Autosave, SaveStatus};
@@ -54,21 +54,6 @@ enum Tab {
 
 const TABS: [Tab; 3] = [Tab::Cases, Tab::History, Tab::Terminal];
 
-#[derive(Clone)]
-struct LanguageChoice(Language);
-
-impl SearchableListItem for LanguageChoice {
-    type Value = Language;
-
-    fn title(&self) -> SharedString {
-        language_label(self.0).into()
-    }
-
-    fn value(&self) -> &Language {
-        &self.0
-    }
-}
-
 type OnBack = Rc<dyn Fn(&mut Window, &mut App)>;
 
 pub struct ExerciseScreen {
@@ -86,7 +71,7 @@ pub struct ExerciseScreen {
 struct Open {
     detail: ExerciseDetail,
     language: Language,
-    languages: Entity<SelectState<Vec<LanguageChoice>>>,
+    languages: Entity<SelectState<Vec<Choice<Language>>>>,
     editor: Entity<CodeEditor>,
     /// One per language: pending code always goes to the file it was typed for.
     autosave: Entity<Autosave>,
@@ -580,7 +565,8 @@ impl Open {
         cx: &mut Context<ExerciseScreen>,
     ) -> Self {
         let languages = cx.new(|cx| {
-            let choices = [Language::Java, Language::Typescript].map(LanguageChoice);
+            let choices =
+                [Language::Java, Language::Typescript].map(|l| choice(language_label(l), l));
             let row = usize::from(language == Language::Typescript);
             SelectState::new(choices.to_vec(), Some(IndexPath::new(row)), window, cx)
         });
@@ -1354,35 +1340,6 @@ fn save_bar(open: &Open, cx: &App) -> impl IntoElement {
 
 fn statement(detail: &ExerciseDetail, width: f32, cx: &App) -> impl IntoElement {
     let t = tokens(cx);
-    let mono = cx.theme().mono_font_family.clone();
-    let mut inline = StyleRefinement::default()
-        .font_family(mono.clone())
-        .text_size(px(13.))
-        .bg(t.surface_raised)
-        .rounded(px(4.))
-        .text_color(t.text);
-    inline = inline.px(px(6.)).py(px(2.));
-    let block = StyleRefinement::default()
-        .px(px(16.))
-        .py(px(14.))
-        .border_1()
-        .border_color(t.border)
-        .rounded(px(8.))
-        .bg(t.bg)
-        .font_family(mono)
-        .text_size(px(13.))
-        .line_height(px(22.))
-        .text_color(t.text_soft);
-    let style = TextViewStyle::from_theme(&gpui_kit::base::Theme::global(cx))
-        .with_foreground(t.text_soft)
-        .with_strong(HighlightStyle {
-            color: Some(t.text),
-            font_weight: Some(FontWeight::BOLD),
-            ..Default::default()
-        })
-        .with_paragraph_gap(rems(1.))
-        .with_code_block(block)
-        .with_inline_code_style(inline);
     let title = detail.title.clone();
     div()
         .id("statement")
@@ -1416,22 +1373,7 @@ fn statement(detail: &ExerciseDetail, width: f32, cx: &App) -> impl IntoElement 
                                 .text_color(t.highlight)
                                 .child(title),
                         )
-                        .child(
-                            // Statements come from files anyone can share:
-                            // links lead nowhere and no image is requested.
-                            TextView::markdown("statement-text", detail.statement.clone())
-                                .style(style)
-                                .scrollable(false)
-                                .selectable(true)
-                                .link(|_, _| None)
-                                .image_source(|uri| {
-                                    if uri.starts_with("data:") {
-                                        uri.clone().into()
-                                    } else {
-                                        ImageSource::Custom(std::sync::Arc::new(|_, _| None))
-                                    }
-                                }),
-                        ),
+                        .child(statement_text(detail.statement.clone(), cx)),
                 ),
         )
 }

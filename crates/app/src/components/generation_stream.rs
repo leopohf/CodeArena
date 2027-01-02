@@ -127,3 +127,21 @@ impl Render for GenerationStream {
             )
     }
 }
+
+pub fn actions() -> Div {
+    div().flex().flex_wrap().justify_end().gap(px(12.))
+}
+
+/// What went wrong, announced at once.
+pub fn error_box(text: SharedString, cx: &App) -> Div {
+    let t = tokens(cx);
+    div()
+        .px(px(14.))
+        .py(px(10.))
+        .rounded(px(8.))
+        .bg(t.err_bg)
+        .text_color(t.err_text)
+        .child(announced("generation-error", text, |region| {
+            region.assertive()
+        }))
+}

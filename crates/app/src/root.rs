@@ -13,10 +13,10 @@ use crate::backend::Backend;
 use crate::components::button::button;
 use crate::components::provider_notice::{OnClosed, OpenAiSettings};
 use crate::components::sidebar::{Section, Sidebar};
-use crate::components::unavailable::unavailable;
 use crate::logic::environment::banner_message;
 use crate::screens::exercise::ExerciseScreen;
 use crate::screens::exercise_list::{ExerciseList, ListEvent};
+use crate::screens::generate_exercise::GenerateExercise;
 use crate::screens::progress::ProgressScreen;
 use crate::screens::settings;
 use crate::shortcuts::{OpenSettings, Quit, Run, Submit};
@@ -42,6 +42,8 @@ pub struct Root {
     progress: Option<Entity<ProgressScreen>>,
     /// The open exercise; closing it ends its shell and its run.
     exercise: Option<Entity<ExerciseScreen>>,
+    /// The draft being generated; leaving drops it.
+    generate: Option<Entity<GenerateExercise>>,
     focus: FocusHandle,
     environment_check: Task<()>,
     _list_events: Subscription,
@@ -102,6 +104,7 @@ impl Root {
             banner_dismissed: false,
             progress: None,
             exercise: None,
+            generate: None,
             focus,
             environment_check: Task::ready(()),
             _list_events: list_events,
@@ -131,6 +134,7 @@ impl Root {
             }
             _ => None,
         };
+        self.generate = (view == View::Generate).then(|| Self::new_generator(window, cx));
         self.view = view;
         cx.notify();
     }
@@ -147,6 +151,19 @@ impl Root {
         };
         let settings = Self::ai_settings(cx);
         cx.new(|cx| ExerciseScreen::new(id, minutes, back, settings, window, cx))
+    }
+
+    fn new_generator(window: &mut Window, cx: &mut Context<Self>) -> Entity<GenerateExercise> {
+        let root = cx.weak_entity();
+        let leave = move |created: Option<String>, window: &mut Window, cx: &mut App| {
+            let view = match created {
+                Some(id) => View::Exercise { id, minutes: None },
+                None => View::List,
+            };
+            _ = root.update(cx, |root, cx| root.open(view, window, cx));
+        };
+        let settings = Self::ai_settings(cx);
+        cx.new(|cx| GenerateExercise::new(leave, settings, window, cx))
     }
 
     /// Opens Ajustes › IA from a screen or a dialog that needs a provider.
@@ -280,28 +297,6 @@ impl Root {
             self.show_new_list(window, cx);
         }
     }
-
-    /// Stands in for a screen without sidebar that is not migrated yet.
-    fn pending(&self, title: String, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .p(px(48.))
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(20.))
-            .child(unavailable(title, cx))
-            .child(
-                button("back", "Volver a Ejercicios", cx)
-                    .min_h(px(40.))
-                    .px(px(14.))
-                    .border_1()
-                    .border_color(tokens(cx).border_strong)
-                    .on_click(cx.listener(|root, _, window, cx| {
-                        root.open(View::List, window, cx);
-                    }))
-                    .child("Volver a Ejercicios"),
-            )
-    }
 }
 
 /// The entry of the sidebar for `view`; the other views do not show it.
@@ -326,8 +321,9 @@ impl Render for Root {
                 .size_full()
                 .children(self.exercise.clone())
                 .into_any_element(),
-            View::Generate => self
-                .pending("Nuevo ejercicio con IA".into(), cx)
+            View::Generate => div()
+                .size_full()
+                .children(self.generate.clone())
                 .into_any_element(),
         };
         let root = cx.entity();
