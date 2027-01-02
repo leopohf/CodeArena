@@ -25,7 +25,9 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp {
 }
 
 /// `prepare` receives the home folder before the app starts: it can write
-/// exercises in `Documents/CodeArena`, or the history in `data`.
+/// exercises in `Documents/CodeArena`, the history in `data`, or stand-ins for
+/// the environment scripts in `scripts`: the real ones are never there, so no
+/// test can install anything.
 pub fn open_app_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> TestApp {
     // `Core` works on Tokio threads the test scheduler does not know about.
     cx.executor().allow_parking();
@@ -45,7 +47,7 @@ pub fn open_app_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> Te
         config_dir: folders.path().join("config"),
         data_dir: folders.path().join("data"),
         samples: bundled.join("samples"),
-        scripts: bundled.join("scripts"),
+        scripts: folders.path().join("scripts"),
     };
     cx.update(|cx| crate::setup(paths, Arc::new(MemoryStore::default()), cx));
     let window = cx.open_window(size(px(1280.), px(800.)), |window, cx| {

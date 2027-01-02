@@ -2,6 +2,7 @@
 
 mod ai;
 mod appearance;
+mod environment;
 mod general;
 #[cfg(test)]
 mod tests;
@@ -14,7 +15,7 @@ use std::sync::Arc;
 use codearena_core::config::Config;
 use codearena_core::error::AppResult;
 use codearena_core::Core;
-use gpui_kit::base::{Button, DialogClose, TestSupportExt as _, TestTextExt as _};
+use gpui_kit::base::{Button, DialogClose, ScrollBounce, TestSupportExt as _, TestTextExt as _};
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
@@ -22,15 +23,17 @@ use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, WindowExt as _};
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, IconName, InteractiveElementExt as _, WindowExt as _,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::backend::Backend;
-use crate::components::unavailable::unavailable;
 use crate::theme::{tokens, Tokens};
 use ai::AiSection;
 use appearance::AppearanceSection;
+use environment::EnvironmentSection;
 use general::GeneralSection;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -61,6 +64,7 @@ pub fn open(
         let space = window.viewport_size() - size(px(48.), px(48.));
         let content = view.clone();
         let closing = view.clone();
+        let closable = view.clone();
         let on_close = on_close.clone();
         dialog
             .title("Ajustes")
@@ -82,7 +86,8 @@ pub fn open(
             })
             // Enter in a field must not close the dialog.
             .on_ok(|_, _, _| false)
-            // The button, Escape and a click outside all end here.
+            // The button, Escape and a click outside all ask here first.
+            .on_cancel(move |_, _, cx| !closable.read(cx).busy(cx))
             .on_close(move |_, window, cx| {
                 closing.update(cx, |view, cx| {
                     view.general
@@ -162,13 +167,14 @@ impl Saved {
 enum Content {
     General,
     Appearance(Entity<AppearanceSection>),
-    Environment,
+    Environment(Entity<EnvironmentSection>),
     Ai(Entity<AiSection>),
 }
 
 struct Settings {
     section: Section,
     content: Content,
+    scroll: ScrollHandle,
     general: Entity<GeneralSection>,
     saved: Saved,
 }
@@ -178,6 +184,7 @@ impl Settings {
         let mut settings = Self {
             section,
             content: Content::General,
+            scroll: ScrollHandle::new(),
             general: cx.new(|cx| GeneralSection::new(saved.clone(), window, cx)),
             saved,
         };
@@ -188,15 +195,25 @@ impl Settings {
     fn show(&mut self, section: Section, window: &mut Window, cx: &mut Context<Self>) {
         let saved = self.saved.clone();
         self.section = section;
+        // Each section starts at its top.
+        self.scroll = ScrollHandle::new();
         self.content = match section {
             Section::General => Content::General,
             Section::Appearance => {
                 Content::Appearance(cx.new(|cx| AppearanceSection::new(saved, window, cx)))
             }
-            Section::Environment => Content::Environment,
+            Section::Environment => {
+                let scroll = self.scroll.clone();
+                Content::Environment(cx.new(|cx| EnvironmentSection::new(saved, scroll, cx)))
+            }
             Section::Ai => Content::Ai(cx.new(|cx| AiSection::new(saved, window, cx))),
         };
         cx.notify();
+    }
+
+    /// A running script must not lose its terminal.
+    fn busy(&self, cx: &App) -> bool {
+        matches!(&self.content, Content::Environment(view) if view.read(cx).running())
     }
 
     fn nav_button(
@@ -211,6 +228,8 @@ impl Settings {
         Button::new(id)
             .accessibility_label(label)
             .aria_selected(current)
+            .disabled(!current && self.busy(cx))
+            .styles(|styles| styles.disabled(|style| style.opacity(0.5).cursor_default()))
             .justify_start()
             .min_h(px(40.))
             .px(px(12.))
@@ -245,6 +264,7 @@ impl Settings {
 impl Render for Settings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = tokens(cx);
+        let busy = self.busy(cx);
         div()
             .size_full()
             .flex()
@@ -266,6 +286,8 @@ impl Render for Settings {
                     .child(DialogClose::new().trigger(|button| {
                         button
                             .accessibility_label("Cerrar ajustes")
+                            .disabled(busy)
+                            .styles(|styles| styles.disabled(|style| style.cursor_default()))
                             .size(px(36.))
                             .rounded(px(8.))
                             .bg(t.surface)
@@ -317,23 +339,30 @@ impl Render for Settings {
                             .child(self.nav_button("settings-ai", "IA", Section::Ai, cx)),
                     )
                     .child(
-                        div().flex_1().min_w_0().h_full().child(
-                            div()
-                                // Each section starts at its top.
-                                .id(("settings-content", self.section as usize))
-                                .size_full()
-                                .overflow_y_scrollbar()
-                                .child(div().w_full().px(px(24.)).py(px(20.)).map(|body| {
-                                    match &self.content {
-                                        Content::General => body.child(self.general.clone()),
-                                        Content::Appearance(view) => body.child(view.clone()),
-                                        Content::Environment => {
-                                            body.child(unavailable("Entorno", cx))
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(ScrollBounce::new(
+                                "settings-bounce",
+                                &self.scroll,
+                                div()
+                                    .id(("settings-content", self.section as usize))
+                                    .size_full()
+                                    .track_scroll(&self.scroll)
+                                    .overflow_y_scroll()
+                                    .lock_scroll_axis()
+                                    .child(div().w_full().px(px(24.)).py(px(20.)).map(|body| {
+                                        match &self.content {
+                                            Content::General => body.child(self.general.clone()),
+                                            Content::Appearance(view) => body.child(view.clone()),
+                                            Content::Environment(view) => body.child(view.clone()),
+                                            Content::Ai(view) => body.child(view.clone()),
                                         }
-                                        Content::Ai(view) => body.child(view.clone()),
-                                    }
-                                })),
-                        ),
+                                    })),
+                            ))
+                            .vertical_scrollbar(&self.scroll),
                     ),
             )
     }
@@ -385,7 +414,11 @@ fn heading(text: &'static str, level: usize) -> impl IntoElement {
         .role(Role::Heading)
         .aria_level(level)
         .aria_label(text)
-        .text_size(px(if level == 2 { 18. } else { 16. }))
+        .text_size(px(match level {
+            2 => 18.,
+            3 => 16.,
+            _ => 15.,
+        }))
         .font_weight(FontWeight::BOLD)
         .child(text)
         .test_text(text)
