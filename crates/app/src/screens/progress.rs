@@ -712,9 +712,11 @@ mod tests {
 
     /// Whether a screen reader finds this text on the screen.
     fn shows(window: &Window, text: &str) -> bool {
+        // As JSON writes the paths of Windows.
+        let text = text.replace('\\', "\\\\");
         window
             .debug_a11y_tree_json()
-            .is_some_and(|tree| tree.contains(text))
+            .is_some_and(|tree| tree.contains(&text))
     }
 
     /// The app of a student called Ana, with these submissions.
