@@ -35,3 +35,41 @@ tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 codearena-core = { path = "../core", features = ["test-support"] }
 gpui-kit = { version = "1.2", features = ["test-support"] }
 tempfile = "3"
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
+# Build first: see docs/release.md.
+[package.metadata.packager]
+product-name = "CodeArena"
+identifier = "app.codearena.desktop"
+description = "Practice programming by solving exercises"
+category = "Education"
+out-dir = "../../target/release/bundle"
+icons = [
+    "../../src-tauri/icons/32x32.png",
+    "../../src-tauri/icons/128x128.png",
+    "../../src-tauri/icons/128x128@2x.png",
+    "../../src-tauri/icons/icon.icns",
+    "../../src-tauri/icons/icon.ico",
+]
+resources = [
+    { src = "../../src-tauri/samples", target = "samples" },
+    { src = "../../src-tauri/scripts", target = "scripts" },
+]
+
+[package.metadata.packager.macos]
+minimum-system-version = "11.0"
+
+# GPUI loads Vulkan when it starts, so the linker does not know about it.
+[package.metadata.packager.deb]
+depends = [
+    "libc6",
+    "libdbus-1-3",
+    "libfontconfig1",
+    "libvulkan1",
+    "libwayland-client0",
+    "libxcb1",
+    "libxkbcommon0",
+    "libxkbcommon-x11-0",
+]
