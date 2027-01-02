@@ -100,10 +100,21 @@ mod tests {
 
     #[test]
     fn a_slow_trickle_is_flushed_after_the_delay() {
-        let out = collect(
-            vec![b"a".to_vec(), b"b".to_vec()],
-            Duration::from_millis(30),
-        );
-        assert_eq!(out, vec![b"a".to_vec(), b"b".to_vec()]);
+        let (tx, rx) = mpsc::channel();
+        let (flushed, batches) = mpsc::channel();
+        let forwarder = thread::spawn(move || {
+            forward(rx, MAX_BATCH, MAX_DELAY, |batch| {
+                flushed.send(batch).unwrap()
+            })
+        });
+        // The next byte is sent only once the previous one came out, with the
+        // sender still connected: only the delay can have flushed it.
+        for byte in [b"a", b"b"] {
+            tx.send(byte.to_vec()).unwrap();
+            let batch = batches.recv_timeout(Duration::from_secs(5));
+            assert_eq!(batch, Ok(byte.to_vec()));
+        }
+        drop(tx);
+        forwarder.join().unwrap();
     }
 }
