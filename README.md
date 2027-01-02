@@ -54,6 +54,20 @@ The first build compiles the Rust dependencies and takes a few minutes; later
 starts are quick. On first launch the app copies six sample exercises to
 `~/Documents/CodeArena` (on Windows, your Documents folder).
 
+### Native interface (preview)
+
+The web interface is being replaced, screen by screen, by a native one built
+with [GPUI](https://gpui.rs) (see the
+[plan](docs/superpowers/plans/2027-01-01-gpui-migration.md)). It is incomplete
+and keeps its own settings and history:
+
+```sh
+cargo run -p codearena-app
+```
+
+On Linux it also needs `libfontconfig-dev libwayland-dev libxkbcommon-dev
+libxkbcommon-x11-dev libxcb1-dev`.
+
 ## Build the app
 
 ```sh
