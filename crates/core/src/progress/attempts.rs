@@ -47,7 +47,7 @@ pub struct Attempt {
     pub time_limit_sec: Option<u64>,
 }
 
-/// Time spent in a timed run, sent by the frontend.
+/// Time spent in a timed run, sent by the interface.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Timed {
@@ -130,7 +130,7 @@ impl AttemptStore {
         Ok(())
     }
 
-    /// Newest first. `id` comes from the frontend, so it is validated.
+    /// Newest first. `id` comes from the interface, so it is validated.
     pub fn list(&self, folder: &Path, id: &str) -> AppResult<Vec<Attempt>> {
         exercise_dir(folder, id)?;
         let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());

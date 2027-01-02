@@ -62,7 +62,7 @@ pub struct CasesDraft {
     pub discarded: Vec<String>,
 }
 
-/// What a generation is doing, streamed to the frontend.
+/// What a generation is doing, streamed to the interface.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum GenerationEvent {
@@ -767,7 +767,7 @@ mod tests {
     }
 
     #[test]
-    fn request_reads_the_frontend_shape() {
+    fn request_reads_the_interface_shape() {
         let r: GenerateRequest =
             serde_json::from_value(json!({ "topic": "Pilas", "difficulty": "hard" })).unwrap();
         assert_eq!((r.topic.as_str(), r.description.as_str()), ("Pilas", ""));
@@ -775,7 +775,7 @@ mod tests {
     }
 
     #[test]
-    fn shapes_sent_to_the_frontend() {
+    fn shapes_sent_to_the_interface() {
         let ev = GenerationEvent::Stage {
             stage: Stage::RunningReference,
         };

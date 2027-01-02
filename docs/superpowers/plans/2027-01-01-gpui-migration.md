@@ -46,7 +46,7 @@ Tasks 6, 7, 8 and 9 do not depend on each other: any order works.
 |---|---|---|---|---|
 | Phase 0: remaining risks | 1–2 | `spike/gpui`, `spike/gpui-platforms` (never merged) | done | — |
 | Phase 1: shared backend | 3–4 | `refactor/core-crate` | done | #34 |
-| Phase 3: switch and remove Tauri | 16–18 | `feat/gpui-release`, `chore/remove-tauri` | in progress | — |
+| Phase 3: switch and remove Tauri | 16–18 | `feat/gpui-release`, `chore/remove-tauri` | in review | #44 |
 
 ### Measurements
 
@@ -116,6 +116,10 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | 2027-01-02 | 16 | Tauri joins `dirs::config_dir()` and `dirs::data_dir()` with the identifier, as the GPUI app does, so the folders are the same on the three systems (read in its source) |
 | 2027-01-02 | 16 | Installers built in run 53324428182: `.dmg` 8.6 MB (Apple silicon) and 9.2 MB (Intel), Windows 7.4 MB (`-setup.exe`) and 9.3 MB (`.msi`), `.deb` 13.3 MB, AppImage 14.6 MB. Only the Intel `.dmg` has been started. The Linux binary is 32.6 MB, over the limit that only macOS enforces |
 | 2027-01-02 | 16 | The packaged app opened the user's real folders, after a verified backup: exercises, best score and theme are right and no file changed. The history, the solutions and the AI key are for the user to check |
+| 2027-01-02 | 16 | The user used the packaged app on the real data, said that everything is right and asked to remove Tauri |
+| 2027-01-02 | 17 | The tag `last-tauri` keeps the last commit with the Tauri app |
+| 2027-01-02 | 17 | Coverage: the 95 titles of `e2e/` have a Rust test, 16 of them inside one that covers several. Left out: `the code is shown without ligatures`, because JetBrains Mono NL has none. Two cases that only Vitest covered were added: Run with a dialog open, and Ctrl/Cmd+Enter in the terminal |
+| 2027-01-02 | 17 | The executable is now `codearena`. `click.swift` and `scroll.swift` went too: the driver of the window replaces them |
 
 ## Global Constraints
 
@@ -433,10 +437,10 @@ Starts when every row of the screen table is **done**.
 - [x] **Step 1: Write the failing test** `data_written_by_the_tauri_app_opens`: a fixture with `config.json`, `progress.json` and the attempts written by today's app → the same settings, submissions and attempts
 - [x] **Step 2: Same identity.** Binary `codearena`, product `CodeArena`, identifier `app.codearena.desktop`, same icons and minimum macOS 11 (raise it only if GPUI needs it, and log it). Check that `dirs` gives the same folders as Tauri on the three platforms
 - [x] **Step 3: Package** with `cargo-packager`: `.app` and `.dmg`, an installer for Windows, `.deb` and AppImage for Linux, with `samples/` and `scripts/` as resources
-- [ ] **Step 4: Update test on macOS.** Back up the user's real config and data folders first, **with their permission**. Open the packaged GPUI app over them: settings, history, solutions and the AI key status are right. macOS may ask once for access to the key, because the app is a different program
+- [x] **Step 4: Update test on macOS.** Back up the user's real config and data folders first, **with their permission**. Open the packaged GPUI app over them: settings, history, solutions and the AI key status are right. macOS may ask once for access to the key, because the app is a different program
 - [x] **Step 5: Measure** and fill in "GPUI final" and `docs/performance.md`
-- [ ] **Step 6: The user uses it** for real for as long as they want. **Stop here until they say that Tauri can go**
-- [ ] **Step 7: Commit** `feat: package the GPUI app as CodeArena` and open the PR
+- [x] **Step 6: The user uses it** for real for as long as they want. **Stop here until they say that Tauri can go**
+- [x] **Step 7: Commit** `feat: package the GPUI app as CodeArena` and open the PR
 
 ### Task 17: Remove Tauri and the web code
 
@@ -445,17 +449,17 @@ Starts when every row of the screen table is **done**.
 - Delete: `src-tauri/`, `src/`, `e2e/`, `visual/`, `index.html`, `package.json`, `package-lock.json`, `vite.config.ts`, `svelte.config.js`, `playwright*.config.ts`, `tsconfig*.json`, `.claude/skills/verify/mock-script.mjs`, and the test `tokens_match_tokens_css`
 - Modify: `Cargo.toml`, both workflows, `.gitignore`, `.vscode/`, `.claude/skills/verify/`
 
-- [ ] **Step 1: Tag** the last commit with the Tauri app (`last-tauri`), with the user's permission, so it can be recovered
-- [ ] **Step 2: Check coverage.** Every scenario of `npx playwright test --list` has its Rust test or a reason in the log
-- [ ] **Step 3: Move, delete and fix** what refers to those paths. CI keeps Node and Java: the solutions of the tests need them
-- [ ] **Step 4: Check.** `git grep -ilE 'tauri|svelte|webview|playwright'` → only historical documents. `cargo tree --workspace | grep -iE 'tauri|wry'` → nothing. CI is green on the three platforms
-- [ ] **Step 5: Commit** `chore: remove Tauri and the web interface`
+- [x] **Step 1: Tag** the last commit with the Tauri app (`last-tauri`), with the user's permission, so it can be recovered
+- [x] **Step 2: Check coverage.** Every scenario of `npx playwright test --list` has its Rust test or a reason in the log
+- [x] **Step 3: Move, delete and fix** what refers to those paths. CI keeps Node and Java: the solutions of the tests need them
+- [x] **Step 4: Check.** `git grep -ilE 'tauri|svelte|webview|playwright'` → only historical documents. `cargo tree --workspace | grep -iE 'tauri|wry'` → nothing. CI is green on the three platforms
+- [x] **Step 5: Commit** `chore: remove Tauri and the web interface`
 
 ### Task 18: Documentation
 
 **Files:** `README.md`, `docs/release.md`, `docs/performance.md`, `docs/superpowers/specs/2026-11-19-codearena-design.md` (stack, modules, security, size limit), `.claude/skills/verify/SKILL.md`, `.github/pull_request_template.md`
 
-- [ ] **Step 1: Update** requirements (no Node to build), commands, packages and the `verify` skill (`measure-ram.sh` adds only one process)
-- [ ] **Step 2: Follow the README** on a clean clone: it builds and starts
-- [ ] **Step 3: Commit** `docs: describe the GPUI app` and open the PR with Task 17
+- [x] **Step 1: Update** requirements (no Node to build), commands, packages and the `verify` skill (`measure-ram.sh` adds only one process)
+- [x] **Step 2: Follow the README** on a clean clone: it builds and starts
+- [x] **Step 3: Commit** `docs: describe the GPUI app` and open the PR with Task 17
 - [ ] **Step 4: Ask the user** whether to delete the branches `spike/gpui` and `refactor/react-migration`

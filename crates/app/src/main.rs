@@ -1,4 +1,4 @@
-//! CodeArena's native interface. A preview until it replaces the Tauri app.
+//! CodeArena's interface.
 
 // Prevents an additional console window on Windows in release.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]

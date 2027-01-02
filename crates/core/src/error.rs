@@ -1,4 +1,4 @@
-//! Common app error, serializable for the frontend.
+//! Common app error, serializable for the interface.
 
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
@@ -17,7 +17,7 @@ pub enum AppError {
     /// The student stopped it (for example, by leaving the exercise).
     #[error("Ejecución cancelada")]
     Cancelled,
-    /// A problem with an exercise or with data sent by the frontend.
+    /// A problem with an exercise or with data sent by the interface.
     #[error("{0}")]
     Validation(String),
 }
@@ -75,7 +75,7 @@ impl AppError {
     }
 }
 
-/// Reaches the frontend as `{ "kind": "...", "message": "..." }`.
+/// Reaches the interface as `{ "kind": "...", "message": "..." }`.
 impl Serialize for AppError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("AppError", 2)?;

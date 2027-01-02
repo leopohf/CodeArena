@@ -1,6 +1,6 @@
 # Performance
 
-Targets (design §3): binary < 15 MB · idle RAM < 100 MB with one terminal ·
+Targets (design §3): binary < 30 MB (15 MB until GPUI) · idle RAM < 100 MB with one terminal ·
 cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 
 ## Measurements
@@ -18,6 +18,13 @@ cold start < 1 s. Enforced on macOS; measured and reported on Windows and Linux.
 | 2027-01-02 | GPUI app (packaged) | macOS x86_64 | 21.4 MB | 22 MB | 47–50 MB on the list · 47–48 MB on an exercise with one terminal open | — |
 
 ### How it is measured
+
+- **GPUI app:** `.claude/skills/verify/measure-ram.sh <CodeArena.app>` gives the
+  physical footprint (`footprint`, the figure Activity Monitor shows) of its
+  only process, 12 s after starting on the exercise list. The figure with a
+  terminal open was taken by driving the window with the `driver` feature.
+
+What follows is how the Tauri app was measured, until 2027-01-02.
 
 - **Binary and `.app`:** `ls -lh` / `du -sh` after `npm run tauri build -- --bundles app`.
 - **RAM (from phase 4):** physical footprint (`footprint`, the figure Activity

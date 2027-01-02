@@ -380,7 +380,7 @@ async fn write_export(
     .map_err(|e| e.to_string())
 }
 
-/// Text that screen readers can read, with the line height of the web version.
+/// Text that screen readers can read, with a fixed line height.
 /// Its identity is the line that calls it, so repeated parts need an id.
 #[track_caller]
 fn text(value: impl Into<SharedString>) -> Label {

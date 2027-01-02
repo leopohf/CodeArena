@@ -1,10 +1,10 @@
-//! Batching terminal output so the webview gets a few messages per frame
+//! Batching terminal output so the interface gets a few messages per frame
 //! instead of one per read.
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-/// Largest message sent to the webview.
+/// Largest message sent to the interface.
 pub const MAX_BATCH: usize = 16 * 1024;
 /// Longest a byte waits before being sent (about half a frame at 60 Hz).
 pub const MAX_DELAY: Duration = Duration::from_millis(8);

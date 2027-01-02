@@ -1,5 +1,5 @@
 # Tests on every pull request and push to main, on the three desktop platforms.
-# Only the side the change touches is tested: a pull request is compared with
+# Nothing runs when the code does not change: a pull request is compared with
 # its base and a push to main with the previous commit.
 name: CI
 
@@ -27,7 +27,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # all: no base to compare with, or this workflow changed: run everything.
+      # No base to compare with: run everything.
       - name: Changed files
         id: changes
         shell: bash
@@ -38,91 +38,63 @@ jobs:
           elif [ "${{ github.event_name }}" = push ] && ! [[ "${{ github.event.before }}" =~ ^0+$ ]]; then
             base="${{ github.event.before }}"
           fi
-          if [ -z "$base" ]; then
-            echo "all=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          code=true
+          if [ -n "$base" ]; then
+            files=$(git diff --name-only "$base" HEAD)
+            echo "$files"
+            grep -qE '^(crates/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$files" || code=false
           fi
-          files=$(git diff --name-only "$base" HEAD)
-          echo "$files"
-          has() { grep -qE "$1" <<< "$files" && echo true || echo false; }
-          {
-            echo "base=$base"
-            echo "all=$(has '^\.github/workflows/ci\.yml$')"
-            echo "frontend=$(has '^(src/|e2e/|index\.html$|package(-lock)?\.json$|(vite|svelte|playwright)\.config\.|tsconfig)')"
-            echo "rust=$(has '^(src-tauri/|crates/|Cargo\.(toml|lock)$|src/styles/tokens\.css$)')"
-          } >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
 
-      - name: Linux packages for Tauri and GPUI
-        if: runner.os == 'Linux' && (steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true')
+      - name: Linux packages for GPUI and the keychain
+        if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
-            libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
+          sudo apt-get install -y libdbus-1-dev libfontconfig-dev libwayland-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev
 
       # The execution tests compile and run real Java and TypeScript solutions.
+      - uses: actions/setup-node@v4
+        if: steps.changes.outputs.code == 'true'
+        with:
+          node-version: 24
+
       - uses: actions/setup-java@v4
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         with:
           distribution: temurin
           java-version: 21
 
       - uses: dtolnay/rust-toolchain@stable
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         with:
-          components: clippy
+          components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         with:
           workspaces: .
 
-      - run: npm ci
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true' || steps.changes.outputs.rust == 'true'
-
-      - run: npm run check
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true'
-
-      - run: npm test
-        if: steps.changes.outputs.all == 'true'
-
-      # Only the tests whose imports reach a changed file (all of them when
-      # package.json or vite.config.ts changed).
-      - run: npx vitest run --changed ${{ steps.changes.outputs.base }}
-        if: steps.changes.outputs.all != 'true' && steps.changes.outputs.frontend == 'true'
-
-      # UI behaviour tests (Playwright, fake backend). The frontend does not
-      # depend on the OS, so one platform is enough.
-      - name: UI tests (Playwright)
-        if: runner.os == 'Linux' && (steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true')
-        run: |
-          npx playwright install --with-deps webkit chromium
-          npm run test:e2e
-
-      # `cargo` needs dist/ to exist (tauri::generate_context embeds it).
-      - run: npm run build
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.frontend == 'true' || steps.changes.outputs.rust == 'true'
+      - name: Format
+        if: runner.os == 'Linux' && steps.changes.outputs.code == 'true'
+        run: cargo fmt --all --check
 
       - name: Clippy
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Rust tests
-        if: steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true'
+      - name: Tests
+        if: steps.changes.outputs.code == 'true'
         run: cargo test --workspace
 
       - name: Environment scripts (Windows)
-        if: runner.os == 'Windows' && (steps.changes.outputs.all == 'true' || steps.changes.outputs.rust == 'true')
+        if: runner.os == 'Windows' && steps.changes.outputs.code == 'true'
         shell: pwsh
         run: |
-          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File src-tauri/scripts/check.ps1
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File crates/app/scripts/check.ps1
           if ($LASTEXITCODE -ne 0) { throw "check.ps1 exited with $LASTEXITCODE" }
           $env:CODEARENA_DRY_RUN = '1'
-          $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File src-tauri/scripts/install.ps1 -Tool all *>&1 | Out-String
+          $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File crates/app/scripts/install.ps1 -Tool all *>&1 | Out-String
           Write-Output $out
           if ($LASTEXITCODE -ne 0) { throw "install.ps1 exited with $LASTEXITCODE" }
           if ($out -notmatch 'ya está listo') { throw 'install.ps1 did not skip ready tools' }

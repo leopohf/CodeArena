@@ -34,7 +34,7 @@ impl ExerciseDetail {
     }
 }
 
-/// Folder of exercise `id` inside `folder`. The id comes from the frontend,
+/// Folder of exercise `id` inside `folder`. The id comes from the interface,
 /// so anything that could escape `folder` or point at a hidden entry is
 /// rejected before touching the disk. `:` is rejected on every platform
 /// because on Windows `C:x` would replace the whole path when joined.

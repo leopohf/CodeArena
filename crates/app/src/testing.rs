@@ -45,7 +45,7 @@ pub fn open_app_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> Te
     };
     save(&folders.path().join("config"), &config).unwrap();
     prepare(folders.path());
-    let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri");
+    let bundled = Path::new(env!("CARGO_MANIFEST_DIR"));
     let paths = Paths {
         home: folders.path().to_path_buf(),
         documents: None,

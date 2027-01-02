@@ -829,7 +829,7 @@ mod tests {
         assert_eq!(r[1].expected.as_deref(), Some("10"));
         assert_eq!(r[2].status, CaseStatus::Error);
         assert_eq!(r[2].message.as_deref(), Some("RuntimeException: x"));
-        // Case 3 is hidden: nothing of it reaches the frontend.
+        // Case 3 is hidden: nothing of it reaches the interface.
         assert!(
             r[2].hidden && r[2].input.is_none() && r[2].expected.is_none() && r[2].actual.is_none()
         );
