@@ -1,6 +1,8 @@
 //! Commands of the whole app and their keys: ⌘ on macOS, Ctrl elsewhere.
 
-use gpui_kit::{App, KeyBinding, Menu, MenuItem, OsAction};
+use gpui_kit::{App, KeyBinding, Menu, MenuItem, NoAction, OsAction};
+
+use crate::components::terminal::KEY_CONTEXT;
 
 gpui_kit::actions!(codearena, [OpenSettings, Quit]);
 
@@ -13,6 +15,10 @@ pub fn init(cx: &mut App) {
         KeyBinding::new(SETTINGS, OpenSettings, None),
         KeyBinding::new(QUIT, Quit, None),
     ]);
+    // In the terminal these keys belong to the program, not to the window.
+    for key in ["tab", "shift-tab", "escape", "enter"] {
+        cx.bind_keys([KeyBinding::new(key, NoAction, Some(KEY_CONTEXT))]);
+    }
     cx.on_action(|_: &Quit, cx| cx.quit());
     use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
     cx.set_menus([

@@ -15,8 +15,8 @@ macro_rules! tokens {
         pub struct Tokens { $(pub $name: Hsla),* }
 
         impl Tokens {
-            fn dark() -> Self { Tokens { $($name: rgb($dark).into()),* } }
-            fn light() -> Self { Tokens { $($name: rgb($light).into()),* } }
+            pub fn dark() -> Self { Tokens { $($name: rgb($dark).into()),* } }
+            pub fn light() -> Self { Tokens { $($name: rgb($light).into()),* } }
         }
 
         /// Name, dark and light value of every token.
