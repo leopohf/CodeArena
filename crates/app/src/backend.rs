@@ -36,8 +36,6 @@ impl Backend {
 
     /// Runs `work` off the UI thread. Dropping the task stops waiting for the
     /// result; it does not stop the work.
-    // Used by the screens, from Task 6 on.
-    #[allow(dead_code)]
     pub fn call<T, F>(cx: &App, work: impl FnOnce(Arc<Core>) -> F) -> Task<AppResult<T>>
     where
         T: Send + 'static,

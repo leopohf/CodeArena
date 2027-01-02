@@ -10,6 +10,10 @@ impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         let bytes: &[u8] = match path {
             "logo.svg" => include_bytes!("../assets/logo.svg"),
+            "icons/codearena/circle.svg" => include_bytes!("../assets/icons/circle.svg"),
+            "icons/codearena/half-circle.svg" => {
+                include_bytes!("../assets/icons/half-circle.svg")
+            }
             "icons/codearena/list.svg" => include_bytes!("../assets/icons/list.svg"),
             "icons/codearena/settings.svg" => include_bytes!("../assets/icons/settings.svg"),
             "icons/codearena/user.svg" => include_bytes!("../assets/icons/user.svg"),

@@ -5,7 +5,7 @@ use gpui_kit::*;
 
 use crate::theme::tokens;
 
-pub fn unavailable(title: &'static str, cx: &App) -> impl IntoElement {
+pub fn unavailable(title: impl Into<SharedString>, cx: &App) -> impl IntoElement {
     let t = tokens(cx);
     div()
         .flex()

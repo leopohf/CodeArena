@@ -3,8 +3,10 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use codearena_core::ai::secrets::MemoryStore;
+use codearena_core::config::{save, Config};
 use codearena_core::Paths;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{px, size, AnyWindowHandle, App, AppContext as _, TestAppContext, Window};
@@ -16,10 +18,26 @@ pub struct TestApp {
     folders: tempfile::TempDir,
 }
 
+/// The configured tools do not exist, so what is installed on this machine
+/// never changes what a test sees (and no login shell is asked).
 pub fn open_app(cx: &mut TestAppContext) -> TestApp {
+    open_app_with(cx, |_| {})
+}
+
+/// `prepare` receives the home folder before the app starts: it can write
+/// exercises in `Documents/CodeArena`, or the history in `data`.
+pub fn open_app_with(cx: &mut TestAppContext, prepare: impl FnOnce(&Path)) -> TestApp {
     // `Core` works on Tokio threads the test scheduler does not know about.
     cx.executor().allow_parking();
     let folders = tempfile::tempdir().unwrap();
+    let config = Config {
+        exercises_folder: folders.path().join("Documents/CodeArena"),
+        java_home: Some(folders.path().join("jdk")),
+        node_path: Some(folders.path().join("node")),
+        ..Config::default()
+    };
+    save(&folders.path().join("config"), &config).unwrap();
+    prepare(folders.path());
     let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri");
     let paths = Paths {
         home: folders.path().to_path_buf(),
@@ -43,9 +61,22 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp {
 }
 
 impl TestApp {
-    /// One of the app's temporary folders: `config` or `data`.
-    pub fn folder(&self, name: &str) -> std::path::PathBuf {
-        self.folders.path().join(name)
+    pub fn home(&self) -> &Path {
+        self.folders.path()
+    }
+
+    /// Repeats `ready` until it is true. `Core` answers in real time, which
+    /// the test clock does not see.
+    pub fn wait_for(
+        &self,
+        cx: &mut TestAppContext,
+        mut ready: impl FnMut(&mut Window, &mut App) -> bool,
+    ) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !self.update(cx, &mut ready) {
+            assert!(Instant::now() < deadline, "the interface never got there");
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// Draws the window, runs `steps` on it and lets what they started finish.
