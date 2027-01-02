@@ -54,6 +54,17 @@ jobs:
 
       - run: cargo install cargo-packager --version 0.11.8 --locked
 
+      # cargo-packager saves this file, from the same address, without execute
+      # permission for everyone, and appimagetool rejects that.
+      - name: Starter of the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          tools=~/.cache/.cargo-packager/AppImage
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/AppRun-x86_64" \
+            https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 755 "$tools/AppRun-x86_64"
+
       - run: cargo build --release -p codearena-app --target ${{ matrix.target }}
 
       - run: cargo packager --release -p codearena-app --target ${{ matrix.target }} --formats ${{ matrix.formats }}
