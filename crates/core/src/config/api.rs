@@ -25,12 +25,16 @@ impl Core {
         self.state.config()
     }
 
-    /// Applies `change`, saves the result and returns it.
+    /// Applies `change`, saves the result and returns it. A change that
+    /// cannot be saved is not kept.
     pub(crate) async fn update(&self, change: impl FnOnce(&mut Config)) -> AppResult<Config> {
-        let config = self.state.update_config(change);
+        let _saving = self.state.saving.lock().await;
+        let mut config = self.config();
+        change(&mut config);
         let dir = self.state.config_dir.clone();
         let saved = config.clone();
         run_blocking(move || save(&dir, &saved)).await?;
+        self.state.set_config(config.clone());
         Ok(config)
     }
 
