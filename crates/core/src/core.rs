@@ -53,6 +53,7 @@ impl Core {
         Core {
             state: AppState {
                 config: Mutex::new(config),
+                saving: Default::default(),
                 config_dir: paths.config_dir.clone(),
             },
             progress: Arc::new(ProgressStore::new(&paths.data_dir)),
@@ -161,6 +162,19 @@ mod tests {
         assert!(matches!(result, Err(AppError::Cancelled)), "{result:?}");
         assert!(core.progress().await.unwrap().submissions.is_empty());
         assert!(core.attempts(ID.into()).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_setting_that_cannot_be_saved_is_not_kept() {
+        let (dir, core) = open();
+        core.set_name("Ana".into()).await.unwrap();
+        // A file where the folder should be: nothing can be written there.
+        let config = dir.path().join("config");
+        std::fs::rename(&config, dir.path().join("moved")).unwrap();
+        std::fs::write(&config, "").unwrap();
+
+        assert!(core.set_name("Eva".into()).await.is_err());
+        assert_eq!(core.config().name.as_deref(), Some("Ana"));
     }
 
     #[tokio::test]

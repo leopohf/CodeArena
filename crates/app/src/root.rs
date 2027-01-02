@@ -5,6 +5,7 @@ use gpui_kit::*;
 
 use crate::components::sidebar::{Section, Sidebar};
 use crate::components::unavailable::unavailable;
+use crate::screens::settings;
 use crate::shortcuts::OpenSettings;
 use crate::theme::{self, tokens};
 
@@ -44,11 +45,13 @@ impl Root {
         if window.has_active_dialog(cx) {
             return;
         }
-        window.open_dialog(cx, |dialog, _, cx| {
-            dialog
-                .title("Ajustes")
-                .child(unavailable("General", cx).into_any_element())
-        });
+        settings::open(
+            settings::Section::General,
+            |_, _, _| {},
+            |_, _| {},
+            window,
+            cx,
+        );
     }
 }
 

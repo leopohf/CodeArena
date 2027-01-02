@@ -13,7 +13,7 @@ use crate::root::Root;
 
 pub struct TestApp {
     window: AnyWindowHandle,
-    _folders: tempfile::TempDir,
+    folders: tempfile::TempDir,
 }
 
 pub fn open_app(cx: &mut TestAppContext) -> TestApp {
@@ -36,13 +36,18 @@ pub fn open_app(cx: &mut TestAppContext) -> TestApp {
     });
     let app = TestApp {
         window: window.into(),
-        _folders: folders,
+        folders,
     };
     app.update(cx, |_, _| {});
     app
 }
 
 impl TestApp {
+    /// One of the app's temporary folders: `config` or `data`.
+    pub fn folder(&self, name: &str) -> std::path::PathBuf {
+        self.folders.path().join(name)
+    }
+
     /// Draws the window, runs `steps` on it and lets what they started finish.
     pub fn update<R>(
         &self,

@@ -6,7 +6,9 @@
 mod assets;
 mod backend;
 mod components;
+mod logic;
 mod root;
+mod screens;
 mod shortcuts;
 #[cfg(test)]
 mod testing;
