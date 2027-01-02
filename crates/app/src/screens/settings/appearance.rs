@@ -9,10 +9,9 @@ use gpui_kit::component::{ActiveTheme as _, IndexPath};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{
-    button, choice, code_box, error_box, field_label, heading, hint, list, outline, Choice, Saved,
-};
+use super::{button, code_box, error_box, field_label, heading, hint, list, outline, Saved};
 use crate::backend::Backend;
+use crate::components::choice::{choice, Choice};
 use crate::theme::{self, tokens};
 
 const THEMES: [(&str, Theme, &str); 3] = [

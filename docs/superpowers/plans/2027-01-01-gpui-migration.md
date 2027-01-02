@@ -35,10 +35,10 @@ A screen is **done** when its PR is merged, its Playwright scenarios have Rust t
 | Progress | 7 | 5 | `feat/gpui-progress` | done | #38 |
 | Settings: general, appearance, AI | 8 | 5 | `feat/gpui-settings` | done | #36 |
 | Terminal (component) | 9 | 1, 5 | `feat/gpui-terminal` | done | #39 |
-| Settings: environment | 10 | 8, 9 | `feat/gpui-environment` | ready for review | — |
-| Exercise | 11–13 | 1, 5, 9 | `feat/gpui-exercise` | ready for review | — |
-| Generate cases (dialog) | 14 | 8, 13 | `feat/gpui-cases-dialog` | pending | — |
-| Generate exercise | 15 | 8, 14 | `feat/gpui-generate-exercise` | pending | — |
+| Settings: environment | 10 | 8, 9 | `feat/gpui-environment` | done | #40 |
+| Exercise | 11–13 | 1, 5, 9 | `feat/gpui-exercise` | done | #41 |
+| Generate cases (dialog) | 14 | 8, 13 | `feat/gpui-cases-dialog` | done | #42 |
+| Generate exercise | 15 | 8, 14 | `feat/gpui-generate-exercise` | ready for review | — |
 
 Tasks 6, 7, 8 and 9 do not depend on each other: any order works.
 
@@ -107,6 +107,10 @@ macOS, packaged release build, warm, one terminal open unless noted.
 | 2027-01-02 | 11 | "Generar casos con IA" is missing until Task 14 |
 | 2027-01-02 | 11 | Tests that run code use the Node of the machine and are skipped without one (22.18 or later) |
 | 2027-01-02 | 11 | Accepted differences: the text of hidden cases is not in italics, and there is no blank line under the code |
+| 2027-01-02 | 14–15 | Tests talk to a local server (`testing::FakeAi`) through the OpenAI-compatible provider. They need the Node of the machine, like those that run code |
+| 2027-01-02 | 14–15 | Builds with the `driver` feature keep the AI keys in memory, so the scripted window can open any screen without reaching the keychain |
+| 2027-01-02 | 15 | The kit's text areas write a tab when Tab is pressed. Ours go on to the next control, as in the web version |
+| 2027-01-02 | 14–15 | Accepted differences: the number of cases has no arrows; a description over 1000 characters turns the counter red and disables "Generar" instead of being cut; an exercise without cases keeps the small "Generar casos con IA" button |
 
 ## Global Constraints
 
@@ -401,7 +405,7 @@ fn a_statement_never_runs_html_or_requests_images()   // <script>, <img src=http
 **Source:** `CasesDraftDialog.svelte`, `GenerationStream.svelte`; `lib/generation.ts`
 **Scenarios:** `generate cases` in `e2e/ai.spec.ts` (4)
 
-- [ ] Steps A–F, with a local HTTP server that streams the answer. Closing in any phase cancels the generation: the server sees the connection close
+- [x] Steps A–F, with a local HTTP server that streams the answer. Closing in any phase cancels the generation: the server sees the connection close
 
 ### Task 15: Generate exercise
 
@@ -409,7 +413,7 @@ fn a_statement_never_runs_html_or_requests_images()   // <script>, <img src=http
 **Source:** `GenerateExerciseScreen.svelte`
 **Scenarios:** `generate exercise` in `e2e/ai.spec.ts` (9)
 
-- [ ] Steps A–F. Whether a draft was edited is decided by comparing it with the one received
+- [x] Steps A–F. Whether a draft was edited is decided by comparing it with the one received
 
 ---
 

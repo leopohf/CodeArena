@@ -16,7 +16,7 @@ mod theme;
 
 use std::sync::Arc;
 
-use codearena_core::ai::secrets::{KeyringStore, SecretStore};
+use codearena_core::ai::secrets::SecretStore;
 use codearena_core::Paths;
 use gpui_kit::*;
 
@@ -41,6 +41,17 @@ fn setup(paths: Paths, secrets: Arc<dyn SecretStore>, cx: &mut App) {
     .detach();
 }
 
+#[cfg(not(feature = "driver"))]
+fn secrets() -> Arc<dyn SecretStore> {
+    Arc::new(codearena_core::ai::secrets::KeyringStore)
+}
+
+/// Driven by a script, the app must not reach the user's keychain.
+#[cfg(feature = "driver")]
+fn secrets() -> Arc<dyn SecretStore> {
+    Arc::new(codearena_core::ai::secrets::MemoryStore::default())
+}
+
 fn main() {
     let Some(paths) = system_paths() else {
         eprintln!("There is no home folder");
@@ -49,7 +60,7 @@ fn main() {
     gpui_kit::application()
         .with_assets(assets::Assets)
         .run(move |cx| {
-            setup(paths, Arc::new(KeyringStore), cx);
+            setup(paths, secrets(), cx);
             cx.on_window_closed(|cx, _| cx.quit()).detach();
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(None, size(px(1280.), px(800.)), cx)),

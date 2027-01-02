@@ -13,10 +13,9 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
 use crate::backend::Backend;
-use crate::components::announced::announced;
 use crate::components::button::{action, primary_action};
 use crate::components::case_table::{case_table, case_values};
-use crate::components::generation_stream::GenerationStream;
+use crate::components::generation_stream::{actions, error_box, GenerationStream};
 use crate::components::provider_notice::{discarded, OpenAiSettings, ProviderNotice};
 use crate::theme::tokens;
 
@@ -41,7 +40,7 @@ pub struct CasesDialog {
     saving: bool,
     focus: FocusHandle,
     on_done: Rc<dyn Fn(&mut App)>,
-    _changes: Subscription,
+    _changes: [Subscription; 2],
 }
 
 impl CasesDialog {
@@ -65,15 +64,16 @@ impl CasesDialog {
             );
             let text = "Conecta tu proveedor de IA (API key o modelo local compatible con OpenAI) \
                         en Ajustes › IA.";
+            let provider = cx.new(|cx| ProviderNotice::new(text, open_settings, cx));
             Self {
                 exercise,
                 phase: Phase::Form,
                 count,
-                provider: cx.new(|cx| ProviderNotice::new(text, open_settings, cx)),
+                _changes: [_changes, cx.observe(&provider, |_, _, cx| cx.notify())],
+                provider,
                 saving: false,
                 focus: cx.focus_handle(),
                 on_done: Rc::new(on_done),
-                _changes,
             }
         });
         let focus = content.read(cx).focus.clone();
@@ -348,7 +348,8 @@ impl Render for CasesDialog {
                 error,
             } => self.review(draft, picked, error.clone(), cx),
         };
-        let generating = matches!(self.phase, Phase::Generating(_));
+        let notice =
+            self.provider.read(cx).missing() && !matches!(self.phase, Phase::Generating(_));
         // The kit can only name a dialog with its own title, in its own place.
         column()
             .id("cases-dialog")
@@ -366,29 +367,11 @@ impl Render for CasesDialog {
                     .font_weight(FontWeight::BOLD)
                     .child(TITLE),
             )
-            .children((!generating).then(|| self.provider.clone()))
+            .children(notice.then(|| self.provider.clone()))
             .child(content)
     }
 }
 
 fn column() -> Div {
     div().flex().flex_col().gap(px(16.))
-}
-
-pub fn actions() -> Div {
-    div().flex().flex_wrap().justify_end().gap(px(12.))
-}
-
-/// What went wrong, announced at once.
-pub fn error_box(text: SharedString, cx: &App) -> Div {
-    let t = tokens(cx);
-    div()
-        .px(px(14.))
-        .py(px(10.))
-        .rounded(px(8.))
-        .bg(t.err_bg)
-        .text_color(t.err_text)
-        .child(announced("generation-error", text, |region| {
-            region.assertive()
-        }))
 }

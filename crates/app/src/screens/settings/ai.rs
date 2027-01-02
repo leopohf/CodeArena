@@ -10,8 +10,9 @@ use gpui_kit::component::IndexPath;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{button, choice, field, field_label, heading, hint, list, status, Choice, Saved};
+use super::{button, field, field_label, heading, hint, list, status, Saved};
 use crate::backend::Backend;
+use crate::components::choice::{choice, Choice};
 use crate::logic::ai::{is_plain_success, model_error, parse_temperature, settings_for};
 use crate::theme::tokens;
 
